@@ -93,7 +93,9 @@ class SharedQuoteClient:
             cost = len(params["markets"]) * math.ceil(len(LIVE_BOOKMAKERS.split(","))/10)
             if self.api.quota.remaining is None or self.api.quota.remaining-cost < self.config["account_reserve"]:
                 raise BudgetExceeded("Account reserve or unknown quota blocks quote refresh")
-            self.ledger.reserve(key, cost)  # CAS/transaction succeeds before provider call
+            # Conservatively treat this scope's reservations as still outstanding;
+            # account headroom is checked in the same CAS/transaction as the cap.
+            self.ledger.reserve(key, cost, available=self.api.quota.remaining-self.config["account_reserve"])
             requested = now.isoformat()
             response = self.api.event_odds(event_id, params["markets"])
             received = pd.Timestamp.now(tz="UTC").isoformat()

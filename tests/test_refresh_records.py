@@ -100,6 +100,15 @@ def test_timeout_is_reserved_never_automatically_retried(tmp_path):
     with pytest.raises(BudgetExceeded, match="Daily"): ledger.reserve(now.strftime("%Y-%m-%d/")+"other", 1)
 
 
+def test_atomic_account_headroom_covers_competing_reservations(tmp_path):
+    a = LocalLedger(tmp_path, 20, scope="refresh", daily_cap=20)
+    b = LocalLedger(tmp_path, 20, scope="refresh", daily_cap=20)
+    a.reserve("2026-11-02/a", 3, available=5)
+    with pytest.raises(BudgetExceeded, match="account reserve"):
+        b.reserve("2026-11-02/b", 3, available=5)
+    assert a.reserved == 3
+
+
 def test_replay_is_exact_at_new_lines_and_hash_mismatches_fail(tmp_path):
     now = pd.Timestamp.now(tz="UTC")
     base, meta = record(tmp_path, now)

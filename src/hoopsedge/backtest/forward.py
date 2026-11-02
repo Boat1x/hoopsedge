@@ -82,6 +82,8 @@ def evaluate_cohort(selected: list[dict], outcomes: dict[str, dict], resamples=2
     pending/void/push rows are excluded identically for every probability source.
     """
     groups = {}
+    if len({r["paper_id"] for r in selected}) != len(selected):
+        raise ValueError("Repeated paper selections must be deduplicated before outcomes")
     for r in selected:
         o = outcomes.get(r["paper_id"], {})
         if o.get("result") not in ("win", "loss") or not o.get("source") or not o.get("settled_at"): continue

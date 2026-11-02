@@ -34,7 +34,7 @@ class LocalLedger:
     def reserved(self):
         return self.db.execute("SELECT COALESCE(SUM(reserved),0) FROM attempts").fetchone()[0]
 
-    def reserve(self, key: str, cost: int):
+    def reserve(self, key: str, cost: int, available: int | None = None):
         if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
         try:
             self.db.execute("BEGIN IMMEDIATE")
@@ -42,6 +42,8 @@ class LocalLedger:
                 raise BudgetExceeded("An uncached attempt is already reserved; refusing an ambiguous paid retry")
             if self.reserved + cost > self.budget:
                 raise BudgetExceeded("Pilot lifetime credit cap reached")
+            if available is not None and self.reserved + cost > available:
+                raise BudgetExceeded("Observed account reserve cannot cover outstanding reservations")
             day = key.split("/")[0]
             used_today = self.db.execute("SELECT COALESCE(SUM(reserved),0) FROM attempts WHERE request LIKE ?", (day + "/%",)).fetchone()[0]
             if self.daily_cap is not None and used_today + cost > self.daily_cap:
@@ -102,7 +104,7 @@ class GitHubLedger:
         raw, _ = self.read(self.budget_path)
         return sum(json.loads(raw).values()) if raw else 0
 
-    def reserve(self, key, cost):
+    def reserve(self, key, cost, available=None):
         if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
         for _ in range(3):  # retries only the CAS, never the paid provider request
             raw, sha = self.read(self.budget_path)
@@ -111,6 +113,8 @@ class GitHubLedger:
                 raise BudgetExceeded("An uncached attempt is already reserved; refusing an ambiguous paid retry")
             if sum(ledger.values()) + cost > self.budget:
                 raise BudgetExceeded("Pilot lifetime credit cap reached")
+            if available is not None and sum(ledger.values()) + cost > available:
+                raise BudgetExceeded("Observed account reserve cannot cover outstanding reservations")
             day = key.split("/")[0]
             if self.daily_cap is not None and sum(v for k, v in ledger.items() if k.startswith(day + "/")) + cost > self.daily_cap:
                 raise BudgetExceeded("Daily refresh credit cap reached")
