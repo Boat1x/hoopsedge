@@ -238,7 +238,10 @@ def minutes_frame(pf: pd.DataFrame, absences: pd.DataFrame, games: pd.DataFrame,
 MINUTES_FEATURES = ["min_ewm4", "min_ewm12", "min_last", "min_season", "season_games_prev", "starts_last5",
                     "started_last", "n_dressed_prev", "days_rest", "new_team", "miss_min", "miss_min_same",
                     "miss_pts", "budget_ratio", "team_rank_min", "n_dressed", "playoffs", "team_b2b",
-                    "home"]
+                    "home", "min_cur_ewm3", "starts_cur", "budget_ratio_cur", "team_rank_cur"]
+# The last four (this season only) cut walk-forward minutes MAE at all 9 test
+# cutoffs, 4.49 -> 4.43 on average and 4.75 -> 4.64 for players whose role changed
+# (scripts/minutes_eval: 2023-24 to 2025-26, early, mid and late season).
 # abs_spread (the game's betting spread) stays on the frame for fitting the blowout
 # term on past games, but isn't a prediction feature: in the backtest it was the
 # closing spread, which a bet at the open can't know, and it carried ~0.4% of gain.
