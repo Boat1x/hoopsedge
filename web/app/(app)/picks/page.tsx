@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AddPick, LoadParlay } from "@/components/AddToSlip";
 import { NoGroup } from "@/components/NoGroup";
 
+import { openGameIds } from "@/lib/board";
 import { getGames, getLatestSlate, getParlays, getStraightPicks, getTopPicks, requireViewer } from "@/lib/data";
 import { american, money, pct, signedPct, slateDay } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
@@ -43,13 +44,19 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
   const SHOWN = 150;
-  const [straight, shown, gamesList, parlays] = await Promise.all([
+  const [allStraight, allShown, gamesList, allParlays] = await Promise.all([
     getStraightPicks(slate.slate_date),
     getTopPicks(slate.slate_date, filter.markets, SHOWN),
     getGames(slate.slate_date),
     getParlays(slate.slate_date),
   ]);
   const games = new Map(gamesList.map((g) => [g.game_id, g]));
+  // the model prices games before tip only: a started game's picks come off
+  const open = openGameIds(gamesList);
+  const straight = allStraight.filter((p) => open.has(p.game_id));
+  const shown = allShown.filter((p) => open.has(p.game_id));
+  const parlays = allParlays.filter((x) => x.legs.every((l) => open.has(l.game_id)));
+  const nStarted = gamesList.length - open.size;
   const nPriced = slate.meta?.n_priced_legs ?? shown.length;
   const scale = viewer.profile.kelly_mult / 0.25; // the pipeline sizes at quarter Kelly
   const label = (p: Pick) => legLabel(p as unknown as Leg, teamsOf(games, p.game_id));
@@ -61,6 +68,8 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         <p className="sub">
           {slateDay(slate.slate_date)}. A pick is a bet where the model, blended with the market, beats the book&rsquo;s
           price by {pct(slate.min_edge)} or more.
+          {nStarted > 0 &&
+            ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started; the model prices games before tip only, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
         </p>
       </div>
 

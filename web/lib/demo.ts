@@ -43,7 +43,18 @@ export const demo = {
     return { ...s, run_at: `${s.slate_date}T15:48:00Z` } as Slate;
   },
   games(): Game[] {
-    return payload().games.map((g) => ({ ...g, slate_date: date(), is_current: true }) as Game);
+    // keep the fixture's tips a few hours ahead, so the demo never shows every game as started
+    const tips = payload().games.map((g) => (g.start_utc ? new Date(g.start_utc).getTime() : NaN)).filter(Number.isFinite);
+    const shift = tips.length ? Math.max(0, Date.now() + 3 * 3_600_000 - Math.min(...tips)) : 0;
+    return payload().games.map(
+      (g) =>
+        ({
+          ...g,
+          start_utc: g.start_utc ? new Date(new Date(g.start_utc).getTime() + shift).toISOString() : g.start_utc,
+          slate_date: date(),
+          is_current: true,
+        }) as Game,
+    );
   },
   projections(gameId: string): Projection[] {
     return payload().projections.filter((p) => p.game_id === gameId);

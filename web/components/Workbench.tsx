@@ -34,15 +34,16 @@ export default function Workbench(props: Props) {
   const teams = useMemo(() => ({ home: game.home_abbr, away: game.away_abbr }), [game.home_abbr, game.away_abbr]);
   const slip = useMaybeSlip();
   const live = slip != null && slip.date === date;
+  const tipped = live && slip.started(game.game_id);
   const seeded = useRef(false);
 
   // "Open" on the picks page lands here with that pick: put it in the slip once
   useEffect(() => {
-    if (!live || seeded.current || props.initial.length === 0) return;
+    if (!live || tipped || seeded.current || props.initial.length === 0) return;
     seeded.current = true;
     for (const l of props.initial) if (!slip.has(l)) slip.toggle(l, teams, matchPick(picks, l));
     slip.setOpen(true);
-  }, [live, slip, props.initial, picks, teams]);
+  }, [live, tipped, slip, props.initial, picks, teams]);
 
   const add = (leg: Leg) => slip?.toggle(leg, teams, matchPick(picks, leg));
   const inSlip = (leg: Leg) => (live ? slip.has(leg) : false);
@@ -52,7 +53,12 @@ export default function Workbench(props: Props) {
       {!live && (
         <p className="note">This is an earlier slate, so its lines can&rsquo;t go in today&rsquo;s slip.</p>
       )}
-      <QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live} />
+      {tipped && (
+        <p className="note">
+          This game has started. The model prices games before tip only, so its lines can&rsquo;t go in the slip.
+        </p>
+      )}
+      <QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />
       <PropsTable
         projections={projections}
         picks={picks}
@@ -60,7 +66,7 @@ export default function Workbench(props: Props) {
         pack={slip?.packs.get(game.game_id) ?? null}
         onAdd={add}
         inSlip={inSlip}
-        disabled={!live}
+        disabled={!live || tipped}
         gameId={game.game_id}
       />
     </div>

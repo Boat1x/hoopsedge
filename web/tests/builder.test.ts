@@ -7,24 +7,28 @@ import { decodePack, legOutcomes } from "@/lib/simpack";
 import type { Pick } from "@/lib/types";
 
 // The builder reads the slate through lib/data; feed it fixture games and picks.
-const fx = vi.hoisted(() => ({ picks: [] as unknown[] }));
+const fx = vi.hoisted(() => ({
+  picks: [] as unknown[],
+  games: [
+    { game_id: "401909907", home_abbr: "AAA", away_abbr: "BBB", start_utc: null as string | null },
+    { game_id: "401909908", home_abbr: "CCC", away_abbr: "DDD", start_utc: null as string | null },
+  ],
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/data", async () => {
   const { readFileSync: read } = await import("node:fs");
   const { join: j } = await import("node:path");
   const dir = j(__dirname, "..", "fixtures", "sims");
   return {
-    getGames: async () => [
-      { game_id: "401909907", home_abbr: "AAA", away_abbr: "BBB" },
-      { game_id: "401909908", home_abbr: "CCC", away_abbr: "DDD" },
-    ],
+    getGames: async () => fx.games,
     getTopPicks: async () => [...(fx.picks as Pick[])].sort((a, b) => b.ev - a.ev),
     getPicksForGames: async (_d: string, ids: string[]) => (fx.picks as Pick[]).filter((p) => ids.includes(p.game_id)),
     getSimPack: async (_d: string, g: string) => new Uint8Array(read(j(dir, `${g}.bin.gz`))),
   };
 });
 
-import { buildParlays, ToolState } from "@/lib/assistant/tools";
+import { buildParlays, priceLegs, ToolState } from "@/lib/assistant/tools";
+import { legFromPick } from "@/lib/slip";
 
 const FIX = join(__dirname, "..", "fixtures");
 const G1 = "401909907";
@@ -111,6 +115,21 @@ describe("parlay builder", () => {
     // across games the book pays its leg prices multiplied, so that price is exact
     const cross = out.parlays.find((p) => !p.same_game);
     expect(cross?.price_is_estimate).toBe(false);
+  });
+
+  it("leaves out games that have started, and won't price them", async () => {
+    fx.games[1].start_utc = new Date(Date.now() - 60_000).toISOString();
+    try {
+      const out = await buildParlays(new ToolState(env), { legs_min: 2, legs_max: 3, same_game: "any", count: 10 });
+      for (const p of [...out.parlays, ...out.near_misses]) {
+        expect(p.slip_legs.some((l) => l.game_id === G2)).toBe(false);
+      }
+      const g2 = (fx.picks as Pick[]).find((p) => p.game_id === G2)!;
+      const leg = { ...legFromPick(g2), teams: { home: "CCC", away: "DDD" } };
+      await expect(priceLegs(new ToolState(env), [leg])).rejects.toThrow(/has started/);
+    } finally {
+      fx.games[1].start_utc = null;
+    }
   });
 
   it("returns nothing recommended when nothing clears", async () => {

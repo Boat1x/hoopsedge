@@ -49,7 +49,7 @@ class Pick:
                 "p_model": round(self.p_model, 4), "p_market": None if self.p_market is None else round(self.p_market, 4),
                 "p_fair": round(self.p_fair, 4), "ev": round(self.ev, 4),
                 "fair_price": None if not np.isfinite(self.fair_price) else int(round(self.fair_price)),
-                "stake_frac": round(self.stake, 4), "bet": L.describe()}
+                "stake_frac": round(self.stake, 4), "bet": L.describe(), "quoted_at": L.quoted_at}
 
 
 @dataclass

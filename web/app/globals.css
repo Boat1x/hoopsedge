@@ -1407,6 +1407,21 @@ main.with-slip {
   border-radius: var(--r-md);
 }
 
+.provenance {
+  display: grid;
+  gap: 2px;
+}
+
+.provenance p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.provenance .warn {
+  color: var(--loss);
+  font-weight: 600;
+}
+
 .built-card.miss {
   background: transparent;
   border-style: dashed;

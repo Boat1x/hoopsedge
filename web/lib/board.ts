@@ -39,3 +39,12 @@ export function flaggedByGame(notes: InjuryNote[] | null | undefined): Map<strin
 export function hasStarted(g: Pick<Game, "start_utc">, now = Date.now()): boolean {
   return !!g.start_utc && new Date(g.start_utc).getTime() <= now;
 }
+
+/**
+ * Games that haven't tipped. The model only prices games before tip: after it,
+ * the book's prices are in-game and the simulation is pregame, so a started
+ * game's picks are hidden and its legs can't be priced.
+ */
+export function openGameIds(games: Pick<Game, "game_id" | "start_utc">[], now = Date.now()): Set<string> {
+  return new Set(games.filter((g) => !hasStarted(g, now)).map((g) => g.game_id));
+}

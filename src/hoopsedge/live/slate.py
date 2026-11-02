@@ -15,6 +15,7 @@ parlays.json, sgp.json, slate.json
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -248,7 +249,14 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
         if gid:
             ev_map[ev["id"]] = gid
     frames = [flatten(api.game_odds(GAME_MARKETS))]
+    # a credit floor, so a busy month can't run the plan dry: props cost about
+    # one credit per market per game, so stop asking for them below the floor
+    floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
     for ev_id in ev_map:
+        left = api.quota.remaining
+        if left is not None and left < floor + len(LIVE_PROP_MARKETS):
+            print(f"  Odds API: {left} credits left (floor {floor}); skipping the remaining games' props")
+            break
         frames.append(flatten(api.event_odds(ev_id, LIVE_PROP_MARKETS)))
     df = pd.concat(frames, ignore_index=True)
     df = df[df["event_id"].isin(ev_map)].copy()
@@ -261,8 +269,11 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
 
     def add_pair(gid, market, a, b, sel_a, sel_b, line_a, line_b, stat=None, pid=None, pname=None):
         pa, pb = devig_two_way(american_to_prob(a.price), american_to_prob(b.price))
-        out.append((Leg(gid, market, sel_a, line_a, float(a.price), stat=stat, player_id=pid, player_name=pname, book=a.book), float(pa[0])))
-        out.append((Leg(gid, market, sel_b, line_b, float(b.price), stat=stat, player_id=pid, player_name=pname, book=b.book), float(pb[0])))
+        qa, qb = (str(x["last_update"]) if isinstance(x.get("last_update"), str) else None for x in (a, b))
+        out.append((Leg(gid, market, sel_a, line_a, float(a.price), stat=stat, player_id=pid, player_name=pname,
+                        book=a.book, quoted_at=qa), float(pa[0])))
+        out.append((Leg(gid, market, sel_b, line_b, float(b.price), stat=stat, player_id=pid, player_name=pname,
+                        book=b.book, quoted_at=qb), float(pb[0])))
 
     for (gid, book, market), d in df.groupby(["game_id", "book", "market"]):
         g = games_today.set_index("game_id").loc[gid]
@@ -326,7 +337,9 @@ def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> li
         if res is None or r.athlete_id not in res.player_ids:
             continue
         name = res.player_names[res.player_index(r.athlete_id)]
-        common = dict(stat=r.stat, player_id=r.athlete_id, player_name=name, book=r.book)
+        upd = getattr(r, "updated", None)
+        common = dict(stat=r.stat, player_id=r.athlete_id, player_name=name, book=r.book,
+                      quoted_at=upd if isinstance(upd, str) and upd else None)
         out.append((Leg(r.game_id, "player", "over", float(r.line), float(r.over_price), **common), float(r.p_over_mkt)))
         out.append((Leg(r.game_id, "player", "under", float(r.line), float(r.under_price), **common),
                     float(1 - r.p_over_mkt)))
@@ -532,7 +545,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "data_stale_days": stale_days,
             "odds_sources": ["espn"] + (["espn props"] if prop_legs else []) + (["the-odds-api"] if want_api else []),
             "n_prop_lines": len(prop_legs) // 2, "n_prop_lines_skipped": n_wrong,
-            "prices_at": priced_at.isoformat(), "n_games_priced": len(open_ids & set(sims)),
+            "prices_at": priced_at.isoformat(), "seed": seed, "n_games_priced": len(open_ids & set(sims)),
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),

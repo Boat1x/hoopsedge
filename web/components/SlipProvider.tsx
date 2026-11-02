@@ -21,6 +21,11 @@ export interface SlipSettings {
   groups: { id: string; name: string }[];
   /** when the slate's book prices were captured (ISO) */
   pricesAt: string | null;
+  /** each game's tip time (ISO); a game that has tipped can't be priced */
+  starts: Record<string, string | null>;
+  /** the model run behind the prices: version and box-score cutoff */
+  modelVersion: string | null;
+  dataThrough: string | null;
 }
 
 interface SlipState extends SlipSettings {
@@ -37,6 +42,9 @@ interface SlipState extends SlipSettings {
   packs: Map<string, SimPack>;
   picks: Map<string, Pick[]>;
   errors: Map<string, string>;
+  /** the game has tipped (checked against a clock that ticks every 20 seconds) */
+  started: (gameId: string) => boolean;
+  now: number;
 }
 
 const Ctx = createContext<SlipState | null>(null);
@@ -71,6 +79,20 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
   const loaded = useRef(false);
   const inflight = useRef(new Set<string>());
+  const [now, setNow] = useState(() => Date.now());
+
+  // a clock, so a game that tips while the page is open gets blocked without a reload
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 20_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const started = useCallback(
+    (gameId: string) => {
+      const s = settings.starts[gameId];
+      return !!s && new Date(s).getTime() <= now;
+    },
+    [settings.starts, now],
+  );
 
   // restore this slate's slip (a slip from an older slate can't be priced, so it starts empty)
   useEffect(() => {
@@ -180,8 +202,10 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       packs,
       picks,
       errors,
+      started,
+      now,
     }),
-    [settings, legs, open, toggle, update, packs, picks, errors],
+    [settings, legs, open, toggle, update, packs, picks, errors, started, now],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

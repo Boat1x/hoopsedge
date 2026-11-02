@@ -106,6 +106,14 @@ def _int_or_none(v):
     return None if v is None or (isinstance(v, float) and not math.isfinite(v)) or pd.isna(v) else int(round(float(v)))
 
 
+def _iso_or_none(v):
+    """A feed's timestamp as clean ISO-8601 UTC, or None (bad or missing stamps never block a publish)."""
+    if v is None or (isinstance(v, float) and math.isnan(v)) or v == "":
+        return None
+    t = pd.to_datetime(v, utc=True, errors="coerce")
+    return None if pd.isna(t) else t.isoformat()
+
+
 def _str_or_none(v):
     if v is None or (isinstance(v, float) and pd.isna(v)):
         return None
@@ -188,7 +196,8 @@ def slate_payload(date: str) -> dict:
                 "book": _str_or_none(r.get("book")), "price": _int_or_none(r["price"]),
                 "p_model": r["p_model"], "p_market": r.get("p_market"), "p_fair": r["p_fair"], "ev": r["ev"],
                 "fair_price": _int_or_none(r.get("fair_price")),
-                "stake_frac": min(0.05, pick_stake.get(k, 0.0)), "is_pick": k in pick_stake, "label": r["bet"]})
+                "stake_frac": min(0.05, pick_stake.get(k, 0.0)), "is_pick": k in pick_stake, "label": r["bet"],
+                "quoted_at": _iso_or_none(r.get("quoted_at"))})
 
     parlay_rows = []
     for p in parlays:
@@ -210,8 +219,27 @@ def slate_payload(date: str) -> dict:
                                                 "odds_api_remaining", "data_stale_days", "kelly_mult",
                                                 "book_links", "prices_at", "n_games_priced", "n_games_started",
                                                 "odds_api_credits_this_run")}}
+    # the run's ledger entry: when the prices were taken and how the run can be reproduced
+    ledger = {"prices_at": _iso_or_none(meta.get("prices_at")), "seed": meta.get("seed"),
+              "n_candidates": len(pick_rows)}
     return _clean({"slate": slate, "games": games, "projections": projections, "picks": pick_rows,
-                   "parlays": parlay_rows})
+                   "parlays": parlay_rows, "ledger": ledger})
+
+
+def candidates_file(date: str) -> bytes:
+    """Every leg this run priced, selected or not, as gzipped CSV: the run's full
+    candidate universe, kept in the ledger so its selection can be audited."""
+    d = slate_dir(date)
+    if not (d / "all_priced.csv").exists() or (d / "all_priced.csv").stat().st_size <= 1:
+        return b""
+    allp = pd.read_csv(d / "all_priced.csv", dtype={"game_id": str, "athlete_id": str})
+    picks = pd.read_csv(d / "picks.csv", dtype={"game_id": str, "athlete_id": str}) \
+        if (d / "picks.csv").stat().st_size > 1 else pd.DataFrame()
+    chosen = {_leg_key(r) for r in picks.to_dict("records")} if len(picks) else set()
+    allp["selected"] = [_leg_key(r) in chosen for r in allp.to_dict("records")]
+    meta = json.loads((d / "slate.json").read_text())
+    allp.insert(0, "prices_at", meta.get("prices_at"))
+    return gzip.compress(allp.to_csv(index=False).encode(), mtime=0)
 
 
 def pack_sims(blob: bytes) -> int:
@@ -223,7 +251,9 @@ def pack_sims(blob: bytes) -> int:
 def publish(date: str, ingest: Ingest | None = None) -> dict:
     ingest = ingest or Ingest()
     payload = slate_payload(date)
-    out = {"slate": ingest.call("slate", payload=payload), "sim_packs": 0, "pack_bytes": 0}
+    cand = candidates_file(date)
+    extra = {"candidates_b64": base64.b64encode(cand).decode()} if cand else {}
+    out = {"slate": ingest.call("slate", payload=payload, **extra), "sim_packs": 0, "pack_bytes": 0}
     for f in sorted((slate_dir(date) / "sims").glob("*.bin.gz")):
         if f.name.split(".")[0] not in {g["game_id"] for g in payload["games"]}:
             continue

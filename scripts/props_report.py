@@ -119,6 +119,8 @@ def main() -> None:
                          for b, g in fq.groupby("book")], ignore_index=True)
     dk_recent = E.bets_at_price(fq[(fq["book"] == "DraftKings") & (fq["season"] >= 2026)], wts, thresholds=th,
                                 by_stat=False)
+    calib = E.calibration(fq, wts)
+    show("is the walk-forward blend calibrated? (quiet games, vs the no-vig opening price)", calib)
     show("quiet-game bets by season", by_season)
     show("quiet-game bets by book", by_book)
     show("DraftKings, 2025-26 and 2026-27 (the live book, recent seasons)", dk_recent)
@@ -160,7 +162,7 @@ def main() -> None:
         "information_by_book": df_records(info_book), "information_by_season": df_records(info_season),
         "bias": df_records(bias), "bets_quiet": df_records(bets_q), "bets_all": df_records(bets_all),
         "bets_quiet_by_season": df_records(by_season), "bets_quiet_by_book": df_records(by_book),
-        "bets_draftkings_recent": df_records(dk_recent),
+        "bets_draftkings_recent": df_records(dk_recent), "calibration": df_records(calib),
         "season_weights": {f"{k[0]}:{k[1]}": v for k, v in wts.items()}, "information_draftkings": df_records(info_dk),
         "live_weights": weights, "zero_weight_reasons": why,
     }

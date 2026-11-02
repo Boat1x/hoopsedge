@@ -253,6 +253,9 @@ def pair_over_under(props: pd.DataFrame, which: str = "close") -> pd.DataFrame:
     n = ou.groupby(keys, sort=False)["idx"].transform("size")
     ou = ou[n == 2]
     cols = ["price"] if which == "close" else ["line_open", "price_open"]
+    stamped = which == "close" and "updated" in ou.columns
+    if stamped:
+        cols = cols + ["updated"]
     over = ou[ou["idx"] == 0].set_index(keys)[cols]
     under = ou[ou["idx"] == 1].set_index(keys)[cols]
     both = over.join(under, lsuffix="_o", rsuffix="_u", how="inner").reset_index()
@@ -265,6 +268,8 @@ def pair_over_under(props: pd.DataFrame, which: str = "close") -> pd.DataFrame:
     out = pd.DataFrame({"game_id": both["game_id"], "book_id": both["book_id"], "book": both["book"],
                         "athlete_id": both["athlete_id"], "stat": both["stat"], "line": line,
                         "line_close": both["line"], "over_price": po, "under_price": pu})
+    if stamped:  # when the book last touched the pair
+        out["updated"] = both["updated_o"].where(both["updated_o"].notna(), both["updated_u"])
     io, iu = _implied(out["over_price"]), _implied(out["under_price"])
     out["overround"] = io + iu
     out["p_over_mkt"] = io / (io + iu)

@@ -169,9 +169,10 @@ def _side_table(f: pd.DataFrame, p_col: str) -> pd.DataFrame:
     return t
 
 
-def _boot(b: pd.DataFrame, rng, n_boot: int, cluster: str = "game_id") -> tuple[float, float]:
-    """95% range of ROI, resampling whole games: props on the same game (and
-    the same player) win and lose together, so single-bet resampling is too narrow."""
+def _boot(b: pd.DataFrame, rng, n_boot: int, cluster: str = "date") -> tuple[float, float]:
+    """95% range of ROI, resampling whole days (or another cluster): props on the
+    same game, the same player and the same night win and lose together, so
+    resampling single bets is too narrow."""
     g = b.groupby(cluster)["pnl"].agg(["sum", "size"])
     s, n = g["sum"].to_numpy(), g["size"].to_numpy()
     idx = rng.integers(0, len(g), (n_boot, len(g)))
@@ -198,10 +199,37 @@ def bets_at_price(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.0
             b = grp[grp["ev"] >= th]
             if len(b) < 50:
                 continue
-            lo, hi = _boot(b, rng, n_boot)
+            lo, hi = _boot(b, rng, n_boot, "date")
+            lo_g, hi_g = _boot(b, rng, n_boot, "game_id")
             rows.append({"stat": key, "min_ev": th, "bets": len(b), "roi": float(b["pnl"].mean()), "roi_lo": lo,
-                         "roi_hi": hi, "win_rate": float(b.loc[~b["push"], "win"].mean()),
+                         "roi_hi": hi, "roi_lo_game": lo_g, "roi_hi_game": hi_g,
+                         "win_rate": float(b.loc[~b["push"], "win"].mean()),
                          "avg_ev": float(b["ev"].mean()), "over_share": float((b["side"] == "over").mean())})
+    return pd.DataFrame(rows)
+
+
+def calibration(f: pd.DataFrame, wts: dict[tuple, float], by: str = "stat", min_n: int = 300) -> pd.DataFrame:
+    """Is the walk-forward blend an honest probability? Per group, against the
+    no-vig opening price: Brier score and log loss (lower is better), the mean
+    chance minus the over rate, and a logistic recalibration's slope and
+    intercept (1 and 0 when calibrated; a slope under 1 means too confident)."""
+    g = f[~f["push"]].copy()
+    g["w"] = _attach_weight(g, wts)
+    g = g[g["w"].notna()]
+    g["p_blend"] = sigmoid(g["w"] * logit(_clip(g["p_model"])) + (1 - g["w"]) * logit(_clip(g["p_mkt"])))
+    rows = []
+    for key, grp in [("all", g)] + list(g.groupby(by)):
+        if len(grp) < min_n:
+            continue
+        y = grp["y"].to_numpy()
+        row = {by: key, "n": len(grp), "over_rate": float(y.mean())}
+        for name, col in (("blend", "p_blend"), ("mkt", "p_mkt")):
+            p = _clip(grp[col].to_numpy())
+            b, _ = logistic_fit(logit(p)[:, None], y)
+            row |= {f"brier_{name}": float(np.mean((p - y) ** 2)), f"ll_{name}": log_loss(y, p),
+                    f"bias_{name}": float(p.mean() - y.mean()), f"slope_{name}": float(b[1]),
+                    f"intercept_{name}": float(b[0])}
+        rows.append(row)
     return pd.DataFrame(rows)
 
 

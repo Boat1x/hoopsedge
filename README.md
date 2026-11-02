@@ -52,7 +52,7 @@ pytest
 | Board | Tonight's games on an LED board: the model's projected score, total and win chance in amber, the book's line in white, who's out |
 | Game | Game lines, then every player and stat with DraftKings' line and prices where it posts one (the model's fair line where it doesn't), the blended over chance and the better side's edge; sort by edge |
 | Picks | Bets that clear the 2% edge floor, the model's parlays (one tap loads them into the slip), and the slate's best-priced lines |
-| Ask | Parlay builder (legs, price range, props or game lines, same game or not), plus a chat that answers only with the app's numbers (needs `ANTHROPIC_API_KEY`) |
+| Ask | Parlay builder (legs, price range, props or game lines, same game or not; one book per parlay; only parlays that clear the floor are recommended), plus a chat that answers only with the app's numbers: every odds or percentage in a reply is checked against that answer's tool results, and anything unmatched is sent back once, then marked unverified (needs `ANTHROPIC_API_KEY`) |
 | Bets | Your record, profit, ROI and closing-line value; the group leaderboard |
 | You | Bankroll and Kelly fraction, groups and their invite links |
 
@@ -72,13 +72,17 @@ How the slip prices a ticket:
 
 * If any leg's game has no simulations, the whole ticket gets no fair price, EV
   or stake. Pricing the rest would overstate the ticket's chance.
+* A game that has tipped can't be priced: the simulation is pregame and the
+  book's prices are now in-game. Its legs block the ticket, its picks come off
+  the board and the picks page, and the chat and builder leave it out.
 * A void or push drops that leg and the rest pays, so the fair price, EV and
   stake count it at the remaining legs' price, not as a refund of the ticket.
 * The parlay price is assumed only when one book prices every leg and the legs
   are in different games (the book then pays its leg prices multiplied).
   Otherwise you type the price your book shows: best prices from two books
   aren't one ticket, and books set same-game parlay prices their own way.
-* Prices are as of the run that captured them (shown in the slip); lines move.
+* Prices are as of the run that captured them. The slip shows when that was,
+  turns red after an hour, and names the model version and box-score cutoff.
 
 Getting people in: accounts are created only with a code. A group's invite
 link (`/join?code=...`, under You) creates the account and puts it in that
@@ -96,6 +100,18 @@ Supabase Edge Function `ingest` --service role--> Postgres (RLS)
 Next.js on Vercel (web/) --user session, RLS--------+
   browser: decodes the game's sim pack and prices parlays locally
 ```
+
+### Every run stays on the record
+
+Each publish appends a row to `runs`: who published it (the GitHub run), the
+code version, when the prices were taken, the box-score cutoff, the seed, the
+number of simulations and the blend weights. Each recommendation that run made
+goes into `run_picks` with its book, price, quote time, chances and EV. Neither
+table can be updated or deleted, the service role included (triggers refuse
+it). Every leg the run priced, picked or not, goes to the private `ledger`
+storage bucket as a gzipped CSV named by its SHA-256, which the run's row
+records. Results join through `pick_id`, so the live record can be scored
+against the exact prices the app showed.
 
 ### How it stays private
 
@@ -206,18 +222,25 @@ left out. Feed errors are dropped too: 2,778 main lines (0.3%) where the model a
 than 40 points, nearly all another market under the wrong label (a 36.5 "assists" line for Jokic) or a
 placeholder line at even money. They looked like huge edges and nearly all "won"; with them in, the headline
 read +7.5%. The live slate skips the same lines. Honest test: games with no new absences or returns, blend
-weights fit only on earlier seasons. The 95% ranges resample whole games, since props on the same game win
-and lose together.
+weights fit only on earlier seasons. The 95% ranges resample whole days, since props on the same game and
+the same night win and lose together (resampling whole games gives nearly the same ranges).
 
 | Flat bets at the opening price, edge 2%+ | Bets | ROI (95% range) |
 |---|---|---|
-| All stats | 10,248 | +7.0% (3.8 to 10.4) |
-| Rebounds | 3,490 | +11.4% (6.1 to 16.7) |
-| Steals / turnovers | 678 / 830 | +19.5% (4.9 to 31.7) / +21.2% (11.0 to 32.7) |
+| All stats | 10,248 | +7.0% (3.8 to 10.3) |
+| Rebounds | 3,490 | +11.4% (5.7 to 17.5) |
+| Steals / turnovers | 678 / 830 | +19.5% (6.2 to 30.8) / +21.2% (8.9 to 33.6) |
 | Assists / points / threes | 1,000 / 1,971 / 174 | +7.4% / +1.8% / -0.3% (all include zero) |
-| Blocks | 2,011 | -4.8% (-13.2 to 2.9; weight set to zero) |
+| Blocks | 2,011 | -4.8% (-13.2 to 2.5; weight set to zero) |
 | By season: 2023-24 / 2025-26 / 2026-27 so far | 9,410 / 513 / 325 | +7.8% / -7.2% / +4.6% |
-| DraftKings, 2025-26 and 2026-27 | 838 | -2.6% (-9.1 to 3.8) |
+| DraftKings, 2025-26 and 2026-27 | 838 | -2.6% (-10.7 to 5.4) |
+
+Are the chances honest, not just profitable? The walk-forward blend scores better
+than the no-vig opening price on Brier score and log loss for every stat, and a
+logistic recalibration of it has a slope of 1.06 (1 is perfect; under 1 would
+mean overconfident). It runs about 1 point high on overs, half the market's own
+2-point lean. By stat the slope ranges from 0.87 (points: a little
+overconfident) to 1.20 (steals: could lean harder).
 
 About three bets in four are unders. Nearly all the evidence is from 2023-24,
 when ESPN carried five books. **DraftKings in 2025-26 and 2026-27, the book and
@@ -303,11 +326,15 @@ tests/                    pricing math, simulator invariants, parsers, sim packs
 
 ## What's next
 
-1. Track every live pick against the price it was taken at. Expect the record to take a season, not weeks,
-   to separate a real edge of a few percent from break-even.
-2. Backtest at the app's own run times with The Odds API's historical snapshots (a month of the larger plan,
-   or a sample of games), and add a line-movement feature.
-3. Starting lineups and minutes restrictions closer to tip (a late re-run when lineups post); stints from
+1. A live record page built on the run ledger: closing-line value and ROI of what the app actually
+   recommended, at the prices it showed, with day-block ranges. Expect a season, not weeks, to separate a
+   real edge of a few percent from break-even.
+2. Backtest at the app's own run times with The Odds API's historical snapshots. Near-tip prices also fix
+   the backtest's biggest remaining look-ahead (games picked with tip-time rosters), because by then the
+   market knows the inactives too. Then add a line-movement feature.
+3. A recalibration layer fit inside each walk-forward season (points look a little overconfident), kept
+   only if it improves log loss out of sample.
+4. Starting lineups and minutes restrictions closer to tip (a late re-run when lineups post); stints from
    ESPN play-by-play for rotation features.
 
 Bet responsibly: the stake caps are deliberate. Even a real edge loses for weeks at a time.

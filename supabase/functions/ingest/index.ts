@@ -8,6 +8,11 @@
 // database secret lives in GitHub or on anyone's laptop.
 //
 // Actions: slate | sim_pack | pending | settle
+//
+// "slate" also writes the run ledger (see migration run_ledger): the run's row
+// and its recommendations go in with the picks, and the run's candidate file
+// (every leg it priced, gzipped CSV) goes to the private `ledger` bucket under
+// its SHA-256, which the run's row records.
 
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.10.0";
@@ -17,6 +22,7 @@ const AUDIENCE = "hoopsedge-ingest";
 const REPOSITORY_ID = "1443130039"; // Boat1x/hoopsedge (immutable, survives renames)
 const WORKFLOW_REF = "boat1x/hoopsedge/.github/workflows/daily.yml@refs/heads/main";
 const PACK_RETENTION_DAYS = 7; // sim packs only matter until tip-off
+const MAX_CANDIDATE_BYTES = 8_000_000;
 
 const jwks = createRemoteJWKSet(new URL(`${GITHUB_ISSUER}/.well-known/jwks`));
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -30,6 +36,18 @@ function json(body: unknown, status = 200): Response {
 async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Bytes(b: Uint8Array): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", b);
+  return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+function fromBase64(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 async function caller(token: string | null): Promise<string | null> {
@@ -66,10 +84,29 @@ Deno.serve(async (req) => {
 
   switch (body.action) {
     case "slate": {
-      const { data, error } = await db.rpc("ingest_slate", { p_payload: body.payload });
+      const payload = body.payload as Record<string, unknown> | undefined;
+      const slate = payload?.slate as Record<string, unknown> | undefined;
+      if (!payload || !slate || !isDate(slate.slate_date)) return json({ error: "payload.slate.slate_date is required" }, 400);
+      const ledger: Record<string, unknown> = { ...((payload.ledger as object) ?? {}), published_by: who };
+      let ledgerWarning: string | null = null;
+      if (typeof body.candidates_b64 === "string" && body.candidates_b64.length > 0) {
+        const bytes = fromBase64(body.candidates_b64);
+        if (bytes.length > MAX_CANDIDATE_BYTES) return json({ error: "candidate file too large" }, 413);
+        const sha = await sha256Bytes(bytes);
+        const path = `runs/${slate.slate_date}/${sha}.csv.gz`;
+        const up = await db.storage.from("ledger").upload(path, bytes, { contentType: "application/gzip", upsert: false });
+        // the same file uploaded twice is the same evidence: an "already exists" is fine
+        if (up.error && !/exist|duplicate/i.test(up.error.message)) {
+          ledgerWarning = `candidate file not stored: ${up.error.message}`;
+          console.warn(ledgerWarning);
+        } else {
+          Object.assign(ledger, { candidates_path: path, candidates_sha256: sha });
+        }
+      }
+      const { data, error } = await db.rpc("ingest_slate", { p_payload: { ...payload, ledger } });
       if (error) return json({ error: error.message, details: error.details, hint: error.hint }, 400);
       console.log(`slate published by ${who}`, data);
-      return json({ ok: true, by: who, ...(data as object) });
+      return json({ ok: true, by: who, ...(data as object), ...(ledgerWarning ? { warning: ledgerWarning } : {}) });
     }
     case "sim_pack": {
       const { slate_date, game_id, n_sims, pack_b64 } = body;

@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { american } from "../format";
 import type { SlipLeg } from "../slip";
+import { unsupportedNumbers } from "./numbers";
 import { TRACK_RECORD } from "./trackRecord";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState, type ToolEnv } from "./tools";
 
@@ -139,6 +140,8 @@ export interface ChatResult {
   reply: string;
   proposals: { label: string; legs: SlipLeg[] }[];
   tools: string[];
+  /** odds or percentages in the reply that no tool result backs up (shown to the user as unverified) */
+  unverified: string[];
 }
 
 export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatResult> {
@@ -147,6 +150,10 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
   const messages: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
   const proposals: ChatResult["proposals"] = [];
   const used: string[] = [];
+  // what the reply's numbers may come from: tool results, the rules, what the user said
+  const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
+  const evidence: unknown[] = [system(env), lastUser];
+  let checked = false;
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const res = await client.messages.create({
@@ -165,7 +172,21 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
         .trim();
       if (why === "max_tokens") reply = `${reply ? `${reply}\n\n` : ""}(That answer ran long and was cut off. Ask about fewer bets at a time.)`;
       if (why === "refusal") reply = "I can't help with that one.";
-      return { reply: reply || "I couldn't put an answer together. Try asking another way.", proposals, tools: used };
+      const bad = why === "refusal" ? [] : unsupportedNumbers(reply, evidence);
+      if (bad.length && !checked && step < MAX_STEPS - 1) {
+        // one chance to fix it: numbers have to come from the tools
+        checked = true;
+        messages.push({ role: "assistant", content: res.content });
+        messages.push({
+          role: "user",
+          content: `[automatic check, not from the user] These numbers in your answer don't appear in any tool result: ${bad.join(", ")}. Every price, chance and return must come from a tool result. Call a tool that gives them, or answer again without them.`,
+        });
+        continue;
+      }
+      if (bad.length) {
+        reply += `\n\n(Unverified: ${bad.join(", ")} didn't come from the app's pricing, so don't rely on ${bad.length === 1 ? "it" : "them"}.)`;
+      }
+      return { reply: reply || "I couldn't put an answer together. Try asking another way.", proposals, tools: used, unverified: bad };
     }
     messages.push({ role: "assistant", content: res.content });
     const results: Anthropic.ToolResultBlockParam[] = [];
@@ -184,14 +205,16 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
           const legs = (out as { slip_legs: SlipLeg[] }).slip_legs;
           proposals.push({ label: `${legs.length === 1 ? "This bet" : `This ${legs.length}-leg parlay`}`, legs });
         }
-        results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(stripSlip(out)) });
+        const shown = stripSlip(out);
+        evidence.push(shown);
+        results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(shown) });
       } catch (e) {
         results.push({ type: "tool_result", tool_use_id: block.id, content: (e as Error).message, is_error: true });
       }
     }
     messages.push({ role: "user", content: results });
   }
-  return { reply: "That took too many steps. Try a narrower question.", proposals, tools: used };
+  return { reply: "That took too many steps. Try a narrower question.", proposals, tools: used, unverified: [] };
 }
 
 /** slip_legs are for the app's "load into slip" buttons; the model doesn't need them. */

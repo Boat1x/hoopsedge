@@ -3,10 +3,11 @@ import Link from "next/link";
 import GlobalSlip from "@/components/GlobalSlip";
 import { TabBar, TopNav } from "@/components/Nav";
 import { SlipProvider, type SlipSettings } from "@/components/SlipProvider";
-import { getLatestSlate, getViewer } from "@/lib/data";
+import { getGames, getLatestSlate, getViewer } from "@/lib/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [viewer, slate] = await Promise.all([getViewer(), getLatestSlate()]);
+  const games = viewer && viewer.groups.length > 0 && slate ? await getGames(slate.slate_date) : [];
   const settings: SlipSettings | null =
     viewer && viewer.groups.length > 0 && slate
       ? {
@@ -18,6 +19,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           kellyMult: viewer.profile.kelly_mult,
           groups: viewer.groups.map((g) => ({ id: g.id, name: g.name })),
           pricesAt: slate.meta?.prices_at ?? slate.run_at ?? null,
+          starts: Object.fromEntries(games.map((g) => [g.game_id, g.start_utc])),
+          modelVersion: slate.model_version ?? null,
+          dataThrough: slate.data_through ?? null,
         }
       : null;
   const page = (

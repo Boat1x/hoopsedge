@@ -4,7 +4,7 @@ import { NoGroup } from "@/components/NoGroup";
 import { AddPick } from "@/components/AddToSlip";
 import { Led } from "@/components/Led";
 
-import { favoriteWin, hasStarted, outsByGame } from "@/lib/board";
+import { favoriteWin, hasStarted, openGameIds, outsByGame } from "@/lib/board";
 import { getGames, getLatestSlate, getStraightPicks, requireViewer } from "@/lib/data";
 import { american, line, pct, shortDay, signedPct, slateDay, tipTime } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
@@ -23,10 +23,12 @@ export default async function BoardPage() {
       </div>
     );
   }
-  const [games, picks] = await Promise.all([getGames(slate.slate_date), getStraightPicks(slate.slate_date)]);
+  const [games, allPicks] = await Promise.all([getGames(slate.slate_date), getStraightPicks(slate.slate_date)]);
+  const now = Date.now();
+  const open = openGameIds(games, now);
+  const picks = allPicks.filter((p) => open.has(p.game_id));
   const nPicks = picks.length;
   const outs = outsByGame(slate.injury_notes);
-  const now = Date.now();
 
   return (
     <>
@@ -38,7 +40,9 @@ export default async function BoardPage() {
           {slate.data_through && <span>Box scores through {shortDay(slate.data_through)}</span>}
           <Link href="/picks">
             {nPicks === 0
-              ? `No bets clear the ${pct(slate.min_edge)} edge floor`
+              ? open.size === 0 && games.length > 0
+                ? "Every game has started"
+                : `No bets clear the ${pct(slate.min_edge)} edge floor`
               : `${nPicks} ${nPicks === 1 ? "bet clears" : "bets clear"} the ${pct(slate.min_edge)} edge floor`}
           </Link>
         </div>

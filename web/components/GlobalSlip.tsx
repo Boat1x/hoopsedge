@@ -45,6 +45,27 @@ function etTime(iso: string): string {
     : `${d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET`;
 }
 
+/** Where the numbers come from, and how old the book prices are. */
+function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
+  if (!s.pricesAt) return null;
+  const age = Math.max(0, Math.round((s.now - new Date(s.pricesAt).getTime()) / 60000));
+  const ageText = age < 1 ? "just now" : age < 60 ? `${age} min ago` : `${Math.floor(age / 60)} h ${age % 60} min ago`;
+  return (
+    <div className="provenance">
+      <p className={age > 60 ? "warn" : "hint"}>
+        Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
+        {age > 60
+          ? "Prices move: type the price your book shows now and the verdict updates."
+          : "Check the price at the book before you bet."}
+      </p>
+      <p className="hint">
+        Model {s.modelVersion ?? "unknown"}
+        {s.dataThrough ? `, box scores through ${s.dataThrough}` : ""}.
+      </p>
+    </div>
+  );
+}
+
 export default function GlobalSlip() {
   const s = useSlip();
   const { legs } = s;
@@ -56,6 +77,15 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
+    // A started game's book prices are in-game; the simulation is pregame.
+    const tipped = legs.find((l) => s.started(l.game_id));
+    if (tipped) {
+      const t = tipped.teams ?? NO_TEAMS;
+      return {
+        ok: false,
+        error: `${t.away} at ${t.home} has started. The model prices games before tip only, so this ticket can't be priced. Remove that game's legs to price the rest.`,
+      };
+    }
     // One unpriceable leg makes the whole ticket unpriceable: a price that left
     // a leg out would overstate the ticket's chance and its stake.
     const failed = legs.find((l) => s.errors.has(l.game_id));
@@ -71,7 +101,7 @@ export default function GlobalSlip() {
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
-  }, [legs, s.packs, s.picks, s.errors, s.weights]);
+  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started]);
 
   const v = priced?.ok ? priced.v : null;
   const single = legs.length === 1;
@@ -145,7 +175,6 @@ export default function GlobalSlip() {
                 <span className="hint">
                   {games.length === 1 ? "One game" : `${games.length} games`}
                   {v && v.sameGameGroups > 0 ? ", same-game legs priced together" : ""}
-                  {s.pricesAt ? `. Book prices as of ${etTime(s.pricesAt)}; check them at the book.` : ""}
                 </span>
                 <button type="button" className="remove" onClick={s.clear}>
                   Clear all
@@ -303,6 +332,8 @@ export default function GlobalSlip() {
                       Clears the {floorPct} floor at {american(takeAt)} or better (fair is {american(fair)}).
                     </p>
                   )}
+
+                  <Provenance s={s} />
 
                   <VenueLinks legs={legs} bookLinks={s.bookLinks} />
 

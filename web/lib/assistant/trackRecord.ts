@@ -7,7 +7,7 @@
 export const TRACK_RECORD = {
   as_of: "2026-11-02",
   method:
-    "Walk-forward: for every game day, the model was refit on earlier games only and simulated each game, then scored against the outcome and the books' prices. 95% ranges resample whole games (and, for the live recipe, whole days), because bets on the same game win and lose together.",
+    "Walk-forward: for every game day, the model was refit on earlier games only and simulated each game, then scored against the outcome and the books' prices. 95% ranges resample whole days (or whole games), because bets on the same game and night win and lose together.",
   game_lines: {
     games: 5374,
     accuracy_vs_closing_line: {
@@ -25,25 +25,27 @@ export const TRACK_RECORD = {
     benchmark:
       "Each book's opening price (Caesars, DraftKings, MGM, PointsBet, SugarHouse, ESPN BET), games with no new absences or returns, blend weights fit only on earlier seasons. Test seasons: 2023-24, 2025-26 and 2026-27 so far. Feed errors (0.3% of lines: another market under the wrong label or a placeholder line) are dropped; with them in, the headline read +7.5%.",
     flat_bets_all_stats: {
-      edge_2pct_plus: { bets: 10248, roi: 0.07, roi_95: [0.038, 0.104] },
-      any_edge: { bets: 18097, roi: 0.054, roi_95: [0.024, 0.085] },
+      edge_2pct_plus: { bets: 10248, roi: 0.07, roi_95: [0.038, 0.103] },
+      any_edge: { bets: 18097, roi: 0.054, roi_95: [0.027, 0.077] },
     },
     by_stat_edge_2pct_plus: {
-      rebounds: { bets: 3490, roi: 0.114, roi_95: [0.061, 0.167] },
-      steals: { bets: 678, roi: 0.195, roi_95: [0.049, 0.317] },
-      turnovers: { bets: 830, roi: 0.212, roi_95: [0.11, 0.327] },
-      assists: { bets: 1000, roi: 0.074, roi_95: [-0.048, 0.183], note: "range includes losing" },
-      points: { bets: 1971, roi: 0.018, roi_95: [-0.064, 0.09], note: "not distinguishable from zero" },
+      rebounds: { bets: 3490, roi: 0.114, roi_95: [0.057, 0.175] },
+      steals: { bets: 678, roi: 0.195, roi_95: [0.062, 0.308] },
+      turnovers: { bets: 830, roi: 0.212, roi_95: [0.089, 0.336] },
+      assists: { bets: 1000, roi: 0.074, roi_95: [-0.03, 0.177], note: "range includes losing" },
+      points: { bets: 1971, roi: 0.018, roi_95: [-0.062, 0.086], note: "not distinguishable from zero" },
       threes: { bets: 174, roi: -0.003, note: "no edge; the app gives threes no model weight" },
       blocks: { bets: 2011, roi: -0.048, note: "the big edges lost; the app gives blocks no model weight" },
     },
     by_season_edge_2pct_plus: {
-      "2023-24": { bets: 9410, roi: 0.078, roi_95: [0.043, 0.116] },
-      "2025-26": { bets: 513, roi: -0.072, roi_95: [-0.148, 0.005] },
-      "2026-27 so far": { bets: 325, roi: 0.046, roi_95: [-0.069, 0.175] },
+      "2023-24": { bets: 9410, roi: 0.078, roi_95: [0.037, 0.115] },
+      "2025-26": { bets: 513, roi: -0.072, roi_95: [-0.159, 0.01] },
+      "2026-27 so far": { bets: 325, roi: 0.046, roi_95: [-0.088, 0.192] },
     },
     draftkings_recent:
-      "DraftKings in 2025-26 and 2026-27 (the book and seasons the app bets into): can't be told apart from break-even. 838 bets at 2%+ returned -2.6% (95% range -9.1% to +3.8%); 1,325 at any edge returned -0.3%.",
+      "DraftKings in 2025-26 and 2026-27 (the book and seasons the app bets into): can't be told apart from break-even. 838 bets at 2%+ returned -2.6% (95% range -10.7% to +5.4%); 1,325 at any edge returned -0.3%.",
+    calibration:
+      "The blended chances are close to honest: better Brier score and log loss than the no-vig price for every stat, recalibration slope 1.06 overall (1 is perfect), about 1 point high on overs (the market's prices are 2 points high). Points are a little overconfident (slope 0.87); steals could lean harder (1.20).",
     live_recipe_walk_forward: {
       what: "The app's exact prop strategy: DraftKings opening prices, per-stat weights fit on earlier seasons' DraftKings quiet games and shrunk by sample size, bets at a 2%+ edge.",
       all_test_seasons: { bets: 527, roi: 0.109, roi_95_by_game: [0.017, 0.202], roi_95_by_day: [0.024, 0.195] },

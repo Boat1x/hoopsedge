@@ -12,6 +12,13 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   if (!slip || slip.date !== pick.slate_date) return null;
   const leg = legFromPick(pick, teams);
   const on = slip.has(leg);
+  if (!on && slip.started(pick.game_id)) {
+    return (
+      <button type="button" className="add" disabled title="The game has started; the model prices games before tip only.">
+        Started
+      </button>
+    );
+  }
   return (
     <button type="button" className="add" aria-pressed={on} onClick={() => slip.toggle(leg, teams, pick)}>
       {on ? "In slip" : "Add"}
@@ -38,6 +45,9 @@ export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLe
     book: l.book ?? null,
   }));
   const loaded = slipLegs.length === slip.legs.length && slipLegs.every((l) => slip.has(l as Leg));
+  if (!loaded && slipLegs.some((l) => slip.started(l.game_id))) {
+    return <span className="hint">A game in it has started</span>;
+  }
   return (
     <button
       type="button"

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { hasStarted } from "../board";
 import { getGames, getPicksForGames, getSimPack, getTopPicks } from "../data";
 import { american, tipTime } from "../format";
 import { conflicts, legLabel, statName, type Leg, type Market } from "../legs";
@@ -31,6 +32,14 @@ export class ToolState {
     if (!this.games) this.games = await getGames(this.env.date);
     return this.games;
   }
+
+  /** The game has tipped: its book prices are in-game and the simulation is pregame. */
+  async started(gameId: string): Promise<boolean> {
+    const g = (await this.allGames()).find((x) => x.game_id === gameId);
+    return g ? hasStarted(g, this.now) : false;
+  }
+
+  now = Date.now();
 
   async teams(gameId: string): Promise<Teams> {
     const g = (await this.allGames()).find((x) => x.game_id === gameId);
@@ -78,10 +87,12 @@ export async function listGames(st: ToolState) {
   const games = await st.allGames();
   return {
     slate_date: st.env.date,
+    note: "Games that have started can't be priced: the model prices games before tip only.",
     games: games.map((g) => ({
       game_id: g.game_id,
       matchup: gameLabel(g),
       tip_et: tipTime(g.start_utc),
+      started: hasStarted(g, st.now),
       model: {
         home_win_chance: g.p_home_win == null ? null : r3(g.p_home_win),
         total_projection: g.proj_total,
@@ -154,15 +165,20 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
     rows = rows.filter((p) => (p.player ?? "").toLowerCase().includes(n));
   }
   if (q.min_ev != null) rows = rows.filter((p) => p.ev >= q.min_ev!);
+  const before = rows.length;
+  const startedIds = new Set(games.filter((g) => hasStarted(g, st.now)).map((g) => g.game_id));
+  rows = rows.filter((p) => !startedIds.has(p.game_id));
+  const droppedStarted = before - rows.length;
   rows = rows.sort((a, b) => b.ev - a.ev).slice(0, Math.min(q.limit ?? 25, 60));
   const out = [];
   for (const p of rows) out.push(pickRow(p, await st.teams(p.game_id)));
   return {
     count: out.length,
     note:
-      out.length === 0
+      (out.length === 0
         ? "Nothing on tonight's slate matches. Player props only exist where the book posted them."
-        : "Chances are for that exact line and side. ev_at_book_price uses the blended chance.",
+        : "Chances are for that exact line and side. ev_at_book_price uses the blended chance.") +
+      (droppedStarted ? ` ${droppedStarted} matching lines are from games that have started and can't be priced.` : ""),
     lines: out,
   };
 }
@@ -241,6 +257,12 @@ async function resolveLegs(st: ToolState, legs: LegInput[]): Promise<SlipLeg[]> 
 }
 
 export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: number | null) {
+  for (const l of legs) {
+    if (await st.started(l.game_id)) {
+      const t = await st.teams(l.game_id);
+      throw new Error(`${t.away} at ${t.home} has started. The model prices games before tip only, so this ticket can't be priced.`);
+    }
+  }
   await st.loadPacks(legs.map((l) => l.game_id));
   await st.loadPicks(legs.map((l) => l.game_id));
   const v = priceSlip(legs, st.packs, st.picks, st.env.weights);
@@ -379,7 +401,8 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   let pool = await getTopPicks(st.env.date, q.markets?.length ? q.markets : null, 400);
   if (q.games?.length) pool = pool.filter((p) => q.games!.includes(p.game_id));
   if (q.stats?.length) pool = pool.filter((p) => p.market !== "player" || q.stats!.includes(p.stat ?? ""));
-  pool = pool.filter((p) => p.market !== "spread" && p.ev > -0.03 && p.p_fair > 0.2);
+  const startedIds = new Set(games.filter((g) => hasStarted(g, st.now)).map((g) => g.game_id));
+  pool = pool.filter((p) => p.market !== "spread" && !startedIds.has(p.game_id) && p.ev > -0.03 && p.p_fair > 0.2);
   // same game only: keep each game's best legs so every game gets a look
   if (q.same_game === "only") {
     const per = new Map<string, number>();

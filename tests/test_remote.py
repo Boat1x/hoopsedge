@@ -80,7 +80,8 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
     (d / "sims").mkdir(parents=True)
     monkeypatch.setattr(remote, "slate_dir", lambda date: d)
     json.dump({"date": "2026-11-02", "n_sims": 20000, "min_edge": 0.02, "data_through": "2026-11-01",
-               "blend_weights": {"spread": 0.07}, "n_games": 1, "kelly_mult": 0.25}, open(d / "slate.json", "w"))
+               "blend_weights": {"spread": 0.07}, "n_games": 1, "kelly_mult": 0.25,
+               "prices_at": "2026-11-02T19:52:04.739792+00:00", "seed": 7}, open(d / "slate.json", "w"))
     pd.DataFrame([{"game_id": "401", "start_utc": "2026-11-03T00:00:00+00:00", "home_abbr": "CLE",
                    "away_abbr": "LAC", "home_name": "Cleveland Cavaliers", "away_name": "LA Clippers",
                    "proj_home": 115.2, "proj_away": 111.0, "fair_home_spread": -4.0, "proj_total": 226.2,
@@ -97,7 +98,8 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
          "p_fair": 0.51, "ev": -0.03, "fair_price": -104, "stake_frac": 0.0, "bet": "home -3.5 (-110)"},
         {"game_id": "401", "market": "player", "selection": "over", "line": 4.5, "stat": "pts", "player": "A B",
          "athlete_id": "12", "book": "FanDuel", "price": 120.0, "p_model": 0.55, "p_market": 0.45, "p_fair": 0.5,
-         "ev": 0.1, "fair_price": 100, "stake_frac": 0.01, "bet": "A B over 4.5 pts (+120)"}])
+         "ev": 0.1, "fair_price": 100, "stake_frac": 0.01, "bet": "A B over 4.5 pts (+120)",
+         "quoted_at": "2026-11-02T19:40Z"}])
     priced.to_csv(d / "all_priced.csv", index=False)
     priced.iloc[[1]].to_csv(d / "picks.csv", index=False)
     pd.DataFrame([{"game_id": "401", "team_id": "5", "athlete_id": "12", "name": "A B", "status": "Questionable",
@@ -115,3 +117,13 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
     picks = {x["market"]: x for x in p["picks"]}
     assert picks["player"]["is_pick"] and picks["player"]["stake_frac"] == 0.01 and picks["player"]["price"] == 120
     assert not picks["spread"]["is_pick"] and picks["spread"]["athlete_id"] is None and picks["spread"]["stat"] is None
+    # the ledger: when the prices were taken, the seed, and each price's quote time as clean ISO (or None)
+    assert p["ledger"] == {"prices_at": "2026-11-02T19:52:04.739792+00:00", "seed": 7, "n_candidates": 2}
+    assert picks["player"]["quoted_at"] == "2026-11-02T19:40:00+00:00" and picks["spread"]["quoted_at"] is None
+    # the full candidate universe, selected or not
+    import gzip
+    import io
+    cand = pd.read_csv(io.BytesIO(gzip.decompress(remote.candidates_file("2026-11-02"))))
+    assert len(cand) == 2 and cand["selected"].tolist() == [False, True]
+    assert (cand["prices_at"] == "2026-11-02T19:52:04.739792+00:00").all()
+    assert remote.candidates_file("2026-11-02") == remote.candidates_file("2026-11-02")  # same run, same bytes
