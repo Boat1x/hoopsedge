@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { american, pct, signedPct } from "@/lib/format";
 import { statShort } from "@/lib/legs";
-import { freshQuote, safeBookLink } from "@/lib/market";
+import { bookHome, freshQuote, safeBookLink } from "@/lib/market";
 import type { Pick } from "@/lib/types";
 
 export function MarketComparison({ picks, now, disabled, onAdd }: {
@@ -25,7 +25,7 @@ export function MarketComparison({ picks, now, disabled, onAdd }: {
       <div className="table-wrap"><table className="data"><thead><tr><th>Book</th><th>Price</th><th>Est. EV</th><th>Quote time (ET)</th><th>Actions</th></tr></thead><tbody>
         {p.extra!.offers.map((o, i) => {
           const fresh = freshQuote(o.quoted_at, now);
-          const url = safeBookLink(o.link);
+          const url = safeBookLink(o.link) ?? bookHome(o.book_key);
           return <tr key={`${o.book_key}-${i}`}><td>{o.book}</td><td>{american(o.price)}</td><td>{fresh ? signedPct(o.estimated_ev) : "Stale"}</td>
             <td>{new Date(o.quoted_at).toLocaleTimeString("en-US", { timeZone: "America/New_York" })}<span className="sub">The Odds API{fresh ? "" : " · stale"}</span></td>
             <td><button className="add" disabled={disabled || !fresh} onClick={() => onAdd({ ...p, book: o.book, price: o.price, ev: o.estimated_ev, quoted_at: o.quoted_at })}>Add at {o.book}</button>{url && <> <a href={url} target="_blank" rel="noopener noreferrer">Open book</a></>}</td></tr>;

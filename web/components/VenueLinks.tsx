@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { american } from "@/lib/format";
+import { safeBookLink } from "@/lib/market";
 import { legLabel, type Leg } from "@/lib/legs";
 import type { SlipLeg } from "@/lib/slip";
 import type { BookLinks } from "@/lib/types";
@@ -45,15 +46,15 @@ export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Re
   const dk = legs.map((l) => {
     const g = bookLinks[l.game_id];
     const k = linkKey(l);
-    const direct = g && k ? g.legs[k] : undefined;
-    return { leg: l, url: direct ?? g?.event ?? null, direct: Boolean(direct) };
+    const direct = safeBookLink(g && k ? g.legs[k] : undefined);
+    return { leg: l, url: direct ?? safeBookLink(g?.event), direct: Boolean(direct) };
   });
   const props = legs.some((l) => l.market === "player");
 
   return (
     <div className="venues">
       <div className="venues-head">
-        <strong>Place it</strong>
+        <strong>Confirm at the sportsbook</strong>
         <button type="button" className="btn small quiet" onClick={copy}>
           {copied ? "Copied" : "Copy the legs"}
         </button>
@@ -65,7 +66,7 @@ export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Re
               <span>{legLabel(leg, leg.teams ?? NO_TEAMS)}</span>
               {url ? (
                 <a className="btn small quiet" href={url} target="_blank" rel="noopener noreferrer">
-                  {direct ? "Add at DraftKings" : "Open game at DraftKings"}
+                  {direct ? "Review leg at DraftKings" : "Open game at DraftKings"}
                 </a>
               ) : (
                 <span className="hint">not at DraftKings</span>
@@ -85,9 +86,9 @@ export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Re
           ))}
       </div>
       <p className="hint">
-        Links open in a new tab, signed in as you, and you confirm the bet there. &ldquo;Add at DraftKings&rdquo; puts
-        that leg in DraftKings&rsquo; bet slip; add each leg to build the parlay. Prices move, so check the book&rsquo;s
-        price against the one above before you confirm.
+        Adding a leg here saves it to your HoopsEdge slip. Links open the venue in a new tab, where you can
+        sign in and review the exact markets, full-ticket price and settlement rules. Confirm any bet manually
+        at the venue after checking its current price.
       </p>
     </div>
   );

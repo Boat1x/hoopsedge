@@ -74,25 +74,25 @@ describe("slip pricing", () => {
     const dk = slate("DraftKings", 150);
     const same = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, dk, {});
     expect(same.bookParlay).toBeNull(); // one venue still does not supply a ticket quote
-    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {}).bookParlay).toBeNull();
+    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {})).toThrow(/no longer/);
     expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], null)], pk, dk, {}).bookParlay).toBeNull();
     // a price from an earlier run (the slate now says +130) is never multiplied
-    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, slate("DraftKings", 130), {}).bookParlay).toBeNull();
+    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, slate("DraftKings", 130), {})).toThrow(/moved/);
     // and nothing is multiplied before the slate's prices have loaded
-    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {}).bookParlay).toBeNull();
+    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {})).toThrow(/no longer/);
   });
 
   it("won't price a prop or total without its line", async () => {
     const pk = await packs();
-    const noLine = { ...ml(ids[0], "DraftKings"), market: "total" as const, selection: "over", line: null };
+    const noLine = { ...ml(ids[0], null), market: "total" as const, selection: "over", line: null };
     expect(() => priceSlip([noLine], pk, new Map(), {})).toThrow(/no line/);
   });
 
   it("multiplies independent games and their payouts", async () => {
     const pk = await packs();
-    const a = priceSlip([ml(ids[0], "DraftKings")], pk, new Map(), {});
-    const b = priceSlip([ml(ids[1], "DraftKings")], pk, new Map(), {});
-    const both = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {});
+    const a = priceSlip([ml(ids[0], null)], pk, new Map(), {});
+    const b = priceSlip([ml(ids[1], null)], pk, new Map(), {});
+    const both = priceSlip([ml(ids[0], null), ml(ids[1], null)], pk, new Map(), {});
     expect(both.pHit).toBeCloseTo(a.pHit * b.pHit, 12);
     expect(both.pPay).toBeCloseTo(a.pPay * b.pPay, 12);
   });

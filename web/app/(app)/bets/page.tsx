@@ -34,7 +34,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
     <>
       <div className="page-head">
         <h1>Bets</h1>
-        <p className="sub">Bets settle from the box scores the morning after each game.</p>
+        <p className="sub">Bets are checked against box scores the morning after each game. Tickets with unknown void or push rules remain pending for venue confirmation.</p>
       </div>
 
       <dl className="stats-row" aria-label="Your record">
@@ -59,8 +59,8 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
         </div>
       </dl>
       <p className="note" style={{ marginTop: 10 }}>
-        CLV is what your bet was worth at the closing line: positive means you beat the market&rsquo;s final number,
-        the best early sign that results will follow.
+        CLV compares your logged price with a matching closing market when that comparison is available.
+        It is a price-quality measure and does not establish future profitability.
       </p>
 
       <section className="section" aria-labelledby="lb-h">

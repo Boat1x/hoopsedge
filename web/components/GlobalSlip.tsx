@@ -285,7 +285,7 @@ export default function GlobalSlip() {
                     </div>
                     {v.pPush > 0.005 && (
                       <div className="line">
-                        <span>A leg voids or pushes</span>
+                        <span>No loss, but a leg voids or pushes</span>
                         <b>{pct(v.pPush, 1)}</b>
                       </div>
                     )}

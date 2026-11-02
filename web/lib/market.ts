@@ -31,9 +31,24 @@ export function freshQuote(at: string | null | undefined, now = Date.now()): boo
 
 export function safeBookLink(link: string | null | undefined): string | null {
   if (!link) return null;
+  // Provider links can contain unresolved jurisdiction or wager templates.
+  // Do not send the user to a broken link or invent their location/stake.
+  if (/[{}]|%7[bd]/i.test(link)) return null;
   try {
     const u = new URL(link);
     const hosts = ["draftkings.com", "fanduel.com", "betmgm.com", "caesars.com", "williamhill.com", "betrivers.com", "fanatics.com", "fanatics.bet", "hardrock.bet", "hardrockbet.com", "ballybet.com", "betparx.com", "bovada.lv"];
     return u.protocol === "https:" && !u.username && !u.password && hosts.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)) ? u.href : null;
   } catch { return null; }
+}
+
+/** Official landing pages when a provider's deep link needs a state or wager. */
+export function bookHome(key: string): string | null {
+  const homes: Record<string, string> = {
+    draftkings: "https://sportsbook.draftkings.com", fanduel: "https://sportsbook.fanduel.com",
+    betmgm: "https://www.betmgm.com", williamhill_us: "https://sportsbook.caesars.com",
+    betrivers: "https://www.betrivers.com", fanatics: "https://www.fanatics.bet",
+    hardrockbet: "https://www.hardrock.bet", ballybet: "https://play.ballybet.com",
+    betparx: "https://www.betparx.com", bovada: "https://www.bovada.lv/sports",
+  };
+  return homes[key] ?? null;
 }

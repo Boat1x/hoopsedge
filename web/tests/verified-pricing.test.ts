@@ -31,6 +31,9 @@ describe("verified pricing boundaries", () => {
     expect(freshQuote(null, now)).toBe(false);
     expect(safeBookLink("javascript:alert(1)")).toBeNull();
     expect(safeBookLink("https://fanduel.com.evil.test/")).toBeNull();
+    expect(safeBookLink("https://{state}.betparx.com/event/1")).toBeNull();
+    expect(safeBookLink("https://sportsbook.caesars.com/us/%7Bstate%7D/bet/1")).toBeNull();
+    expect(safeBookLink("https://sportsbook.draftkings.com/?outcomes=verified")).toBe("https://sportsbook.draftkings.com/?outcomes=verified");
   });
 
   it("checks game identity and run identity for every simulation", async () => {
@@ -38,6 +41,13 @@ describe("verified pricing boundaries", () => {
     expect(() => priceSlip([leg], new Map([[gid, { ...pack, run: "a" }]]), new Map([[gid, [{ ...leg, source_run: "b" } as unknown as Pick]]]), {})).toThrow(/different model runs/);
     expect(() => priceSlip([leg], new Map([[gid, { ...pack, gameId: "wrong" }]]), new Map(), {})).toThrow(/match/);
     expect(() => priceSlip([leg, { ...leg, game_id: "other" }], new Map([[gid, { ...pack, run: "a" }], ["other", { ...pack, gameId: "other", run: "b" }]]), new Map(), {})).toThrow(/different model runs/);
+  });
+
+  it("rejects vanished venue quotes and unknown source timestamps", async () => {
+    const pack = await load();
+    expect(() => priceSlip([{ ...leg, book: "Missing" }], new Map([[gid, pack]]), new Map(), {})).toThrow(/no longer/);
+    const row = { ...leg, source_run: "a", price: 150 } as unknown as Pick;
+    expect(() => priceSlip([leg], new Map([[gid, { ...pack, run: "a" }]]), new Map([[gid, [row]]]), {})).toThrow(/timestamp/);
   });
 
   it("keeps the selected sportsbook's exact price", () => {

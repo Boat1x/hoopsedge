@@ -6,7 +6,7 @@ import { NoGroup } from "@/components/NoGroup";
 
 import { openGameIds } from "@/lib/board";
 import { getGames, getLatestSlate, getParlays, getStraightPicks, getTopPicks, requireViewer } from "@/lib/data";
-import { american, money, pct, signedPct, slateDay } from "@/lib/format";
+import { american, money, pct, signedPct, slateDay, tipTime } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { STAKE_CAPS } from "@/lib/odds";
 import type { Game, Pick } from "@/lib/types";
@@ -186,7 +186,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
           <h2 id="all-h">Every priced line</h2>
           <p>
             {nPriced.toLocaleString()} lines priced from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}; the{" "}
-            {Math.min(SHOWN, shown.length)} best by EV are below. Every player line is on its game&rsquo;s page.
+            {Math.min(SHOWN, shown.length)} highest estimated EVs are below. Every player line is on its game&rsquo;s page.
           </p>
         </div>
         <nav className="chip-row" aria-label="Filter by market">
@@ -227,6 +227,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                         <span className="team only-sm">
                           {teamsOf(games, p.game_id).label}, {p.book}
                         </span>
+                        <span className="hint">{p.quoted_at ? `Quoted ${tipTime(p.quoted_at)} ET` : "Quote time unavailable"}</span>
                       </div>
                     </td>
                     <td className="hide-sm">
@@ -249,9 +250,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         <p className="note">
-          Model is the simulator alone. Market is the book&rsquo;s price with the vig removed. Blended mixes them
-          with the weights the backtest earned (game lines lean almost entirely on the market; player props lean on
-          the model more where it has beaten the books), and EV is the blended chance against this book&rsquo;s price.
+          Model is the simulator alone. Market uses paired prices with the vig removed. Blended combines them
+          using retrospectively fitted weights that have not been validated at live decision times. EV is an
+          estimate at the displayed price. Source quotes expire after 20 minutes; confirm current prices at the venue.
         </p>
       </section>
     </>
