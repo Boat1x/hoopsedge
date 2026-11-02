@@ -125,6 +125,7 @@ def test_paired_date_bootstrap_preserves_equal_model_market_scores():
 def test_capture_uses_existing_responses_and_includes_non_selected_predictions(tmp_path, monkeypatch):
     monkeypatch.setattr(f, "code_identity", lambda: {"commit": "test-fixture", "dirty": False})
     (tmp_path / "fitted_models.pkl").write_bytes(b"fixture-only-not-a-pickle")
+    (tmp_path / "calibration_configuration.json").write_text('{"margin_stretch":0.9}')
     for kind in ("scoreboard", "injuries"):
         f.write_record(tmp_path / "raw_inputs" / f"{kind}.json", {"kind": kind, "source": "fixture", "received_at": NOW,
                                                                "requested_at": NOW, "source_timestamp": None, "response": {}})
@@ -146,3 +147,17 @@ def test_capture_uses_existing_responses_and_includes_non_selected_predictions(t
     assert records[0]["quote"]["received_at"] == NOW
     assert records[0]["probabilities"]["market"] == pytest.approx(.5)
     assert manifest["counts"]["eligible_singles"] == 2
+
+    # A routine daily refit retains the recipe cohort and gets its own artifact.
+    (tmp_path / "fitted_models.pkl").write_bytes(b"another-daily-fit-not-a-pickle")
+    refit = f.capture(tmp_path, [(leg, .5)], {"g": simulation()}, [], ctx, now=NOW)
+    assert refit["model_version"] == manifest["model_version"]
+    assert refit["model_artifact"] != manifest["model_artifact"]
+    # Projection adjustments are outside SimParams: changing them must split cohorts.
+    (tmp_path / "calibration_configuration.json").write_text('{"margin_stretch":1.1}')
+    recalibrated = f.capture(tmp_path, [(leg, .5)], {"g": simulation()}, [], ctx, now=NOW)
+    assert recalibrated["model_version"] != refit["model_version"]
+    (tmp_path / "calibration_configuration.json").unlink()
+    missing = f.capture(tmp_path, [(leg, .5)], {"g": simulation()}, [], ctx, now=NOW)
+    excluded = f.read_record(tmp_path / "forward" / missing["capture_id"] / "predictions-0000.json.gz")[0]
+    assert not excluded["eligible"] and "missing_frozen_calibration_configuration" in excluded["exclusion_reasons"]
