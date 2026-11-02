@@ -1,0 +1,97 @@
+import type { Database } from "./database.types";
+import type { Leg } from "./legs";
+
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+
+export type Game = Row<"games">;
+export type Pick = Row<"picks">;
+export type Bet = Row<"bets">;
+
+export interface InjuryNote {
+  game_id: string;
+  team_id?: string;
+  athlete_id: string;
+  name: string;
+  status: string;
+  comment?: string;
+  action: string;
+}
+
+export interface Slate {
+  slate_date: string;
+  run_at: string;
+  model_version: string;
+  data_through: string | null;
+  n_sims: number;
+  min_edge: number;
+  blend_weights: Record<string, number>;
+  injury_notes: InjuryNote[];
+  meta: { n_priced_legs?: number; n_picks?: number; odds_sources?: string[]; data_stale_days?: number };
+}
+
+/** [mean, fair line, P(over fair line)] */
+export type StatLine = [number, number, number];
+
+export interface Projection {
+  game_id: string;
+  athlete_id: string;
+  player: string;
+  team: string;
+  minutes: number | null;
+  status_note: string | null;
+  proj: Record<string, StatLine>;
+}
+
+export interface ParlayLeg extends Leg {
+  book?: string | null;
+  p_fair?: number | null;
+}
+
+export interface Parlay {
+  id: number;
+  same_game: boolean;
+  game_id: string | null;
+  legs: ParlayLeg[];
+  p_hit: number;
+  correlation_lift: number;
+  fair_american: number;
+  offered_american: number | null;
+  ev: number | null;
+  stake_frac: number;
+}
+
+export interface Profile {
+  user_id: string;
+  display_name: string;
+  bankroll: number;
+  kelly_mult: number;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  invite_code: string;
+  owner_id: string;
+  role: string;
+  members: number;
+}
+
+export interface Viewer {
+  userId: string;
+  email: string | null;
+  profile: Profile;
+  groups: Group[];
+}
+
+export interface LeaderRow {
+  user_id: string;
+  display_name: string;
+  bets: number;
+  settled: number;
+  staked: number;
+  profit: number;
+  roi: number | null;
+  avg_clv: number | null;
+}
+
+export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };

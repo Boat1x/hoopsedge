@@ -348,9 +348,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                    "min": round(float(res.minutes[:, j].mean()), 1)}
             for s in PROP_STATS_FAIR:
                 x = res.player_stat(s)[:, j]
-                med = float(np.median(x))
+                base = float(np.floor(np.median(x)))  # a median can land on .5 with an even split
                 # the half-point line closest to a 50/50 split is the model's fair line
-                cands = [c for c in (med - 0.5, med + 0.5) if c > 0] or [0.5]
+                cands = [c for c in (base - 0.5, base + 0.5) if c > 0] or [0.5]
                 line = min(cands, key=lambda c: abs((x > c).mean() - 0.5))
                 row[f"{s}_mean"] = round(float(x.mean()), 2)
                 row[f"{s}_fair_line"] = line

@@ -1,0 +1,226 @@
+import Link from "next/link";
+
+import { getGames, getLatestSlate, getParlays, getPicks, requireMember } from "@/lib/data";
+import { american, money, pct, signedPct, slateDay } from "@/lib/format";
+import { legLabel, type Leg } from "@/lib/legs";
+import { STAKE_CAPS } from "@/lib/odds";
+import type { Game, Pick } from "@/lib/types";
+
+export const metadata = { title: "Picks" };
+
+const FILTERS = [
+  { key: "all", label: "All", markets: null },
+  { key: "spread", label: "Spreads", markets: ["spread"] },
+  { key: "total", label: "Totals", markets: ["total", "team_total"] },
+  { key: "moneyline", label: "Moneylines", markets: ["moneyline"] },
+  { key: "player", label: "Player props", markets: ["player"] },
+] as const;
+
+function teamsOf(games: Map<string, Game>, gameId: string) {
+  const g = games.get(gameId);
+  return { home: g?.home_abbr ?? "Home", away: g?.away_abbr ?? "Away", label: g ? `${g.away_abbr} at ${g.home_abbr}` : gameId };
+}
+
+export default async function PicksPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const viewer = await requireMember();
+  const slate = await getLatestSlate();
+  if (!slate) {
+    return (
+      <div className="empty">
+        <strong>No slate yet</strong>
+        <p>Picks show up after the model&rsquo;s morning run.</p>
+      </div>
+    );
+  }
+  const { m } = await searchParams;
+  const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
+  const [picks, gamesList, parlays] = await Promise.all([
+    getPicks(slate.slate_date),
+    getGames(slate.slate_date),
+    getParlays(slate.slate_date),
+  ]);
+  const games = new Map(gamesList.map((g) => [g.game_id, g]));
+  const straight = picks.filter((p) => p.is_pick);
+  const shown = picks.filter((p) => !filter.markets || (filter.markets as readonly string[]).includes(p.market));
+  const scale = viewer.profile.kelly_mult / 0.25; // the pipeline sizes at quarter Kelly
+  const label = (p: Pick) => legLabel(p as unknown as Leg, teamsOf(games, p.game_id));
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Picks</h1>
+        <p className="sub">
+          {slateDay(slate.slate_date)}. A pick is a bet where the model, blended with the market, beats the book&rsquo;s
+          price by {pct(slate.min_edge)} or more.
+        </p>
+      </div>
+
+      {straight.length === 0 ? (
+        <div className="empty">
+          <strong>Nothing clears the {pct(slate.min_edge)} floor tonight.</strong>
+          <p>
+            That&rsquo;s the usual answer against closing-style lines: in the backtest the model only had a real edge on
+            opening lines in games without lineup news. Early numbers and shopping between books are where it pays.
+          </p>
+        </div>
+      ) : (
+        <section className="section" style={{ marginTop: 0 }} aria-labelledby="straight-h">
+          <div className="section-head">
+            <h2 id="straight-h">Straight bets</h2>
+            <p>Stakes use your bankroll of {money(viewer.profile.bankroll)} and your Kelly setting.</p>
+          </div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Bet</th>
+                  <th className="hide-sm">Game</th>
+                  <th className="hide-sm">Book</th>
+                  <th className="num">Price</th>
+                  <th className="num hide-sm">Fair</th>
+                  <th className="num">Wins</th>
+                  <th className="num">EV</th>
+                  <th className="num">Stake</th>
+                  <th className="num"><span className="visually-hidden">Open in slip</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {straight.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <div className="who">
+                        <strong>{label(p)}</strong>
+                        <span className="team only-sm">
+                          {teamsOf(games, p.game_id).label}, {p.book}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="hide-sm">{teamsOf(games, p.game_id).label}</td>
+                    <td className="hide-sm">{p.book}</td>
+                    <td className="num">{american(p.price)}</td>
+                    <td className="num hide-sm">{american(p.fair_price)}</td>
+                    <td className="num">{pct(p.p_fair, 1)}</td>
+                    <td className="num pos">{signedPct(p.ev)}</td>
+                    <td className="num">{money(Math.min(p.stake_frac * scale, STAKE_CAPS.straight) * viewer.profile.bankroll)}</td>
+                    <td className="num">
+                      <Link className="btn small quiet" href={`/game/${p.game_id}?d=${p.slate_date}&add=${p.id}`}>
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {parlays.length > 0 && (
+        <section className="section" aria-labelledby="parlays-h">
+          <div className="section-head">
+            <h2 id="parlays-h">Parlays the model likes</h2>
+            <p>Same-game combos only appear when their legs land together more often than chance.</p>
+          </div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Legs</th>
+                  <th className="num">Hits</th>
+                  <th className="num">Fair</th>
+                  <th className="num">Correlation</th>
+                  <th className="num">Offered</th>
+                </tr>
+              </thead>
+              <tbody>
+                {parlays.map((x) => (
+                  <tr key={x.id}>
+                    <td>
+                      {x.legs.map((l, i) => (
+                        <div key={i}>{legLabel(l, teamsOf(games, l.game_id))}</div>
+                      ))}
+                      <span className="hint">{x.same_game ? `Same game, ${teamsOf(games, x.game_id ?? "").label}` : "Across games"}</span>
+                    </td>
+                    <td className="num">{pct(x.p_hit, 1)}</td>
+                    <td className="num">{american(x.fair_american)}</td>
+                    <td className="num">×{x.correlation_lift.toFixed(2)}</td>
+                    <td className="num">{x.offered_american == null ? "ask your book" : american(x.offered_american)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className="section" aria-labelledby="all-h">
+        <div className="section-head">
+          <h2 id="all-h">Every priced line</h2>
+          <p>{picks.length} lines from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}, best EV first.</p>
+        </div>
+        <nav className="chip-row" aria-label="Filter by market">
+          {FILTERS.map((f) => (
+            <Link key={f.key} className="chip" href={f.key === "all" ? "/picks" : `/picks?m=${f.key}`} aria-current={f.key === filter.key ? "true" : undefined}>
+              {f.label}
+            </Link>
+          ))}
+        </nav>
+        {shown.length === 0 ? (
+          <p className="note">
+            No {filter.label.toLowerCase()} were priced on this slate.
+            {filter.key === "player" && " Player prop prices need The Odds API key in the pipeline; fair prop lines are on each game page."}
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Bet</th>
+                  <th className="hide-sm">Game</th>
+                  <th className="hide-sm">Book</th>
+                  <th className="num">Price</th>
+                  <th className="num hide-sm">Model</th>
+                  <th className="num hide-sm">Market</th>
+                  <th className="num">Blended</th>
+                  <th className="num">EV</th>
+                  <th className="num"><span className="visually-hidden">Open in slip</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((p) => (
+                  <tr key={p.id} className={p.ev < 0 ? "muted" : undefined}>
+                    <td>
+                      <div className="who">
+                        <span>{label(p)}</span>
+                        <span className="team only-sm">
+                          {teamsOf(games, p.game_id).label}, {p.book}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="hide-sm">{teamsOf(games, p.game_id).label}</td>
+                    <td className="hide-sm">{p.book}</td>
+                    <td className="num">{american(p.price)}</td>
+                    <td className="num hide-sm">{pct(p.p_model, 1)}</td>
+                    <td className="num hide-sm">{pct(p.p_market, 1)}</td>
+                    <td className="num">{pct(p.p_fair, 1)}</td>
+                    <td className={`num ${p.ev > 0 ? "pos" : "neg"}`}>{signedPct(p.ev)}</td>
+                    <td className="num">
+                      <Link className="btn small quiet" href={`/game/${p.game_id}?d=${p.slate_date}&add=${p.id}`}>
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="note">
+          Model is the simulator alone. Market is the books&rsquo; consensus with the vig removed. Blended mixes them
+          with the weights the backtest earned (spreads lean almost entirely on the market), and EV is the blended
+          chance against this book&rsquo;s price.
+        </p>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,196 @@
+import "server-only";
+
+import { redirect } from "next/navigation";
+import { cache } from "react";
+
+import { demo } from "./demo";
+import { DEMO } from "./env";
+import { supabaseServer } from "./supabase/server";
+import type { Bet, Game, Group, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
+
+/** The signed-in user with profile and groups, or null. */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  if (DEMO) return demo.viewer();
+  const sb = await supabaseServer();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user) return null;
+  const [{ data: profile }, { data: memberships }] = await Promise.all([
+    sb.from("profiles").select("user_id, display_name, bankroll, kelly_mult").eq("user_id", user.id).maybeSingle(),
+    sb.from("group_members").select("role, groups (id, name, invite_code, owner_id)").eq("user_id", user.id),
+  ]);
+  const groups: Group[] = [];
+  for (const m of memberships ?? []) {
+    const g = m.groups as unknown as Omit<Group, "role" | "members"> | null;
+    if (g) groups.push({ ...g, role: m.role, members: 0 });
+  }
+  if (groups.length) {
+    const { data: counts } = await sb.from("group_members").select("group_id").in("group_id", groups.map((g) => g.id));
+    for (const g of groups) g.members = (counts ?? []).filter((c) => c.group_id === g.id).length;
+  }
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    profile: profile
+      ? { ...profile, bankroll: Number(profile.bankroll), kelly_mult: Number(profile.kelly_mult) }
+      : { user_id: user.id, display_name: user.email?.split("@")[0] ?? "you", bankroll: 1000, kelly_mult: 0.25 },
+    groups: groups.sort((a, b) => a.name.localeCompare(b.name)),
+  };
+});
+
+/** For pages that need a signed-in member: sends everyone else where they can fix it. */
+export async function requireMember(): Promise<Viewer> {
+  const v = await getViewer();
+  if (!v) redirect("/login");
+  if (!v.groups.length) redirect("/you?welcome=1");
+  return v;
+}
+
+export const getLatestSlate = cache(async (): Promise<Slate | null> => {
+  if (DEMO) return demo.slate();
+  const sb = await supabaseServer();
+  const { data } = await sb.from("slates").select("*").order("slate_date", { ascending: false }).limit(1).maybeSingle();
+  return (data as unknown as Slate) ?? null;
+});
+
+export const getSlate = cache(async (date: string): Promise<Slate | null> => {
+  if (DEMO) return demo.slate().slate_date === date ? demo.slate() : null;
+  const sb = await supabaseServer();
+  const { data } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
+  return (data as unknown as Slate) ?? null;
+});
+
+export const getGames = cache(async (date: string): Promise<Game[]> => {
+  if (DEMO) return demo.games();
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("games")
+    .select("*")
+    .eq("slate_date", date)
+    .eq("is_current", true)
+    .order("start_utc", { ascending: true })
+    .order("game_id", { ascending: true });
+  return (data ?? []).map(numericGame);
+});
+
+export async function getGame(date: string, gameId: string): Promise<Game | null> {
+  return (await getGames(date)).find((g) => g.game_id === gameId) ?? null;
+}
+
+export async function getProjections(date: string, gameId: string): Promise<Projection[]> {
+  if (DEMO) return demo.projections(gameId);
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("player_projections")
+    .select("game_id, athlete_id, player, team, minutes, status_note, proj")
+    .eq("slate_date", date)
+    .eq("game_id", gameId)
+    .eq("is_current", true)
+    .order("minutes", { ascending: false });
+  return (data ?? []).map((p) => ({ ...p, minutes: p.minutes == null ? null : Number(p.minutes) })) as unknown as Projection[];
+}
+
+export const getPicks = cache(async (date: string): Promise<Pick[]> => {
+  if (DEMO) return demo.picks();
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("picks")
+    .select("*")
+    .eq("slate_date", date)
+    .eq("is_current", true)
+    .order("ev", { ascending: false });
+  return (data ?? []).map(numericPick);
+});
+
+export async function getParlays(date: string): Promise<Parlay[]> {
+  if (DEMO) return demo.parlays();
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("parlays")
+    .select("id, same_game, game_id, legs, p_hit, correlation_lift, fair_american, offered_american, ev, stake_frac")
+    .eq("slate_date", date)
+    .eq("is_current", true)
+    .order("p_hit", { ascending: false });
+  return (data ?? []).map((p) => ({
+    ...p,
+    p_hit: Number(p.p_hit),
+    correlation_lift: Number(p.correlation_lift),
+    ev: p.ev == null ? null : Number(p.ev),
+    stake_frac: Number(p.stake_frac),
+    legs: p.legs as unknown as Parlay["legs"],
+  }));
+}
+
+export async function getMyBets(userId: string): Promise<Bet[]> {
+  if (DEMO) return demo.bets();
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("bets")
+    .select("*")
+    .eq("user_id", userId)
+    .order("placed_at", { ascending: false })
+    .limit(200);
+  return (data ?? []).map((b) => ({
+    ...b,
+    stake: Number(b.stake),
+    payout: b.payout == null ? null : Number(b.payout),
+    clv: b.clv == null ? null : Number(b.clv),
+    p_fair: b.p_fair == null ? null : Number(b.p_fair),
+  }));
+}
+
+export async function getLeaderboard(groupId: string): Promise<LeaderRow[]> {
+  if (DEMO) return demo.leaderboard();
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("group_leaderboard", { p_group: groupId });
+  if (error) return [];
+  return (data ?? []).map((r) => ({
+    ...r,
+    bets: Number(r.bets),
+    settled: Number(r.settled),
+    staked: Number(r.staked),
+    profit: Number(r.profit),
+    roi: r.roi == null ? null : Number(r.roi),
+    avg_clv: r.avg_clv == null ? null : Number(r.avg_clv),
+  }));
+}
+
+/** gzip bytes of a game's sim pack, or null if there isn't one (or the viewer can't see it). */
+export async function getSimPack(date: string, gameId: string): Promise<Uint8Array | null> {
+  if (DEMO) return demo.simPack(gameId);
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("get_sim_pack", { p_date: date, p_game: gameId });
+  if (error || !data) return null;
+  return new Uint8Array(Buffer.from(String(data).replace(/\s+/g, ""), "base64"));
+}
+
+// numeric(…) columns arrive as numbers from PostgREST, but be defensive about strings
+function numericGame(g: Game): Game {
+  const n = (x: unknown) => (x == null ? null : Number(x));
+  return {
+    ...g,
+    proj_home: n(g.proj_home),
+    proj_away: n(g.proj_away),
+    fair_home_spread: n(g.fair_home_spread),
+    proj_total: n(g.proj_total),
+    p_home_win: n(g.p_home_win),
+    p_ot: n(g.p_ot),
+    book_home_spread: n(g.book_home_spread),
+    book_total: n(g.book_total),
+  };
+}
+
+function numericPick(p: Pick): Pick {
+  const n = (x: unknown) => (x == null ? null : Number(x));
+  return {
+    ...p,
+    line: n(p.line),
+    p_model: Number(p.p_model),
+    p_market: n(p.p_market),
+    p_fair: Number(p.p_fair),
+    ev: Number(p.ev),
+    stake_frac: Number(p.stake_frac),
+    p_close: n(p.p_close),
+  };
+}

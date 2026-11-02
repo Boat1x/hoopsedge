@@ -1,0 +1,255 @@
+// Reader and pricer for sim packs (format: src/hoopsedge/live/simpack.py, v2).
+//
+// A pack holds the simulator's joint draws for one game: both teams' points,
+// overtime, and every rotation player's box line in the same simulated game.
+// Pricing a same-game parlay is counting the draws where every leg wins.
+
+import { modelWeight, type Leg } from "./legs";
+import { blend, devigSingle } from "./odds";
+
+export interface PackPlayer {
+  id: string;
+  name: string;
+  team: 0 | 1; // 0 home, 1 away
+}
+
+export interface SimPack {
+  gameId: string;
+  n: number;
+  home: string;
+  away: string;
+  players: PackPlayer[];
+  homePts: Int16Array;
+  awayPts: Int16Array;
+  ot: Uint8Array;
+  played: Uint8Array[]; // per player, packed bits (numpy packbits order)
+  stats: Record<string, Uint8Array>; // per stat, player-major P x n
+}
+
+export async function gunzip(data: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export function parsePack(raw: Uint8Array): SimPack {
+  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const m = dv.getUint32(0, true);
+  const manifest = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + m)));
+  if (manifest.v !== 2) throw new Error(`Unsupported sim pack version ${manifest.v}`);
+  const n: number = manifest.n;
+  const P: number = manifest.players.length;
+  let off = 4 + m;
+  const homePts = new Int16Array(n);
+  const awayPts = new Int16Array(n);
+  for (let i = 0; i < n; i++) homePts[i] = dv.getInt16(off + 2 * i, true);
+  off += 2 * n;
+  for (let i = 0; i < n; i++) awayPts[i] = dv.getInt16(off + 2 * i, true);
+  off += 2 * n;
+  const ot = raw.slice(off, off + n);
+  off += n;
+  const nb = Math.ceil(n / 8);
+  const played: Uint8Array[] = [];
+  for (let p = 0; p < P; p++) {
+    played.push(raw.slice(off, off + nb));
+    off += nb;
+  }
+  const stats: Record<string, Uint8Array> = {};
+  for (const s of manifest.stats as string[]) {
+    stats[s] = raw.slice(off, off + P * n);
+    off += P * n;
+  }
+  if (off !== raw.length) throw new Error(`Sim pack has ${raw.length - off} unexpected trailing bytes`);
+  return {
+    gameId: String(manifest.game_id),
+    n,
+    home: manifest.home,
+    away: manifest.away,
+    players: manifest.players,
+    homePts,
+    awayPts,
+    ot,
+    played,
+    stats,
+  };
+}
+
+export async function decodePack(gz: ArrayBuffer | Uint8Array): Promise<SimPack> {
+  return parsePack(await gunzip(gz));
+}
+
+const COMBOS: Record<string, string[]> = {
+  pra: ["pts", "reb", "ast"],
+  pr: ["pts", "reb"],
+  pa: ["pts", "ast"],
+  ra: ["reb", "ast"],
+  sb: ["stl", "blk"],
+};
+
+/** One player's draws for a stat or combo (Float64Array of length n). */
+export function playerStat(pack: SimPack, playerIndex: number, stat: string): Float64Array {
+  const parts = COMBOS[stat] ?? [stat];
+  const out = new Float64Array(pack.n);
+  for (const s of parts) {
+    const arr = pack.stats[s];
+    if (!arr) throw new Error(`Stat ${s} is not in this sim pack`);
+    const base = playerIndex * pack.n;
+    for (let i = 0; i < pack.n; i++) out[i] += arr[base + i];
+  }
+  return out;
+}
+
+function didPlay(pack: SimPack, playerIndex: number, i: number): boolean {
+  return ((pack.played[playerIndex][i >> 3] >> (7 - (i & 7))) & 1) === 1;
+}
+
+/** Per-draw outcome of a leg: 1 win, 0 push, -1 loss. Same rules as the pipeline. */
+export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
+  const n = pack.n;
+  const out = new Int8Array(n);
+  const sign = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+  const L = leg.line ?? 0;
+  switch (leg.market) {
+    case "spread":
+      for (let i = 0; i < n; i++) {
+        const m = pack.homePts[i] - pack.awayPts[i];
+        out[i] = sign((leg.selection === "home" ? m : -m) + L);
+      }
+      return out;
+    case "moneyline":
+      for (let i = 0; i < n; i++) {
+        const m = pack.homePts[i] - pack.awayPts[i];
+        out[i] = sign(leg.selection === "home" ? m : -m);
+      }
+      return out;
+    case "total":
+      for (let i = 0; i < n; i++) {
+        const t = pack.homePts[i] + pack.awayPts[i];
+        out[i] = sign(leg.selection === "over" ? t - L : L - t);
+      }
+      return out;
+    case "team_total": {
+      const [side, ou] = leg.selection.split("_");
+      const pts = side === "home" ? pack.homePts : pack.awayPts;
+      for (let i = 0; i < n; i++) out[i] = sign(ou === "over" ? pts[i] - L : L - pts[i]);
+      return out;
+    }
+    case "player": {
+      const j = pack.players.findIndex((p) => p.id === leg.athlete_id);
+      if (j < 0) throw new Error(`${leg.player ?? "That player"} isn't in this game's simulation`);
+      const x = playerStat(pack, j, leg.stat ?? "pts");
+      for (let i = 0; i < n; i++) {
+        out[i] = didPlay(pack, j, i) ? sign(leg.selection === "over" ? x[i] - L : L - x[i]) : 0;
+      }
+      return out;
+    }
+  }
+}
+
+export interface LegPrice {
+  /** model probability the leg wins, and that it pushes (player sits, line hit exactly) */
+  pWin: number;
+  pPush: number;
+  /** after blending with the market when a market price is known */
+  pFair: number;
+  marketSource: "slate" | "your price" | null;
+}
+
+export interface ParlayPrice {
+  legs: LegPrice[];
+  /** model: every leg wins in the same simulated game */
+  pJointModel: number;
+  /** model: no leg loses but at least one pushes (treated as a push) */
+  pPushModel: number;
+  /** product of the legs' model win chances, as if the legs were unrelated */
+  pIndependent: number;
+  /** the same product using each leg's market-blended chance */
+  pIndependentFair: number;
+  /** joint / independent: above 1 the legs help each other */
+  lift: number;
+  /** blended marginals with the model's correlation kept (the pipeline's SGP rule) */
+  pHit: number;
+  pPush: number;
+}
+
+export interface MarketHint {
+  /** p_fair from the slate for this exact leg, already blended with the consensus */
+  slateFair?: number | null;
+  /** the user's own price for this leg, if they typed one */
+  price?: number | null;
+}
+
+export function priceParlay(
+  pack: SimPack,
+  legs: Leg[],
+  hints: MarketHint[],
+  weights: Record<string, number> | null | undefined,
+): ParlayPrice {
+  const n = pack.n;
+  const outs = legs.map((l) => legOutcomes(pack, l));
+  let all = 0;
+  let pushOnly = 0;
+  for (let i = 0; i < n; i++) {
+    let win = true;
+    let lost = false;
+    for (const o of outs) {
+      if (o[i] === -1) {
+        lost = true;
+        break;
+      }
+      if (o[i] !== 1) win = false;
+    }
+    if (lost) continue;
+    if (win) all++;
+    else pushOnly++;
+  }
+  const legPrices: LegPrice[] = outs.map((o, k) => {
+    let w = 0;
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      if (o[i] === 1) w++;
+      else if (o[i] === 0) p++;
+    }
+    const pWin = w / n;
+    const pPush = p / n;
+    const h = hints[k] ?? {};
+    let pFair = pWin;
+    let marketSource: LegPrice["marketSource"] = null;
+    if (h.slateFair != null && Number.isFinite(h.slateFair)) {
+      pFair = h.slateFair;
+      marketSource = "slate";
+    } else if (h.price != null && Number.isFinite(h.price)) {
+      const cond = pWin / Math.max(1e-9, 1 - pPush);
+      pFair = blend(cond, devigSingle(h.price), modelWeight(legs[k].market, weights)) * (1 - pPush);
+      marketSource = "your price";
+    }
+    return { pWin, pPush, pFair, marketSource };
+  });
+  const pJointModel = all / n;
+  const pIndependent = legPrices.reduce((a, l) => a * l.pWin, 1);
+  const pIndependentFair = legPrices.reduce((a, l) => a * l.pFair, 1);
+  const lift = pIndependent > 0 ? pJointModel / pIndependent : NaN;
+  let pHit = pJointModel;
+  if (legPrices.some((l) => l.marketSource) && Number.isFinite(lift)) {
+    pHit = Math.min(pIndependentFair * lift, ...legPrices.map((l) => l.pFair));
+  }
+  return {
+    legs: legPrices,
+    pJointModel,
+    pPushModel: pushOnly / n,
+    pIndependent,
+    pIndependentFair,
+    lift,
+    pHit,
+    pPush: pushOnly / n,
+  };
+}
+
+/** Distribution summary for one player's stat, for the line picker. */
+export function statQuantiles(pack: SimPack, athleteId: string, stat: string): { mean: number; q: number[] } | null {
+  const j = pack.players.findIndex((p) => p.id === athleteId);
+  if (j < 0) return null;
+  const x = Array.from(playerStat(pack, j, stat)).sort((a, b) => a - b);
+  const at = (f: number) => x[Math.min(x.length - 1, Math.floor(f * x.length))];
+  return { mean: x.reduce((a, b) => a + b, 0) / x.length, q: [0.1, 0.25, 0.5, 0.75, 0.9].map(at) };
+}

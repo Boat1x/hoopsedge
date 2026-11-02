@@ -1,0 +1,166 @@
+[
+ {
+  "game_id": "401909907",
+  "legs": [
+   {
+    "market": "total",
+    "selection": "over",
+    "line": 224.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 26.5,
+    "stat": "pts",
+    "athlete_id": "4278073"
+   }
+  ],
+  "marginals": [
+   0.48875,
+   0.47325
+  ],
+  "p_all_win": 0.2725,
+  "p_any_loss": 0.72725
+ },
+ {
+  "game_id": "401909907",
+  "legs": [
+   {
+    "market": "spread",
+    "selection": "home",
+    "line": -3.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 6.5,
+    "stat": "reb",
+    "athlete_id": "4278073"
+   },
+   {
+    "market": "player",
+    "selection": "under",
+    "line": 3.5,
+    "stat": "ast",
+    "athlete_id": "4900671"
+   }
+  ],
+  "marginals": [
+   0.64475,
+   0.11775,
+   0.495
+  ],
+  "p_all_win": 0.03825,
+  "p_any_loss": 0.96075
+ },
+ {
+  "game_id": "401909907",
+  "legs": [
+   {
+    "market": "moneyline",
+    "selection": "away"
+   },
+   {
+    "market": "team_total",
+    "selection": "away_over",
+    "line": 112.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 30.5,
+    "stat": "pra",
+    "athlete_id": "4278073"
+   }
+  ],
+  "marginals": [
+   0.2765,
+   0.352,
+   0.6935
+  ],
+  "p_all_win": 0.1475,
+  "p_any_loss": 0.8525
+ },
+ {
+  "game_id": "401909908",
+  "legs": [
+   {
+    "market": "total",
+    "selection": "over",
+    "line": 207.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 22.5,
+    "stat": "pts",
+    "athlete_id": "4432166"
+   }
+  ],
+  "marginals": [
+   0.4955,
+   0.48
+  ],
+  "p_all_win": 0.27775,
+  "p_any_loss": 0.72225
+ },
+ {
+  "game_id": "401909908",
+  "legs": [
+   {
+    "market": "spread",
+    "selection": "home",
+    "line": -3.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 6.5,
+    "stat": "reb",
+    "athlete_id": "4432166"
+   },
+   {
+    "market": "player",
+    "selection": "under",
+    "line": 3.5,
+    "stat": "ast",
+    "athlete_id": "4278562"
+   }
+  ],
+  "marginals": [
+   0.25475,
+   0.25375,
+   0.875
+  ],
+  "p_all_win": 0.04725,
+  "p_any_loss": 0.95275
+ },
+ {
+  "game_id": "401909908",
+  "legs": [
+   {
+    "market": "moneyline",
+    "selection": "away"
+   },
+   {
+    "market": "team_total",
+    "selection": "away_over",
+    "line": 112.5
+   },
+   {
+    "market": "player",
+    "selection": "over",
+    "line": 30.5,
+    "stat": "pra",
+    "athlete_id": "4432166"
+   }
+  ],
+  "marginals": [
+   0.668,
+   0.30325,
+   0.71225
+  ],
+  "p_all_win": 0.22,
+  "p_any_loss": 0.78
+ }
+]
