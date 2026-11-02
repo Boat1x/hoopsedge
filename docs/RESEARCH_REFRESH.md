@@ -35,8 +35,10 @@ Refresh configuration is operator-controlled, never derived from a browser or
 chat request. The reviewed envelope permits at most two selected games per date,
 15-minute shared request slots, a 90-minute pregame window, and the two-minute
 cutoff. Request identity includes event, market set, named books and time slot;
-workers and model runs share the same cached source response. Source timestamps
-and the original receipt time survive a cache hit unchanged.
+quote-refresh workers share the same cached source response. Existing full-model
+runs still fetch their own snapshots, and the budget below counts those costs
+separately. Source timestamps and the original receipt time survive a cache hit
+unchanged.
 
 The existing credit-ledger implementation now supports a separate approved billing
 scope on the same private `data-odds-snapshots` branch. GitHub compare-and-swap
