@@ -37,7 +37,7 @@ def material_fingerprint(inputs: dict, game_id: str) -> str:
     # Ignore source ordering, but no semantic injury/roster/feature changes.
     return digest(canonical({"game": stable_game, "injuries": sorted(injuries, key=lambda r: canonical(r)),
         "roster": sorted(roster, key=lambda r: str(r.get("athlete_id"))), "data_through": inputs["data_through"],
-        "model_inputs": inputs.get("model_inputs", {})}))
+        "weights": inputs.get("weights"), "model_inputs": inputs.get("model_inputs", {})}))
 
 
 def write_decision_pack(root: Path, res, home: str, away: str, run: str):

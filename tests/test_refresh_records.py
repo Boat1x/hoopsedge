@@ -64,6 +64,16 @@ def test_approved_config_cannot_relax_material_freshness():
         checked_budget({**cfg, "material_check_max_age_seconds": 1200})
 
 
+def test_model_input_corrections_and_weight_changes_invalidate_estimates():
+    now = pd.Timestamp.now(tz="UTC")
+    base = inputs(now)
+    base["model_inputs"] = {"player_games.parquet": "original-hash"}
+    for change in ({"weights": {"pts": .9}}, {"model_inputs": {"player_games.parquet": "corrected-hash"}}):
+        current = {"observed_at": now.isoformat(), "inputs": {**deepcopy(base), **change}}
+        games, invalid = compatible_games(base, current, config(now), now)
+        assert not games and "changed" in invalid["g"]
+
+
 def test_material_changes_missing_checks_and_cutoff_fail_closed():
     now = pd.Timestamp.now(tz="UTC")
     base, cfg = inputs(now), config(now)

@@ -614,8 +614,14 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         p.extra.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id, estimate_status="compatible")
         for offer in p.extra["offers"]:
             offer.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id)
+    from .forward import file_hash
+    training_inputs = {name: {"sha256": file_hash(P / name), "loaded_at": loaded, "original_provider_received_at": None}
+                       for name, loaded in (("games.parquet", games_loaded_at), ("player_games.parquet", pg_loaded_at),
+                           ("team_games.parquet", tg_loaded_at), ("closing.parquet", closing_loaded_at),
+                           ("sim_params.json", params_loaded_at), ("sim_cov.npy", params_loaded_at))}
     (out_dir / "run_inputs.json").write_text(json.dumps({
         "run": lines_at.isoformat(), "seed": seed, "n_sims": n_sims,
+        "model_inputs": {name: info["sha256"] for name, info in training_inputs.items()},
         "data_through": str(latest.date()), "weights": weights,
         "games": today.to_dict("records"), "injuries": inj.to_dict("records"),
         "projected_roster": proj.to_dict("records")}, default=str))
@@ -658,11 +664,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         "training_data_cutoff": {"exclusive_date": str(d.date()), "latest_played_date": str(latest.date()),
                                  "calibration_seasons": json.loads((P / "sim_params.json").read_text()).get("calib_seasons"),
                                  "calibration_metadata": "calibration_configuration.json"},
-        "training_inputs": {name: {"sha256": file_hash(P / name), "loaded_at": loaded,
-                                    "original_provider_received_at": None}
-                            for name, loaded in (("games.parquet", games_loaded_at), ("player_games.parquet", pg_loaded_at),
-                                ("team_games.parquet", tg_loaded_at), ("closing.parquet", closing_loaded_at),
-                                ("sim_params.json", params_loaded_at), ("sim_cov.npy", params_loaded_at))},
+        "training_inputs": training_inputs,
         "ratings_configuration": asdict(RatingsConfig()), "simulation_configuration": clean(asdict(params)),
         "weights": weights, "games": clean(today.to_dict("records")),
     }, now=decision_at.isoformat())
