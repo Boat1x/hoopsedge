@@ -354,6 +354,8 @@ def combine(results: list[int | None]) -> int | None:
 
 
 def bet_payout(result: int, price: int, stake: float, legs: list[dict], leg_results: list[int]) -> float | None:
+    if len(legs) > 1 and any(r == 0 for r in leg_results) and not all(r == 0 for r in leg_results):
+        return None  # a void can reprice OR cancel a ticket, including one with a losing leg
     if result == -1:
         return 0.0
     if result == 0:

@@ -80,6 +80,7 @@ def test_combine_and_payout():
     # A pushed ticket needs its venue's settlement/repricing rules, not a synthetic reduced price.
     assert remote.bet_payout(1, 264, 10, legs, [1, 0]) is None
     assert remote.bet_payout(-1, 264, 10, legs, [1, -1]) == 0.0
+    assert remote.bet_payout(-1, 264, 10, legs, [0, -1]) is None
 
 
 def test_slate_payload_shape(tmp_path, monkeypatch):

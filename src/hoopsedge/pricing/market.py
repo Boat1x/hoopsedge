@@ -22,7 +22,10 @@ def fresh_quote(stamp, now=None) -> bool:
 def market_key(row: dict) -> str:
     line = row.get("line")
     line = "" if line is None or pd.isna(line) else f"{float(line):g}"
-    return "|".join(str(row.get(k) or "") for k in ("game_id", "market", "selection")) + "|" + line + "|" + str(row.get("stat") or "") + "|" + str(row.get("athlete_id") or "")
+    def value(k):
+        v = row.get(k)
+        return "" if v is None or pd.isna(v) else str(v)
+    return "|".join([value("game_id"), value("market"), value("selection"), line, value("stat"), value("athlete_id")])
 
 
 def wilson(p: float, n: int) -> list[float]:
