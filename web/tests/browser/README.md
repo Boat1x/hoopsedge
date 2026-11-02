@@ -10,7 +10,7 @@ npm run test:browser
 
 `npm run test:browser:update` updates the 180 reviewed screenshots. Inspect the
 images before committing updated baselines; a passing geometry check alone is
-not visual approval. CI runs the same suite on `windows-latest`.
+not visual approval. CI runs the same suite in four shards on `windows-latest`.
 
 The suite uses the actual `/game/401909910?d=2026-11-02` route, layout,
 comparison, slip provider, and offline simulation-loading path. The banner
@@ -19,8 +19,11 @@ long names and fresh/stale/missing/invalid quote timestamps. It does not fetch
 odds or run the model. The fixture reuses existing offline draws with a
 synthetic run stamp so the normal run-consistency checks remain active.
 
-The Node test-server preload and Playwright clock both start at
-`2026-11-02T22:05:00Z`. Production clock code is untouched. The existing demo
+The Node test-server preload and Playwright clock both use
+`2026-11-02T22:05:00Z` while the application is loaded. Playwright installs its
+clock an hour earlier on the blank page, then pauses at the fixture time before
+navigation; this prevents slow CI startup from trying to pause in the past.
+Production clock code is untouched. The existing demo
 guard refuses demo mode on Vercel, including when its environment flag is set.
 
 The matrix covers 1440, 1280, 1024, 768, 390 and 360px, light/dark themes,
