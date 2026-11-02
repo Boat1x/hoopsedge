@@ -10,7 +10,8 @@ import json
 from pathlib import Path
 
 from ..data.credit_ledger import GitHubLedger
-from .forward import digest, encoded, file_hash, read_record
+from ..config import PATHS
+from .forward import append_file, digest, encoded, file_hash, read_record
 
 PREFIX = "forward/v1"
 BRANCH = "data-odds-snapshots"
@@ -19,6 +20,8 @@ BRANCH = "data-odds-snapshots"
 class ForwardStore:
     def __init__(self, repo: str):
         self.ledger = GitHubLedger(repo, BRANCH, 6100)
+        self.cache = PATHS.raw / "forward_cache"
+        self.tree = {}
 
     def append(self, path: str, blob: bytes):
         if not path.startswith(PREFIX + "/") or ".." in path.split("/"):
@@ -42,12 +45,24 @@ class ForwardStore:
         data = response.json()
         if data.get("truncated"):
             raise RuntimeError("Forward tree listing was truncated; refusing a partial evaluation")
-        return sorted(x["path"] for x in data["tree"] if x["type"] == "blob" and x["path"].startswith(prefix + "/"))
+        self.tree = {x["path"]: x["sha"] for x in data["tree"] if x["type"] == "blob" and x["path"].startswith(prefix + "/")}
+        return sorted(self.tree)
 
-    def read(self, path):
-        blob, _ = self.ledger.read(path)
+    def read_bytes(self, path):
+        expected = self.tree.get(path)
+        cached = self.cache / expected if expected else None
+        blob = cached.read_bytes() if cached and cached.exists() else self.ledger.read(path)[0]
         if blob is None:
             raise RuntimeError("A referenced forward record is missing")
+        if expected:
+            actual = hashlib.sha1(f"blob {len(blob)}\0".encode() + blob).hexdigest()
+            if actual != expected:
+                raise RuntimeError("Cached forward record does not match the repository object")
+            append_file(cached, blob)
+        return blob
+
+    def read(self, path):
+        blob = self.read_bytes(path)
         return json.loads(gzip.decompress(blob) if path.endswith(".gz") else blob)
 
     def publish_capture(self, root: Path):
@@ -103,7 +118,7 @@ class ForwardStore:
             for name, expected in manifest["record_files"].items():
                 if not name.startswith("predictions-"):
                     continue
-                blob, _ = self.ledger.read(f"{PREFIX}/captures/{capture_id}/{name}")
+                blob = self.read_bytes(f"{PREFIX}/captures/{capture_id}/{name}")
                 if blob is None or hashlib.sha256(blob).hexdigest() != expected:
                     raise RuntimeError("Forward prediction chunk checksum mismatch")
                 records.extend(json.loads(gzip.decompress(blob)))

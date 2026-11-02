@@ -1,6 +1,7 @@
 import copy
 import gzip
 import json
+import hashlib
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -66,6 +67,21 @@ def test_store_has_no_overwrite_or_ledger_paths():
     with pytest.raises(RuntimeError, match="already exists"):
         store.append("forward/v1/test.json", b"different")
     assert store.append("forward/v1/test.json", b"original") is None
+
+
+def test_forward_cache_reuses_verified_immutable_objects(tmp_path):
+    blob = b'{"record":1}'
+    sha = hashlib.sha1(f"blob {len(blob)}\0".encode() + blob).hexdigest()
+    path = "forward/v1/capture/test.json"
+    calls = []
+    store = object.__new__(ForwardStore)
+    store.cache, store.tree = tmp_path, {path: sha}
+    store.ledger = SimpleNamespace(read=lambda name: (calls.append(name) or blob, sha))
+    assert store.read(path) == {"record": 1}
+    assert store.read(path) == {"record": 1} and len(calls) == 1
+    (tmp_path / sha).write_bytes(b"corrupted")
+    with pytest.raises(RuntimeError, match="does not match"):
+        store.read(path)
 
 
 def test_matched_scores_returns_corrections_and_model_separation():

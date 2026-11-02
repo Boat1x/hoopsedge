@@ -11,6 +11,7 @@ import platform
 import subprocess
 from collections import Counter, defaultdict
 from dataclasses import asdict
+from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +35,7 @@ def clean(value):
         return int(value)
     if isinstance(value, np.bool_):
         return bool(value)
-    if isinstance(value, (pd.Timestamp,)):
+    if isinstance(value, (pd.Timestamp, datetime, date)) and value is not pd.NaT:
         return value.isoformat()
     if value is pd.NaT or value is pd.NA:
         return None
