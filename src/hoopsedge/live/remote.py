@@ -229,10 +229,12 @@ def slate_payload(date: str) -> dict:
 
 def candidates_file(date: str) -> bytes:
     """Every leg this run priced, selected or not, as gzipped CSV: the run's full
-    candidate universe, kept in the ledger so its selection can be audited."""
+    candidate universe, kept in the ledger so its selection can be audited. A
+    run that priced nothing (no lines posted yet) still gets a file, with only
+    the header, so the ledger accounts for it too."""
     d = slate_dir(date)
     if not (d / "all_priced.csv").exists() or (d / "all_priced.csv").stat().st_size <= 1:
-        return b""
+        return gzip.compress(b"prices_at,selected\n", mtime=0)
     allp = pd.read_csv(d / "all_priced.csv", dtype={"game_id": str, "athlete_id": str})
     picks = pd.read_csv(d / "picks.csv", dtype={"game_id": str, "athlete_id": str}) \
         if (d / "picks.csv").stat().st_size > 1 else pd.DataFrame()
@@ -253,8 +255,9 @@ def publish(date: str, ingest: Ingest | None = None) -> dict:
     ingest = ingest or Ingest()
     payload = slate_payload(date)
     cand = candidates_file(date)
-    extra = {"candidates_b64": base64.b64encode(cand).decode()} if cand else {}
-    out = {"slate": ingest.call("slate", payload=payload, **extra), "sim_packs": 0, "pack_bytes": 0}
+    # the ingest function publishes a run only with its candidate file (see candidates_file)
+    out = {"slate": ingest.call("slate", payload=payload, candidates_b64=base64.b64encode(cand).decode()),
+           "sim_packs": 0, "pack_bytes": 0}
     for f in sorted((slate_dir(date) / "sims").glob("*.bin.gz")):
         if f.name.split(".")[0] not in {g["game_id"] for g in payload["games"]}:
             continue

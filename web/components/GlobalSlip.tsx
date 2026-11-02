@@ -77,13 +77,13 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
-    // A started game's book prices are in-game; the simulation is pregame.
+    // A started game's book prices are in-game; the simulation is pregame. Pricing closes two minutes before tip.
     const tipped = legs.find((l) => s.started(l.game_id));
     if (tipped) {
       const t = tipped.teams ?? NO_TEAMS;
       return {
         ok: false,
-        error: `${t.away} at ${t.home} has started. The model prices games before tip only, so this ticket can't be priced. Remove that game's legs to price the rest.`,
+        error: `${t.away} at ${t.home} has started or tips off within two minutes. Pricing closes two minutes before tip (after it the book's prices are in-game and the simulation is pregame), so this ticket can't be priced. Remove that game's legs to price the rest.`,
       };
     }
     // One unpriceable leg makes the whole ticket unpriceable: a price that left

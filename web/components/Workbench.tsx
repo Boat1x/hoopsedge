@@ -54,7 +54,8 @@ export default function Workbench(props: Props) {
       )}
       {tipped && (
         <p className="note">
-          This game has started. The model prices games before tip only, so its lines can&rsquo;t go in the slip.
+          This game has started or tips off within two minutes. Pricing closes two minutes before tip, so its lines
+          can&rsquo;t go in the slip and its edges are hidden.
         </p>
       )}
       <QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />

@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           kellyMult: viewer.profile.kelly_mult,
           groups: viewer.groups.map((g) => ({ id: g.id, name: g.name })),
           pricesAt: slate.meta?.prices_at ?? slate.run_at ?? null,
+          packRun: slate.meta?.prices_at ?? null,
           starts: Object.fromEntries(games.map((g) => [g.game_id, g.start_utc])),
           modelVersion: slate.model_version ?? null,
           dataThrough: slate.data_through ?? null,

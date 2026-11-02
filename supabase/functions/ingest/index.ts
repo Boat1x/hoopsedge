@@ -12,7 +12,9 @@
 // "slate" also writes the run ledger (see migration run_ledger): the run's row
 // and its recommendations go in with the picks, and the run's candidate file
 // (every leg it priced, gzipped CSV) goes to the private `ledger` bucket under
-// its SHA-256, which the run's row records.
+// its SHA-256, which the run's row records. A run is published whole or not at
+// all: without its price time, seed and stored candidate file, nothing is
+// written, so the record never has a run it can't account for.
 
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.10.0";
@@ -89,32 +91,36 @@ Deno.serve(async (req) => {
       if (!payload || !slate || !isDate(slate.slate_date)) return json({ error: "payload.slate.slate_date is required" }, 400);
       // the caller supplies only what it knows (price time, seed, count); the rest is set here
       const given = (payload.ledger ?? {}) as Record<string, unknown>;
-      const ledger: Record<string, unknown> = {
-        prices_at: typeof given.prices_at === "string" ? given.prices_at : null,
-        seed: Number.isInteger(given.seed) ? given.seed : null,
-        n_candidates: Number.isInteger(given.n_candidates) ? given.n_candidates : null,
-        published_by: who,
-      };
-      let ledgerWarning: string | null = null;
-      if (typeof body.candidates_b64 === "string" && body.candidates_b64.length > 0) {
-        const bytes = fromBase64(body.candidates_b64);
-        if (bytes.length > MAX_CANDIDATE_BYTES) return json({ error: "candidate file too large" }, 413);
-        const sha = await sha256Bytes(bytes);
-        const path = `runs/${slate.slate_date}/${sha}.csv.gz`;
-        const up = await db.storage.from("ledger").upload(path, bytes, { contentType: "application/gzip", upsert: false });
-        // the same file uploaded twice is the same evidence: only "already exists" counts as stored
-        // (a "does not exist", e.g. a missing bucket, must not)
-        if (up.error && !/already exists|duplicate/i.test(up.error.message)) {
-          ledgerWarning = `candidate file not stored: ${up.error.message}`;
-          console.warn(ledgerWarning);
-        } else {
-          Object.assign(ledger, { candidates_path: path, candidates_sha256: sha });
-        }
+      const pricesAt = typeof given.prices_at === "string" && !Number.isNaN(Date.parse(given.prices_at)) ? given.prices_at : null;
+      if (!pricesAt || !Number.isInteger(given.seed) || !Number.isInteger(given.n_candidates)) {
+        return json({ error: "ledger.prices_at (an ISO time), ledger.seed and ledger.n_candidates are required; nothing was published" }, 400);
       }
+      if (typeof body.candidates_b64 !== "string" || body.candidates_b64.length === 0) {
+        return json({ error: "candidates_b64 (the run's candidate file) is required; nothing was published" }, 400);
+      }
+      const bytes = fromBase64(body.candidates_b64);
+      if (bytes.length > MAX_CANDIDATE_BYTES) return json({ error: "candidate file too large" }, 413);
+      const sha = await sha256Bytes(bytes);
+      const path = `runs/${slate.slate_date}/${sha}.csv.gz`;
+      const up = await db.storage.from("ledger").upload(path, bytes, { contentType: "application/gzip", upsert: false });
+      // the same file uploaded twice is the same evidence: only "already exists" counts as stored
+      // (a "does not exist", e.g. a missing bucket, must not). Unstored, the run isn't published.
+      if (up.error && !/already exists|duplicate/i.test(up.error.message)) {
+        console.error(`candidate file not stored: ${up.error.message}`);
+        return json({ error: `candidate file not stored (${up.error.message}); nothing was published` }, 502);
+      }
+      const ledger = {
+        prices_at: pricesAt,
+        seed: given.seed,
+        n_candidates: given.n_candidates,
+        published_by: who,
+        candidates_path: path,
+        candidates_sha256: sha,
+      };
       const { data, error } = await db.rpc("ingest_slate", { p_payload: { ...payload, ledger } });
       if (error) return json({ error: error.message, details: error.details, hint: error.hint }, 400);
       console.log(`slate published by ${who}`, data);
-      return json({ ok: true, by: who, ...(data as object), ...(ledgerWarning ? { warning: ledgerWarning } : {}) });
+      return json({ ok: true, by: who, ...(data as object) });
     }
     case "sim_pack": {
       const { slate_date, game_id, n_sims, pack_b64 } = body;

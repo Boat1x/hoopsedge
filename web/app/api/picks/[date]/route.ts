@@ -1,8 +1,11 @@
-import { getPicksForGames, getViewer } from "@/lib/data";
+import { secondsUntilClose } from "@/lib/board";
+import { getGames, getLatestSlate, getPicksForGames, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // The slate's priced legs (every side the model priced, with the book's price
 // and the blended chance) for the games in a slip. RLS limits picks to members.
+// Nothing is served for a game whose pricing has closed (two minutes before
+// tip, or no tip time), and a browser may keep an answer only until then.
 
 export async function GET(req: Request, ctx: { params: Promise<{ date: string }> }) {
   const { date } = await ctx.params;
@@ -11,12 +14,30 @@ export async function GET(req: Request, ctx: { params: Promise<{ date: string }>
     return Response.json({ error: "bad request" }, { status: 400 });
   }
   if (!DEMO && !(await getViewer())) return Response.json({ error: "sign in first" }, { status: 401 });
+  const noStore = { "cache-control": "no-store" };
   try {
-    const rows = await getPicksForGames(date, [...new Set(games)]);
+    const ids = [...new Set(games)];
+    const [slateGames, slate] = await Promise.all([getGames(date), getLatestSlate()]);
+    const starts = ids.map((id) => slateGames.find((g) => g.game_id === id)?.start_utc);
+    if (starts.some((s) => s === undefined)) {
+      return Response.json({ error: "That game isn't on this slate." }, { status: 404, headers: noStore });
+    }
+    const open = secondsUntilClose(starts);
+    if (open <= 0) {
+      return Response.json(
+        { error: "This game has started or tips off within two minutes. Pricing closes two minutes before tip." },
+        { status: 409, headers: noStore },
+      );
+    }
+    const rows = await getPicksForGames(date, ids);
+    const headers: Record<string, string> = { "cache-control": `private, max-age=${Math.min(300, open)}` };
+    // the run these prices are from, so the slip can tell them from a newer run's
+    const run = slate?.slate_date === date ? slate.meta?.prices_at : null;
+    if (run) headers["x-prices-at"] = run;
     // the URL carries the run's price time, so a cached answer always belongs to that run
-    return Response.json(rows, { headers: { "cache-control": "private, max-age=300" } });
+    return Response.json(rows, { headers });
   } catch (e) {
     // never an empty list on failure: the slip would price the ticket without the slate's prices
-    return Response.json({ error: (e as Error).message }, { status: 503, headers: { "cache-control": "no-store" } });
+    return Response.json({ error: (e as Error).message }, { status: 503, headers: noStore });
   }
 }

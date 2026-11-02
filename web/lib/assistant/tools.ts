@@ -7,6 +7,7 @@ import { conflicts, legLabel, statName, type Leg, type Market } from "../legs";
 import { americanToDecimal, decimalToAmerican, parseOdds } from "../odds";
 import { decodePack, type SimPack } from "../simpack";
 import { matchPick, priceSlip, type SlipLeg, type Teams } from "../slip";
+import { packFitsRun } from "../slipData";
 import type { Game, Pick } from "../types";
 
 // Everything the assistant says about a price comes out of these functions:
@@ -20,6 +21,8 @@ export interface ToolEnv {
   slip: SlipLeg[];
   /** when the slate's book prices were captured (ISO), if known */
   pricesAt?: string | null;
+  /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
+  packRun?: string | null;
 }
 
 export class ToolState {
@@ -33,14 +36,17 @@ export class ToolState {
     return this.games;
   }
 
-  /** The game can't be priced: it has tipped (its book prices are in-game and the
-   * simulation is pregame), it has no tip time, or it isn't on tonight's slate. */
+  /** The game can't be priced: it tips within two minutes or has tipped (its book prices
+   * are in-game and the simulation is pregame), it has no tip time, or it isn't on tonight's slate. */
   async started(gameId: string): Promise<boolean> {
     const g = (await this.allGames()).find((x) => x.game_id === gameId);
     return g ? !isPriceable(g, this.now) : true;
   }
 
-  now = Date.now();
+  /** read at every check: a chat can run for two minutes, and a game can tip during it */
+  get now(): number {
+    return Date.now();
+  }
 
   async teams(gameId: string): Promise<Teams> {
     const g = (await this.allGames()).find((x) => x.game_id === gameId);
@@ -56,8 +62,10 @@ export class ToolState {
   }
 
   missing = new Set<string>();
+  /** games whose simulations are from a different run than the slate's prices (a run mid-publish) */
+  stale = new Set<string>();
 
-  /** Load the games' simulations; with `lenient`, a game without one is noted instead of failing. */
+  /** Load the games' simulations; with `lenient`, a game without usable ones is noted instead of failing. */
   async loadPacks(gameIds: string[], lenient = false): Promise<void> {
     for (const g of new Set(gameIds)) {
       if (this.packs.has(g) || this.missing.has(g)) continue;
@@ -66,12 +74,23 @@ export class ToolState {
         this.missing.add(g);
         continue;
       }
-      this.packs.set(g, await decodePack(bytes));
+      const pack = await decodePack(bytes);
+      // simulations from another run would price the wrong rosters against these prices
+      if (!packFitsRun(pack.run, this.env.packRun)) {
+        this.missing.add(g);
+        this.stale.add(g);
+        continue;
+      }
+      this.packs.set(g, pack);
     }
     const lost = gameIds.filter((g) => this.missing.has(g));
     if (lost.length && !lenient) {
       const t = await this.teams(lost[0]);
-      throw new Error(`${t.away} at ${t.home} has no simulations on this slate, so it can't be priced.`);
+      throw new Error(
+        this.stale.has(lost[0])
+          ? `${t.away} at ${t.home}'s simulations are from a different run than tonight's prices (a new run is being published), so it can't be priced right now. Try again in a minute.`
+          : `${t.away} at ${t.home} has no simulations on this slate, so it can't be priced.`,
+      );
     }
   }
 }
@@ -88,7 +107,7 @@ export async function listGames(st: ToolState) {
   const games = await st.allGames();
   return {
     slate_date: st.env.date,
-    note: "Games that have started can't be priced: the model prices games before tip only.",
+    note: "Pricing closes two minutes before tip: games that have started or tip within two minutes can't be priced.",
     games: games.map((g) => ({
       game_id: g.game_id,
       matchup: gameLabel(g),
@@ -180,7 +199,7 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
       (out.length === 0
         ? "Nothing on tonight's slate matches. Player props only exist where the book posted them."
         : "Chances are for that exact line and side. ev_at_book_price uses the blended chance.") +
-      (droppedStarted ? ` ${droppedStarted} matching lines are from games that have started and can't be priced.` : ""),
+      (droppedStarted ? ` ${droppedStarted} matching lines are from games that have started or tip within two minutes, and can't be priced.` : ""),
     lines: out,
   };
 }
@@ -266,7 +285,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
   for (const l of legs) {
     if (await st.started(l.game_id)) {
       const t = await st.teams(l.game_id);
-      throw new Error(`${t.away} at ${t.home} has started. The model prices games before tip only, so this ticket can't be priced.`);
+      throw new Error(`${t.away} at ${t.home} has started or tips off within two minutes. Pricing closes two minutes before tip, so this ticket can't be priced.`);
     }
   }
   await st.loadPacks(legs.map((l) => l.game_id));
@@ -559,16 +578,22 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
 // ------------------------------------------------------------------ the user's slip
 
 export async function mySlip(st: ToolState) {
-  if (!st.env.slip.length) return { legs: [], note: "The slip is empty." };
+  // spreads aren't offered anywhere in the app; a request carrying one is not priced as one
+  const slip = st.env.slip.filter((l) => l.market !== "spread");
+  const dropped = st.env.slip.length - slip.length;
+  if (!slip.length) {
+    return { legs: [], note: dropped ? "The slip has only point spreads, which the app doesn't price." : "The slip is empty." };
+  }
   // The browser's legs are claims: a leg keeps a book only if tonight's slate has
   // that exact price at that book, so no multiplied price rests on a stale or edited one.
-  await st.loadPicks(st.env.slip.map((l) => l.game_id));
-  const legs = st.env.slip.map((l) => {
+  await st.loadPicks(slip.map((l) => l.game_id));
+  const legs = slip.map((l) => {
     const p = matchPick(st.picks.get(l.game_id), l);
     const ok = !!p && !!l.book && p.book === l.book && parseOdds(l.priceText) === p.price;
     return { ...l, book: ok ? l.book : null, pickId: p?.id ?? null };
   });
-  return priceLegs(st, legs);
+  const out = await priceLegs(st, legs);
+  return dropped ? { ...out, left_out: "Point-spread legs were left out: the app doesn't price spreads." } : out;
 }
 
 export function statLabel(s: string): string {

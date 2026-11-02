@@ -134,3 +134,7 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
     assert len(cand) == 2 and cand["selected"].tolist() == [False, True]
     assert (cand["prices_at"] == "2026-11-02T19:52:04.739792+00:00").all()
     assert remote.candidates_file("2026-11-02") == remote.candidates_file("2026-11-02")  # same run, same bytes
+    # a run that priced nothing still sends a file (header only): ingest publishes no run without one
+    (d / "all_priced.csv").write_text("")
+    empty = pd.read_csv(io.BytesIO(gzip.decompress(remote.candidates_file("2026-11-02"))))
+    assert len(empty) == 0 and list(empty.columns) == ["prices_at", "selected"]

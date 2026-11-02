@@ -23,7 +23,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
   try {
-    const st = new ToolState({ date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip: [] });
+    const st = new ToolState({
+      date: slate.slate_date,
+      weights: slate.blend_weights ?? {},
+      minEdge: slate.min_edge,
+      slip: [],
+      pricesAt: slate.meta?.prices_at ?? slate.run_at,
+      packRun: slate.meta?.prices_at ?? null,
+    });
     return Response.json(await buildParlays(st, q));
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 500 });

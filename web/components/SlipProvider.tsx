@@ -2,10 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import { pricingClosed } from "@/lib/board";
 import { american } from "@/lib/format";
 import { sameLeg, type Leg } from "@/lib/legs";
 import { decodePack, type SimPack } from "@/lib/simpack";
 import { matchPick, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
+import { clockSkew, emptyRun, forRun, packFitsRun, withError, withLoaded, type RunData } from "@/lib/slipData";
 import type { BookLinks, Pick } from "@/lib/types";
 
 const STORE = "hoopsedge:slip:v2";
@@ -19,8 +21,10 @@ export interface SlipSettings {
   bankroll: number;
   kellyMult: number;
   groups: { id: string; name: string }[];
-  /** when the slate's book prices were captured (ISO) */
+  /** when the slate's book prices were captured (ISO); everything the slip loads is tied to it */
   pricesAt: string | null;
+  /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
+  packRun: string | null;
   /** each game's tip time (ISO); a game that has tipped can't be priced */
   starts: Record<string, string | null>;
   /** the model run behind the prices: version and box-score cutoff */
@@ -39,12 +43,13 @@ interface SlipState extends SlipSettings {
   remove: (i: number) => void;
   update: (i: number, patch: Partial<SlipLeg>) => void;
   clear: () => void;
-  replace: (legs: SlipLeg[]) => void;
+  /** put these legs in the slip instead; refused (false) if any leg's game can no longer be priced */
+  replace: (legs: SlipLeg[]) => boolean;
   has: (leg: Leg) => boolean;
   packs: Map<string, SimPack>;
   picks: Map<string, Pick[]>;
   errors: Map<string, string>;
-  /** the game has tipped (checked against a clock that ticks every 20 seconds) */
+  /** pricing has closed for the game: it tips within two minutes, has tipped, or has no tip time */
   started: (gameId: string) => boolean;
   now: number;
 }
@@ -62,6 +67,18 @@ export function useMaybeSlip(): SlipState | null {
   return useContext(Ctx);
 }
 
+/** The route's own reason when it gives one (a game whose pricing has closed, say), else the status. */
+async function loadError(r: Response, what: string): Promise<string> {
+  if (r.status === 404 && what === "simulations") return "No simulations for this game yet.";
+  try {
+    const j = (await r.json()) as { error?: string };
+    if (r.status === 409 && j.error) return j.error;
+  } catch {
+    /* not JSON */
+  }
+  return `Couldn't load ${what} for this game (${r.status}).`;
+}
+
 function load(date: string): SlipLeg[] {
   try {
     const raw = window.localStorage.getItem(STORE);
@@ -77,9 +94,15 @@ function load(date: string): SlipLeg[] {
 export function SlipProvider({ settings, children }: { settings: SlipSettings; children: React.ReactNode }) {
   const [legs, setLegs] = useState<SlipLeg[]>([]);
   const [open, setOpen] = useState(false);
-  const [packs, setPacks] = useState<Map<string, SimPack>>(new Map());
-  const [picks, setPicks] = useState<Map<string, Pick[]>>(new Map());
-  const [errors, setErrors] = useState<Map<string, string>>(new Map());
+  // Simulations, prices and errors belong to the run they were loaded for. When a newer run
+  // appears (a server action re-renders the layout with a new prices_at), everything loaded
+  // under the old one is dropped and reloaded, and fetches still running for it are ignored.
+  const [data, setData] = useState<RunData>(() => emptyRun(settings.pricesAt));
+  const cur = useMemo(() => forRun(data, settings.pricesAt), [data, settings.pricesAt]);
+  const { packs, picks, errors } = cur;
+  useEffect(() => {
+    if (data.run !== settings.pricesAt) setData(emptyRun(settings.pricesAt));
+  }, [data.run, settings.pricesAt]);
   const loaded = useRef(false);
   const inflight = useRef(new Set<string>());
   // the server's clock, not the device's: a phone set a few minutes slow mustn't price a game that has tipped
@@ -88,20 +111,14 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
 
   // a clock, so a game that tips while the page is open gets blocked without a reload
   useEffect(() => {
-    const off = settings.serverNow - Date.now();
-    skew.current = Math.abs(off) > 30_000 ? off : 0; // small gaps are just the page's load time
+    skew.current = clockSkew(settings.serverNow, Date.now());
     setNow(Date.now() + skew.current);
-    const t = window.setInterval(() => setNow(Date.now() + skew.current), 20_000);
+    const t = window.setInterval(() => setNow(Date.now() + skew.current), 10_000);
     return () => window.clearInterval(t);
   }, [settings.serverNow]);
-  const started = useCallback(
-    (gameId: string) => {
-      const s = settings.starts[gameId];
-      // no tip time on the slate: treat it like a started game (the pipeline never prices one either)
-      return !s || new Date(s).getTime() <= now;
-    },
-    [settings.starts, now],
-  );
+  // pricing closes two minutes before tip, like the pipeline's, which covers the clock's
+  // ten-second tick and a clock that's slightly off; a game with no tip time is never priced
+  const started = useCallback((gameId: string) => pricingClosed(settings.starts[gameId], now), [settings.starts, now]);
 
   // restore this slate's slip (a slip from an older slate can't be priced, so it starts empty)
   useEffect(() => {
@@ -118,36 +135,41 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     }
   }, [legs, settings.date]);
 
-  // every game in the slip needs its simulations and the slate's prices
+  // every game in the slip needs its simulations and the slate's prices, from this run
   useEffect(() => {
+    if (data.run !== settings.pricesAt) return; // the reset above runs first
+    const at = settings.pricesAt;
+    const v = encodeURIComponent(at ?? "");
     for (const gid of new Set(legs.map((l) => l.game_id))) {
-      if (packs.has(gid) || errors.has(gid) || inflight.current.has(gid)) continue;
-      inflight.current.add(gid);
+      const key = `${at}|${gid}`;
+      if (packs.has(gid) || errors.has(gid) || inflight.current.has(key)) continue;
+      inflight.current.add(key);
       Promise.all([
-        fetch(`/api/simpack/${settings.date}/${gid}?v=${encodeURIComponent(settings.pricesAt ?? "")}`).then(async (r) => {
-          if (!r.ok) throw new Error(r.status === 404 ? "No simulations for this game yet." : `Couldn't load simulations (${r.status}).`);
+        fetch(`/api/simpack/${settings.date}/${gid}?v=${v}`).then(async (r) => {
+          if (!r.ok) throw new Error(await loadError(r, "simulations"));
           const pack = await decodePack(await r.arrayBuffer());
           // simulations from another run than the prices (a re-run mid-publish) would price the wrong rosters
-          if (pack.run && settings.pricesAt && pack.run !== settings.pricesAt) {
+          if (!packFitsRun(pack.run, settings.packRun)) {
             throw new Error("Its simulations are from a different run than its prices. Reload in a minute.");
           }
           return pack;
         }),
         // the run's price time in the URL: a cached answer from an earlier run is never reused
-        fetch(`/api/picks/${settings.date}?g=${gid}&v=${encodeURIComponent(settings.pricesAt ?? "")}`).then(async (r) => {
+        fetch(`/api/picks/${settings.date}?g=${gid}&v=${v}`).then(async (r) => {
           // without the slate's prices the ticket can't be valued: an error, not an empty list
-          if (!r.ok) throw new Error(`Couldn't load tonight's prices for this game (${r.status}).`);
+          if (!r.ok) throw new Error(await loadError(r, "tonight's prices"));
+          const served = r.headers.get("x-prices-at");
+          if (served && settings.packRun && served !== settings.packRun) {
+            throw new Error("New prices were published after this page loaded. Reload to price with them.");
+          }
           return (await r.json()) as Pick[];
         }),
       ])
-        .then(([pack, rows]) => {
-          setPacks((m) => new Map(m).set(gid, pack));
-          setPicks((m) => new Map(m).set(gid, rows));
-        })
-        .catch((e: Error) => setErrors((m) => new Map(m).set(gid, e.message)))
-        .finally(() => inflight.current.delete(gid));
+        .then(([pack, rows]) => setData((d) => withLoaded(d, at, gid, pack, rows)))
+        .catch((e: Error) => setData((d) => withError(d, at, gid, e.message)))
+        .finally(() => inflight.current.delete(key));
     }
-  }, [legs, packs, errors, settings.date, settings.pricesAt]);
+  }, [legs, packs, errors, data.run, settings.date, settings.pricesAt, settings.packRun]);
 
   // Legs follow the current run's prices. A leg added before its game's prices arrived takes
   // them; a leg whose price came from the slate takes a newer run's price and says it moved;
@@ -186,6 +208,8 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     setLegs((cur) => {
       const k = thingKey(leg);
       const existing = cur.find((l) => thingKey(l) === k);
+      // a leg can always come off; nothing goes on once its game's pricing has closed
+      if (!(existing && sameLeg(existing, leg)) && started(leg.game_id)) return cur;
       const p = pick ?? matchPick(picks.get(leg.game_id), leg);
       const next: SlipLeg = {
         ...leg,
@@ -200,7 +224,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       if (cur.length >= MAX_LEGS) return cur;
       return [...cur, next];
     });
-  }, [picks]);
+  }, [picks, started]);
 
   const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
     setLegs((cur) =>
@@ -234,7 +258,13 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       remove: (i) => setLegs((cur) => cur.filter((_, j) => j !== i)),
       update,
       clear: () => setLegs([]),
-      replace: (next) => setLegs(next.filter((l) => l.market !== "spread").slice(0, MAX_LEGS)),
+      replace: (next) => {
+        // a parlay with a game whose pricing has closed isn't loaded at all (dropping that leg
+        // would quietly make it a different ticket)
+        if (next.some((l) => started(l.game_id))) return false;
+        setLegs(next.filter((l) => l.market !== "spread").slice(0, MAX_LEGS));
+        return true;
+      },
       has: (leg) => legs.some((l) => sameLeg(l, leg)),
       packs,
       picks,

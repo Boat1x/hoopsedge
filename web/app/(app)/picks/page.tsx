@@ -70,7 +70,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
           {slateDay(slate.slate_date)}. A pick is a bet where the model, blended with the market, beats the book&rsquo;s
           price by {pct(slate.min_edge)} or more.
           {nStarted > 0 &&
-            ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started; the model prices games before tip only, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
+            ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started or tips within two minutes; pricing closes two minutes before tip, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
         </p>
       </div>
 
@@ -155,7 +155,8 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
               </thead>
               <tbody>
                 {parlays.map((x) => (
-                  <tr key={x.id}>
+                  <HideIfStarted key={x.id} gameIds={[...new Set(x.legs.map((l) => l.game_id))]}>
+                  <tr>
                     <td>
                       {x.legs.map((l, i) => (
                         <div key={i}>{legLabel(l, teamsOf(games, l.game_id))}</div>
@@ -174,6 +175,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                     <td className="num">×{x.correlation_lift.toFixed(2)}</td>
                     <td className="num">{x.offered_american == null ? "ask your book" : american(x.offered_american)}</td>
                   </tr>
+                  </HideIfStarted>
                 ))}
               </tbody>
             </table>

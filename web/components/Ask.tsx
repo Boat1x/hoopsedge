@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { HideIfStarted } from "@/components/HideIfStarted";
 import { useMaybeSlip } from "@/components/SlipProvider";
 import type { BuiltParlay, SameGameCandidate } from "@/lib/assistant/tools";
 import { american, pct, signedPct } from "@/lib/format";
@@ -48,16 +49,24 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
   return (
     <div className="ask">
       <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
-      <Chat enabled={chatEnabled} slip={slip?.legs ?? []} onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
+      <Chat
+        enabled={chatEnabled}
+        slip={slip?.legs ?? []}
+        onLoad={(legs) => loadIntoSlip(slip, legs)}
+        canLoad={slip != null}
+        closed={(legs) => !!slip && legs.some((l) => slip.started(l.game_id))}
+      />
     </div>
   );
 }
 
 function loadIntoSlip(slip: ReturnType<typeof useMaybeSlip>, legs: SlipLeg[]) {
-  if (!slip) return;
-  slip.replace(legs);
-  slip.setOpen(true);
+  // refused when a game in it has closed for pricing; its button is gone by then anyway
+  if (slip?.replace(legs)) slip.setOpen(true);
 }
+
+/** The games in a parlay, for hiding it once any of them closes for pricing. */
+const gamesOf = (legs: SlipLeg[]) => [...new Set(legs.map((l) => l.game_id))];
 
 // ------------------------------------------------------------------ builder (no chat needed)
 
@@ -178,6 +187,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
 
 function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
   return (
+    <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className={`built-card${p.recommended ? "" : " miss"}`}>
       <span className="hint">
         {p.legs.length} legs at {p.book}
@@ -208,11 +218,13 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
         </button>
       )}
     </article>
+    </HideIfStarted>
   );
 }
 
 function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
   return (
+    <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className="built-card miss">
       <span className="hint">
         {p.legs.length} legs, same game, at {p.book}
@@ -239,6 +251,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
         </button>
       )}
     </article>
+    </HideIfStarted>
   );
 }
 
@@ -271,7 +284,20 @@ function Choice({
 
 const STORE = "hoopsedge:chat:v1";
 
-function Chat({ enabled, slip, onLoad, canLoad }: { enabled: boolean; slip: SlipLeg[]; onLoad: (legs: SlipLeg[]) => void; canLoad: boolean }) {
+function Chat({
+  enabled,
+  slip,
+  onLoad,
+  canLoad,
+  closed,
+}: {
+  enabled: boolean;
+  slip: SlipLeg[];
+  onLoad: (legs: SlipLeg[]) => void;
+  canLoad: boolean;
+  /** a game in these legs has closed for pricing (answers stay on screen after tip-off) */
+  closed: (legs: SlipLeg[]) => boolean;
+}) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -354,11 +380,17 @@ function Chat({ enabled, slip, onLoad, canLoad }: { enabled: boolean; slip: Slip
               <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
                 <div className="bubble">{t.content}</div>
                 {canLoad &&
-                  t.proposals?.slice(0, 5).map((p, k) => (
-                    <button key={k} type="button" className="btn small quiet" onClick={() => onLoad(p.legs)}>
-                      Put {p.label.toLowerCase().startsWith("this") ? p.label.toLowerCase() : p.label} in the slip
-                    </button>
-                  ))}
+                  t.proposals?.slice(0, 5).map((p, k) =>
+                    closed(p.legs) ? (
+                      <span key={k} className="hint">
+                        {p.label}: a game in it has started or tips off within two minutes, so it can&rsquo;t be priced now
+                      </span>
+                    ) : (
+                      <button key={k} type="button" className="btn small quiet" onClick={() => onLoad(p.legs)}>
+                        Put {p.label.toLowerCase().startsWith("this") ? p.label.toLowerCase() : p.label} in the slip
+                      </button>
+                    ),
+                  )}
               </div>
             ))}
             {busy && <div className="turn assistant"><div className="bubble hint">Pricing…</div></div>}

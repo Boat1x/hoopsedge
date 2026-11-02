@@ -36,10 +36,20 @@ export async function POST(req: Request) {
     return Response.json({ error: "Ask something first." }, { status: 400 });
   }
   while (history.length && history[0].role !== "user") history.shift();
-  const slip = Array.isArray(body.slip) ? body.slip.slice(0, 10) : [];
+  // spreads aren't offered anywhere in the app, so a slip sent with one doesn't carry it into the chat
+  const slip = Array.isArray(body.slip)
+    ? body.slip.filter((l) => l && typeof l === "object" && typeof l.game_id === "string" && l.market !== "spread").slice(0, 10)
+    : [];
   try {
     const out = await runChat(
-      { date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip, pricesAt: slate.meta?.prices_at ?? slate.run_at },
+      {
+        date: slate.slate_date,
+        weights: slate.blend_weights ?? {},
+        minEdge: slate.min_edge,
+        slip,
+        pricesAt: slate.meta?.prices_at ?? slate.run_at,
+        packRun: slate.meta?.prices_at ?? null,
+      },
       history,
     );
     return Response.json(out);

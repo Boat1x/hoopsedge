@@ -74,11 +74,13 @@ How the slip prices a ticket:
   its game's simulations are missing, failed to load, or come from a different
   run than the prices, or a prop or total leg has no line. Pricing the rest
   would overstate the ticket's chance.
-* A game that has tipped, or whose tip time isn't known, can't be priced: the
-  simulation is pregame and the book's prices are now in-game. Its legs block
-  the ticket, its picks and edges come off the board, the game page and the
-  picks page, and the chat and builder leave it out. The slip checks tip times
-  against the server's clock, not the phone's.
+* Pricing closes two minutes before tip, as in the pipeline, and never opens
+  for a game with no known tip time: after tip the simulation is pregame and
+  the book's prices are in-game. A closed game's legs block the ticket, its
+  picks, parlays and edges come off the board, the game page, the picks page
+  and the builder, the API won't serve its prices or simulations, and the chat
+  refuses it, checking the clock at every step. The slip's clock follows the
+  server's when the phone runs slow.
 * A void or push drops that leg and the rest pays, so the fair price, EV and
   stake count it at the remaining legs' price, not as a refund of the ticket.
 * The parlay price is assumed only when one book prices every leg, each at that
@@ -88,9 +90,23 @@ How the slip prices a ticket:
   priced for you, since books set them their own way: the app says the worst
   price that's still worth it and you check the book's.
 * When a new run moves a leg's price, or its book stops offering the line, the
-  slip updates the leg and says what changed.
+  slip updates the leg and says what changed. Everything the slip loaded is
+  tied to the run it came from: a newer run reloads it, a simulation file from
+  any other run (or with no run stamp) is refused, and so are prices published
+  after the page loaded. The chat and builder apply the same run check.
 * Prices are as of the run that captured them. The slip shows when that was,
   turns red after an hour, and names the model version and box-score cutoff.
+
+Two independent audits on Nov 2, 2026 tried to break these rules with
+concrete inputs. The first found nine failures, among them same-game parlays
+priced at an assumed price, stale slip prices and database errors read as "no
+games"; the second found ten more in and around the fixes: the slip keeping
+an earlier run's simulations after a new run appeared, chat tools ignoring
+run stamps and checking the clock once per chat, the API serving a started
+game's prices, parlays left on the picks page after tip, and a run recorded
+without its candidate file. All are fixed, with tests in `web/tests`
+(`rules`, `ingest`, `slip` and `builder`); the new chat-tool and ingest tests
+were checked to fail on the code from before the fixes.
 
 Getting people in: accounts are created only with a code. A group's invite
 link (`/join?code=...`, under You) creates the account and puts it in that
@@ -118,7 +134,9 @@ goes into `run_picks` with its book, price, quote time, chances and EV, and
 each parlay it built into `run_parlays`. None of these tables can be updated
 or deleted, the service role included (triggers refuse it). The publisher
 sends only the price time, seed and candidate count; the `ingest` function
-sets who published. Every leg the run priced, picked or not, goes to the private `ledger`
+sets who published and hashes the candidate file itself. A run is published
+whole or not at all: without its price time, seed and a stored candidate file
+nothing is written, and the table's constraints require the same. Every leg the run priced, picked or not, goes to the private `ledger`
 storage bucket as a gzipped CSV named by its SHA-256, which the run's row
 records. Results join through `pick_id`, so the live record can be scored
 against the exact prices the app showed.

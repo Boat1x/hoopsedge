@@ -14,8 +14,8 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   const on = slip.has(leg);
   if (!on && slip.started(pick.game_id)) {
     return (
-      <button type="button" className="add" disabled title="The game has started; the model prices games before tip only.">
-        Started
+      <button type="button" className="add" disabled title="Pricing closes two minutes before tip-off.">
+        Closed
       </button>
     );
   }
@@ -46,15 +46,15 @@ export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLe
   }));
   const loaded = slipLegs.length === slip.legs.length && slipLegs.every((l) => slip.has(l as Leg));
   if (!loaded && slipLegs.some((l) => slip.started(l.game_id))) {
-    return <span className="hint">A game in it has started</span>;
+    return <span className="hint">A game in it has started or tips off within two minutes</span>;
   }
   return (
     <button
       type="button"
       className="btn small quiet"
       onClick={() => {
-        slip.replace(slipLegs);
-        slip.setOpen(true);
+        // refused if a game in it closed for pricing since this rendered
+        if (slip.replace(slipLegs)) slip.setOpen(true);
       }}
     >
       {loaded ? "In slip" : "Price it in the slip"}
