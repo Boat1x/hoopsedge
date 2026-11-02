@@ -103,11 +103,15 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   useEffect(() => {
     if (data.run !== settings.pricesAt) setData(emptyRun(settings.pricesAt));
   }, [data.run, settings.pricesAt]);
-  const loaded = useRef(false);
+  // the slate date whose saved slip has been read back; nothing is saved before that, so a
+  // first render's empty slip never overwrites the saved one (React runs effects twice in dev)
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
   const inflight = useRef(new Set<string>());
   // the server's clock, not the device's: a phone set a few minutes slow mustn't price a game that has tipped
   const skew = useRef(0);
-  const [now, setNow] = useState(() => Date.now());
+  // the first render uses the server's render time, so it matches the server's HTML; the
+  // effect below switches to the live (corrected) clock right after
+  const [now, setNow] = useState(() => settings.serverNow);
 
   // a clock, so a game that tips while the page is open gets blocked without a reload
   useEffect(() => {
@@ -123,17 +127,17 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   // restore this slate's slip (a slip from an older slate can't be priced, so it starts empty)
   useEffect(() => {
     setLegs(load(settings.date));
-    loaded.current = true;
+    setRestoredFor(settings.date);
   }, [settings.date]);
 
   useEffect(() => {
-    if (!loaded.current) return;
+    if (restoredFor !== settings.date) return;
     try {
       window.localStorage.setItem(STORE, JSON.stringify({ date: settings.date, legs }));
     } catch {
       /* private window: the slip just won't survive a reload */
     }
-  }, [legs, settings.date]);
+  }, [legs, settings.date, restoredFor]);
 
   // every game in the slip needs its simulations and the slate's prices, from this run
   useEffect(() => {
