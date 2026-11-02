@@ -2,6 +2,7 @@
 
 import { useMaybeSlip } from "@/components/SlipProvider";
 import { american } from "@/lib/format";
+import { freshQuote } from "@/lib/market";
 import type { Leg } from "@/lib/legs";
 import { legFromPick, type SlipLeg, type Teams } from "@/lib/slip";
 import type { ParlayLeg, Pick } from "@/lib/types";
@@ -12,6 +13,9 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   if (!slip || slip.date !== pick.slate_date) return null;
   const leg = legFromPick(pick, teams);
   const on = slip.has(leg);
+  if (!on && (pick.extra || pick.source_run) && !freshQuote(pick.quoted_at, slip.now)) {
+    return <button type="button" className="add" disabled title="The source quote is stale or has no timestamp. Refresh prices.">Stale</button>;
+  }
   if (!on && slip.started(pick.game_id)) {
     return (
       <button type="button" className="add" disabled title="Pricing closes two minutes before tip-off.">
