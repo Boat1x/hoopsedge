@@ -1,15 +1,17 @@
 import Link from "next/link";
+import { NoGroup } from "@/components/NoGroup";
 
 import { Led } from "@/components/Led";
 
 import { favoriteLine, favoriteWin, hasStarted, outsByGame } from "@/lib/board";
-import { getGames, getLatestSlate, getPicks, requireMember } from "@/lib/data";
+import { getGames, getLatestSlate, getPicks, requireViewer } from "@/lib/data";
 import { line, pct, shortDay, slateDay, tipTime } from "@/lib/format";
 
 export const metadata = { title: "Board" };
 
 export default async function BoardPage() {
-  await requireMember();
+  const viewer = await requireViewer();
+  if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const slate = await getLatestSlate();
   if (!slate) {
     return (

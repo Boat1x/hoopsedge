@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { signOut } from "@/app/actions";
-import { CopyInvite, CreateGroupForm, JoinGroupForm, ProfileForm } from "@/components/Forms";
+import { CopyInvite, CreateGroupForm, JoinGroupForm, ProfileForm, RenameGroupForm } from "@/components/Forms";
 import { getViewer } from "@/lib/data";
 
 export const metadata = { title: "You" };
@@ -31,7 +31,7 @@ export default async function YouPage({ searchParams }: { searchParams: Promise<
         <div className="two-col">
           <section className="section" style={{ marginTop: 0 }} aria-labelledby="create-h">
             <h2 id="create-h">Start a group</h2>
-            <CreateGroupForm />
+            <CreateGroupForm primary />
           </section>
           <section className="section" style={{ marginTop: 0 }} aria-labelledby="join-h">
             <h2 id="join-h">Join with a code</h2>
@@ -47,15 +47,18 @@ export default async function YouPage({ searchParams }: { searchParams: Promise<
           <ul className="groups">
             {viewer.groups.map((g) => (
               <li key={g.id}>
-                <span>
-                  <strong>{g.name}</strong>
-                  <span className="hint">
-                    {" "}
-                    {g.members} {g.members === 1 ? "member" : "members"}
-                    {g.role === "owner" ? ", you run it" : ""}
+                <div className="group-row">
+                  <span>
+                    <strong>{g.name}</strong>
+                    <span className="hint">
+                      {" "}
+                      {g.members} {g.members === 1 ? "member" : "members"}
+                      {g.role === "owner" ? ", you run it" : ""}
+                    </span>
                   </span>
-                </span>
-                <CopyInvite code={g.invite_code} url={`${origin}/join?code=${g.invite_code}`} />
+                  <CopyInvite code={g.invite_code} url={`${origin}/join?code=${g.invite_code}`} />
+                </div>
+                {g.role === "owner" && <RenameGroupForm id={g.id} name={g.name} />}
               </li>
             ))}
           </ul>

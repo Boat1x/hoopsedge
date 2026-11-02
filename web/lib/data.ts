@@ -39,11 +39,10 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   };
 });
 
-/** For pages that need a signed-in member: sends everyone else where they can fix it. */
-export async function requireMember(): Promise<Viewer> {
+/** For pages behind sign-in. Pages render <NoGroup /> themselves when the viewer has no group yet. */
+export async function requireViewer(): Promise<Viewer> {
   const v = await getViewer();
   if (!v) redirect("/login");
-  if (!v.groups.length) redirect("/you?welcome=1");
   return v;
 }
 

@@ -109,6 +109,20 @@ export async function createGroup(_prev: ActionResult | null, form: FormData): P
   return { ok: true, message: `Created ${data?.name ?? name}. Share its invite code below.` };
 }
 
+export async function renameGroup(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  if (DEMO) return DEMO_NOTE;
+  const id = String(form.get("group_id") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, error: "That group doesn't exist." };
+  if (name.length < 1 || name.length > 60) return { ok: false, error: "Group names need 1 to 60 characters." };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.from("groups").update({ name }).eq("id", id).select("id");
+  if (error) return { ok: false, error: `Couldn't rename: ${error.message}` };
+  if (!data?.length) return { ok: false, error: "Only the person who runs a group can rename it." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Renamed." };
+}
+
 export async function joinGroup(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   if (DEMO) return DEMO_NOTE;
   const code = String(form.get("code") ?? "").trim().toLowerCase();

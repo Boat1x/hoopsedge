@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { NoGroup } from "@/components/NoGroup";
 
-import { getLeaderboard, getMyBets, requireMember } from "@/lib/data";
+import { getLeaderboard, getMyBets, requireViewer } from "@/lib/data";
 import { american, money, pct, shortDay, signedMoney, signedPct } from "@/lib/format";
 import type { Bet } from "@/lib/types";
 
@@ -14,7 +15,8 @@ function resultText(b: Bet) {
 }
 
 export default async function BetsPage({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
-  const viewer = await requireMember();
+  const viewer = await requireViewer();
+  if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const { g } = await searchParams;
   const group = viewer.groups.find((x) => x.id === g) ?? viewer.groups[0];
   const [bets, board] = await Promise.all([getMyBets(viewer.userId), getLeaderboard(group.id)]);

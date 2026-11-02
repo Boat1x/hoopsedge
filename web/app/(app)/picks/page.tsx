@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { NoGroup } from "@/components/NoGroup";
 
-import { getGames, getLatestSlate, getParlays, getPicks, requireMember } from "@/lib/data";
+import { getGames, getLatestSlate, getParlays, getPicks, requireViewer } from "@/lib/data";
 import { american, money, pct, signedPct, slateDay } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { STAKE_CAPS } from "@/lib/odds";
@@ -22,7 +23,8 @@ function teamsOf(games: Map<string, Game>, gameId: string) {
 }
 
 export default async function PicksPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  const viewer = await requireMember();
+  const viewer = await requireViewer();
+  if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const slate = await getLatestSlate();
   if (!slate) {
     return (

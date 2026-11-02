@@ -1249,13 +1249,38 @@ form.stack {
 }
 
 .groups li {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 440px;
+}
+
+.inline-form input[type="text"] {
+  flex: 1 1 12rem;
+  width: auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.92rem;
+}
+
+.inline-form p {
+  flex-basis: 100%;
 }
 
 .code {

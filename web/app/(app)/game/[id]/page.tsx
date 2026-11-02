@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { NoGroup } from "@/components/NoGroup";
 import { notFound } from "next/navigation";
 
 import { Led } from "@/components/Led";
 import Workbench from "@/components/Workbench";
 import { favoriteLine, flaggedByGame, outsByGame } from "@/lib/board";
-import { getGame, getLatestSlate, getPicks, getProjections, getSlate, requireMember } from "@/lib/data";
+import { getGame, getLatestSlate, getPicks, getProjections, getSlate, requireViewer } from "@/lib/data";
 import { american, line, pct, tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
 
@@ -28,7 +29,8 @@ export default async function GamePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ d?: string; add?: string }>;
 }) {
-  const viewer = await requireMember();
+  const viewer = await requireViewer();
+  if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const latest = await getLatestSlate();
   const date = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : latest?.slate_date;

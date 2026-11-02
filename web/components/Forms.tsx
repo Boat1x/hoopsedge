@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { createGroup, joinGroup, signIn, signUp, updateProfile } from "@/app/actions";
+import { createGroup, joinGroup, renameGroup, signIn, signUp, updateProfile } from "@/app/actions";
 import type { ActionResult } from "@/lib/types";
 
 function Result({ state }: { state: ActionResult | null }) {
@@ -114,15 +114,15 @@ export function ProfileForm({ name, bankroll, kelly }: { name: string; bankroll:
   );
 }
 
-export function CreateGroupForm() {
+export function CreateGroupForm({ primary = false }: { primary?: boolean }) {
   const [state, action, pending] = useActionState(createGroup, null);
   return (
     <form action={action} className="stack">
       <label className="field">
         Group name
-        <input type="text" name="name" maxLength={60} placeholder="Thursday crew" required />
+        <input type="text" name="name" maxLength={60} placeholder="Something your friends will recognize" required />
       </label>
-      <button className="btn quiet" type="submit" disabled={pending}>
+      <button className={primary ? "btn" : "btn quiet"} type="submit" disabled={pending}>
         {pending ? "Creating…" : "Create group"}
       </button>
       <Result state={state} />
@@ -163,5 +163,22 @@ export function CopyInvite({ code, url }: { code: string; url: string }) {
         {copied === "link" ? "Link copied" : "Copy invite link"}
       </button>
     </span>
+  );
+}
+
+export function RenameGroupForm({ id, name }: { id: string; name: string }) {
+  const [state, action, pending] = useActionState(renameGroup, null);
+  return (
+    <form action={action} className="inline-form">
+      <input type="hidden" name="group_id" value={id} />
+      <label className="visually-hidden" htmlFor={`rename-${id}`}>
+        Group name
+      </label>
+      <input id={`rename-${id}`} type="text" name="name" defaultValue={name} maxLength={60} required />
+      <button className="btn small quiet" type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Rename"}
+      </button>
+      <Result state={state} />
+    </form>
   );
 }
