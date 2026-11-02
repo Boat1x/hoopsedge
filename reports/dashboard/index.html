@@ -128,7 +128,7 @@
       <div class="card">
         <h3>Closing-line value from betting the open</h3>
         <p>On games where no rotation player went missing or came back, when the model liked a side of the opening spread by <b data-draw="clv-thr">—</b> or more, the line moved its way <b data-draw="v" data-source="clv_open" data-field="moved_toward" data-where="key=no_news|spread|0.04" data-unit="%">—</b> of the time and against it <b data-draw="v" data-source="clv_open" data-field="moved_against" data-where="key=no_news|spread|0.04" data-unit="%">—</b>.</p>
-        <p class="note">Each bet is placed at the opening line and valued at the close. A random bet gains nothing and is worth minus the vig. "No lineup news" keeps only games where nobody from either rotation went missing or came back since the last game, so the model isn't credited for injury news the open didn't have.</p>
+        <p class="note">Each bet is placed at the opening line and valued at the close. A random bet gains nothing and is worth minus the vig. "No lineup news" keeps only games where nobody from either rotation went missing or came back since the last game, so the model isn't credited for injury news the open didn't have. That filter itself uses who ended up playing; in the 75 games where no rotation player had missed a game the week before, which is knowable at the open, the edge held on a small sample: +4.8 points of closing win chance for spreads (95% CI 2.6 to 7.5) and +1.7 for totals (0.2 to 3.3).</p>
         <div class="tablewrap">
           <table data-source="clv_open" data-row-key="key">
             <thead><tr>
