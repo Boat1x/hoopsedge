@@ -369,6 +369,7 @@ export async function priceParlayTool(st: ToolState, input: { legs: LegInput[]; 
 // ------------------------------------------------------------------ build_parlays
 
 export interface BuildInput {
+  analysis_mode?: "explore" | "hypothetical" | "verified";
   legs_min?: number;
   legs_max?: number;
   games?: string[];
@@ -420,6 +421,8 @@ function pickToSlip(p: Pick, teams: Teams): SlipLeg {
 /** Search all eligible current markets and all available full-ticket quotes.
  * Candidate exploration is bounded and cannot establish a sportsbook payout. */
 export async function buildParlays(st: ToolState, q: BuildInput) {
+  const modelOnly = q.analysis_mode === "explore" || q.analysis_mode === "hypothetical";
+  if (modelOnly) q = { ...q, target: undefined, odds_min: undefined, odds_max: undefined };
   // Never trust a browser/LLM-supplied derived decimal price or profit.
   if (q.target) q = { ...q, target: payoutTarget(q.target.stake,
     q.target.interpretation === "profit" ? q.target.profit : q.target.total_return, q.target.interpretation) };
@@ -447,7 +450,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const pool = ids.flatMap((id) => st.picks.get(id) ?? []).flatMap((p) => p.extra?.offers?.length
     ? p.extra.offers.map((o) => ({ ...p, book: o.book, price: o.price, quoted_at: o.quoted_at, ev: o.estimated_ev })) : [p]).filter((p) => p.market !== "spread"
     && p.is_current !== false && !!p.book && Number.isFinite(americanToDecimal(p.price))
-    && !st.missing.has(p.game_id) && (!(p.extra || p.source_run) || freshQuote(p.quoted_at, st.now))
+    && !st.missing.has(p.game_id) && (modelOnly || !(p.extra || p.source_run) || freshQuote(p.quoted_at, st.now))
     && (!q.markets?.length || q.markets.includes(p.market as Market))
     && (!q.stats?.length || p.market === "player" && q.stats.includes(p.stat ?? ""))
     && (p.market !== "player" || playerTeam(st.packs.get(p.game_id), p.athlete_id) != null)
@@ -464,7 +467,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const takeAt = (_p: number) => null; // No threshold recommendation without validated live calibration.
   const quoted: BuiltParlay[] = [];
   // Match full quotes against the ENTIRE market pool, without EV/probability pruning.
-  for (const quote of st.env.ticketQuotes ?? []) {
+  for (const quote of modelOnly ? [] : st.env.ticketQuotes ?? []) {
     const ps: Pick[] = [];
     for (const l of quote.legs) {
       const p = pool.find((p) => p.book === quote.book && matchPick([p], l));
@@ -488,10 +491,10 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const explore = (ps: Pick[], start: number) => {
     if (visits >= maxVisits || candidates.length >= maxCandidates) { truncated = true; return; }
     if (ps.length >= kMin) {
-      const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights);
+      const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights, { modelOnly });
       const lift = v.games.find((g) => g.idx.length > 1)?.v.lift;
       candidates.push({ rank: candidates.length + 1, legs: labels(ls), book: ps[0].book!,
-        hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fairAmerican(v.fairDecimal), clears_floor_at_or_better: takeAt(v.pHit),
+        hit_chance: modelOnly ? v.pModel : v.pHit, model_alone_chance: v.pModel, fair_price: fairAmerican(modelOnly ? (v.pModel > 0 ? 1 / v.pModel : null) : v.fairDecimal), clears_floor_at_or_better: takeAt(v.pHit),
         correlation_lift: lift != null && Number.isFinite(lift) ? lift : null,
         needs_quote: true, same_game: v.sameGameGroups > 0, payout_match: "unverified", slip_legs: ls });
     }
@@ -510,7 +513,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     count: top.length, status: fresh.length ? "quoted_tickets" : "no_verified_ticket",
     team: team ? teamName(team) : null, scope: q.scope ?? "team_players", target: q.target ?? null,
     eligible_markets: pool.length, candidate_search_complete: !truncated,
-    note: (fresh.length ? "Matching full-ticket quotes were verified. " : "No valid sportsbook-quoted ticket could be verified for these constraints. ")
+    note: (modelOnly ? "Candidate exploration uses model probabilities without requiring a full-ticket quote. " : fresh.length ? "Matching full-ticket quotes were verified. " : "No valid sportsbook-quoted ticket could be verified for these constraints. ")
       + (pool.length < kMin ? "Not enough eligible current market legs with verified simulations. " : "")
       + (team && q.scope !== "game" ? `${teamName(team)} players only, verified by athlete ID in this run's simulation. ` : "")
       + "Live calibration remains unvalidated; no recommended stake. "

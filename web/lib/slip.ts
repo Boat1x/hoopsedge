@@ -99,6 +99,7 @@ export function priceSlip(
   packs: Map<string, SimPack>,
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
+  options: { modelOnly?: boolean } = {},
 ): SlipPrice {
   if (legs.some((l) => l.market === "spread")) throw new Error("The app does not price spreads.");
   if (!legs.length) throw new Error("An empty ticket cannot be priced.");
@@ -122,6 +123,7 @@ export function priceSlip(
     const gl = idx.map((i) => legs[i]);
     const hints: MarketHint[] = gl.map((l) => {
       const pick = matchPick(picks.get(gid), l);
+      if (options.modelOnly) return { slateFair: null, price: null };
       if (l.book && !pick) throw new Error("The selected venue no longer has this exact quote. Confirm a new price.");
       if (pick?.source_run && pick.source_run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
       if ((pick?.extra || pick?.source_run) && !freshQuote(pick.quoted_at)) throw new Error("A source quote is stale or has no timestamp. Refresh prices before pricing this ticket.");
@@ -130,7 +132,7 @@ export function priceSlip(
       return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
     });
     const decs = gl.map((l) => {
-      const a = parseOdds(l.priceText);
+      const a = options.modelOnly ? null : parseOdds(l.priceText);
       return a == null ? null : americanToDecimal(a);
     });
     const v = priceParlay(pack, gl, hints, weights, decs);

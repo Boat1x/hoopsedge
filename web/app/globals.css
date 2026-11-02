@@ -829,6 +829,8 @@ label.field {
 }
 
 input[type="text"],
+input[type="search"],
+input:not([type]),
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -1625,6 +1627,65 @@ main.with-slip {
 .bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
 .bubble ul, .bubble ol { padding-left: 1.4rem; }
 /* Exact-line sportsbook comparison remains scrollable on narrow screens. */
-.quote-comparison { border-bottom: 1px solid #343434; padding: 14px 0; min-width: 0; }
-.quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }
-.quote-comparison table { min-width: 600px; }
+.app-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.app-content > main { min-width: 0; padding-top: 28px; padding-bottom: 100px; }
+.table-wrap { max-width: 100%; min-width: 0; }
+.market-comparison { min-width: 0; }
+.comparison-search { max-width: 32rem; margin: 20px 0; }
+.quote-comparison { border-bottom: 1px solid var(--line); padding: 16px 0; min-width: 0; }
+.quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; min-height: 44px; }
+.comparison-best { display: block; padding-left: 18px; color: var(--ink-2); font-size: 0.88rem; }
+.quote-comparison[open] > .hint { margin: 12px 0; line-height: 1.6; }
+.comparison-table table { min-width: 640px; }
+.comparison-table td { overflow-wrap: anywhere; }
+.comparison-book { min-width: 100px; font-weight: 600; }
+.comparison-time { min-width: 150px; font-variant-numeric: tabular-nums; }
+.comparison-time time, .quote-source { display: block; }
+.quote-source { margin-top: 6px; color: var(--ink-3); font-size: 0.8rem; }
+.comparison-actions { min-width: 164px; }
+.comparison-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.comparison-actions .add { min-height: 44px; padding: 10px 12px; white-space: normal; text-align: center; }
+.book-link { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); text-underline-offset: 3px; }
+.gslip-body, .slip-leg, .ev-box { min-width: 0; }
+.gslip-body { overflow-x: hidden; }
+.ticket-analysis { display: grid; gap: 16px; margin-top: 24px; }
+.ticket-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.ticket-modes .chip { min-height: 44px; padding: 10px 14px; white-space: normal; }
+.ticket-analysis h3, .ticket-analysis p { margin: 0; }
+.ticket-analysis .ticket-modes { margin: 0; }
+.validation-status, .price-source { padding: 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; line-height: 1.6; }
+.ticket-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ticket-facts { margin: 0; display: grid; gap: 12px; }
+.ticket-facts > div { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.ticket-facts dt { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.ticket-facts dd { margin: 0; font-weight: 650; font-size: 20px; overflow-wrap: anywhere; }
+.manual-log { border-top: 1px solid var(--line); padding-top: 16px; }
+.manual-log summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.manual-log[open] > :not(summary) { margin-top: 12px; }
+.gslip .field input, .gslip .field select { width: 100%; max-width: 100%; min-width: 0; }
+.gslip-game h3, .gslip-sum, .quote-source { overflow-wrap: anywhere; }
+.gslip-body .field, .gslip-body input, .gslip-body select { min-width: 0; }
+@media (min-width: 1100px) {
+  .app-content:has(.gslip) { max-width: 1440px; grid-template-columns: minmax(0, 1fr) 360px; }
+  .app-content .gslip { position: sticky; align-self: start; top: 20px; right: auto; bottom: auto; width: 100%; max-width: none; margin-top: 28px; max-height: calc(100dvh - 40px); }
+}
+@media (max-width: 1099px) {
+  .gslip.open { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; z-index: 60; }
+  .gslip.open .gslip-bar { border-radius: 0; padding-top: max(12px, env(safe-area-inset-top)); }
+  .gslip.open .gslip-body { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 720px) {
+  .app-content > main { padding-top: 20px; padding-bottom: calc(var(--tabbar-h) + 116px + env(safe-area-inset-bottom, 0px)); }
+  .comparison-table { border-top: 0; overflow: visible; }
+  .comparison-table table { min-width: 0; }
+  .comparison-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .comparison-table tbody { display: grid; gap: 12px; }
+  .comparison-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--raised); }
+  .comparison-table table.data td { display: block; border: 0; padding: 0; min-width: 0; }
+  .comparison-table td[data-label]::before { content: attr(data-label); display: block; color: var(--ink-3); font-size: 0.78rem; margin-bottom: 6px; font-weight: 400; }
+  .comparison-table .comparison-book { grid-column: 1 / -1; font-size: 1rem; }
+  .comparison-table .comparison-book::before { display: none; }
+  .comparison-time, .comparison-actions { grid-column: 1 / -1; }
+  .comparison-actions > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .comparison-actions .book-link { justify-content: center; padding: 10px 8px; }
+}
