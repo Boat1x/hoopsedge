@@ -97,10 +97,13 @@ export default function GlobalSlip() {
 
   if (legs.length === 0 && !s.open) return null;
 
+  const leftOut = new Set(legs.map((l) => l.game_id).filter((g) => s.errors.has(g))).size;
   const summary =
     legs.length === 0
       ? "Slip is empty"
-      : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : ""}`;
+      : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : ""}${
+          leftOut ? ` · ${leftOut} ${leftOut === 1 ? "game" : "games"} left out` : ""
+        }`;
 
   return (
     <aside className={`gslip${s.open ? " open" : ""}`} aria-label="Bet slip">
