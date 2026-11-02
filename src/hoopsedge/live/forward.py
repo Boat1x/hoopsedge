@@ -143,8 +143,13 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
     now = now or utcnow()
     at = stamp(now)
     identity = code_identity()
+    calibration_path = root / "calibration_configuration.json"
+    calibration = read_record(calibration_path) if calibration_path.exists() else None
+    # Fixed simulator/projection calibration identifies the forecasting recipe.
+    # Daily fitted ratings/minutes are separately hashed, not a new recipe cohort.
     configuration = {"weights": context["weights"], "ratings": context["ratings_configuration"],
-                     "simulation": context["simulation_configuration"], "n_sims": context["n_sims"]}
+                     "simulation": context["simulation_configuration"], "calibration": calibration,
+                     "n_sims": context["n_sims"]}
     version = digest({"code": identity, "configuration": configuration})
     artifacts = {str(p.relative_to(root)).replace("\\", "/"): {"sha256": file_hash(p), "bytes": p.stat().st_size}
                  for p in sorted(root.rglob("*")) if p.is_file() and "forward" not in p.relative_to(root).parts}
@@ -196,6 +201,8 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
             reasons.append("before_policy_registration")
         if not manifest["model_artifact"] or {r["kind"] for r in input_times} != {"scoreboard", "injuries"}:
             reasons.append("missing_frozen_model_or_live_inputs")
+        if calibration is None:
+            reasons.append("missing_frozen_calibration_configuration")
         if any(stamp(r["received_at"]) > at or pd.isna(stamp(r["received_at"])) for r in input_times):
             reasons.append("input_not_received_by_prediction")
         probabilities = None
