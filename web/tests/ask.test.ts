@@ -1,0 +1,165 @@
+import { gzipSync } from "node:zlib";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Pick } from "@/lib/types";
+import type { TicketQuote } from "@/lib/ticketQuote";
+
+const fx = vi.hoisted(() => ({ picks: [] as Pick[], pack: new Uint8Array(), games: [] as unknown[], create: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: fx.create }; } }));
+vi.mock("@/lib/data", () => ({
+  getGames: async () => fx.games,
+  getPicksForGames: async (_date: string, ids: string[]) => fx.picks.filter((p) => ids.includes(p.game_id)),
+  getTopPicks: async () => fx.picks,
+  getSimPack: async () => fx.pack,
+}));
+import { runChat } from "@/lib/assistant/agent";
+import { buildParlays, findLines, priceParlayTool, ToolState } from "@/lib/assistant/tools";
+import { parseParlayIntent, payoutTarget } from "@/lib/assistant/intent";
+import { resolveTeam } from "@/lib/teams";
+import { validTicketQuote } from "@/lib/ticketQuote";
+import { parsePack } from "@/lib/simpack";
+
+const RUN = "2026-11-02T22:00:00Z";
+const env = () => ({ date: "2026-11-02", weights: {}, minEdge: 0.02, slip: [], packRun: RUN });
+const q = { team: "Knicks", legs_min: 4, legs_max: 4, same_game: "only" as const };
+function pack(run = RUN, home = "NYK", gameId = "g1") {
+  const players = Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, team: i < 4 ? 0 : 1 }));
+  const manifest = Buffer.from(JSON.stringify({ v: 2, game_id: gameId, n: 100, home, away: "CLE", players, stats: ["pts"], run }));
+  const len = Buffer.alloc(4); len.writeUInt32LE(manifest.length);
+  const scores = Buffer.alloc(400); for (let i = 0; i < 200; i++) scores.writeInt16LE(110, i * 2);
+  const played = Buffer.alloc(8 * 13, 255);
+  // Each leg wins in the same first ten draws: joint .1, not .1^4.
+  const stats = Buffer.from(Array.from({ length: 800 }, (_, i) => i % 100 < 10 ? 30 : 10));
+  return Buffer.concat([len, manifest, scores, Buffer.alloc(100), played, stats]);
+}
+function quote(overrides: Partial<TicketQuote> = {}): TicketQuote {
+  return { source: "sportsbook", id: "verified-fixture-quote", book: "Fixture Book", legs: fx.picks.slice(0, 4) as TicketQuote["legs"],
+    american: 9900, quotedAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    run: RUN, settlement: "all_legs_must_play_refund", ...overrides };
+}
+beforeEach(() => {
+  fx.create.mockReset();
+  fx.pack = new Uint8Array(gzipSync(pack()));
+  fx.games = [{ game_id: "g1", home_abbr: "NY", away_abbr: "CLE", start_utc: "2099-11-03T00:00:00Z" }];
+  fx.picks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, game_id: "g1", slate_date: "2026-11-02", is_current: true,
+    market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
+    selection: "over", line: 20.5, price: 200, book: "Fixture Book", p_model: 0.1, p_fair: 0.1, p_market: 0.1, ev: -0.7, fair_price: 900 } as Pick));
+});
+
+describe("request interpretation", () => {
+  it.each(["Knicks", "NYK", "NY", "New York Knicks", "new york"])("resolves %s without guessing rosters", (s) => expect(resolveTeam(s)).toBe("NYK"));
+  it("rejects ambiguous city and partial substring matches", () => {
+    expect(resolveTeam("Los Angeles")).toBeNull(); expect(resolveTeam("Yorker")).toBeNull();
+  });
+  it("parses the exact reported request as total return", () => {
+    const p = parseParlayIntent("Make me a 4 leg Knicks parlay that pays $5 to $500.");
+    expect(p).toMatchObject({ legs: 4, team: "NYK", scope: "team_players", target: { stake: 5, total_return: 500, profit: 495, decimal: 100, american: 9900 } });
+  });
+  it("distinguishes win/profit from total payout", () => {
+    expect(parseParlayIntent("Make me a 4-leg Knicks parlay, $5 to win $500").target).toMatchObject({ total_return: 505, profit: 500, decimal: 101, american: 10000 });
+    expect(() => payoutTarget(0, 500, "profit")).toThrow();
+  });
+  it("retains explicit odds ranges and does not interpret no as New Orleans", () => {
+    expect(parseParlayIntent("Build me a 3-leg parlay under +400").odds_max).toBe(400);
+    expect(parseParlayIntent("4 leg Knicks parlay +800 to +1200")).toMatchObject({ odds_min: 800, odds_max: 1200 });
+    expect(parseParlayIntent("4 leg Knicks parlay, no opposing players")).toMatchObject({ team: "NYK", scope: "team_players" });
+  });
+  it("distinguishes game participants and own-team player props", () => {
+    expect(parseParlayIntent("4 leg Knicks game parlay").scope).toBe("game");
+    expect(parseParlayIntent("4 Knicks player props")).toMatchObject({ team: "NYK", scope: "team_players", legs: 4 });
+  });
+});
+
+describe("team membership, market search and simulation provenance", () => {
+  it("find_lines defaults to the team's own players; game scope explicitly permits opponents", async () => {
+    const own = await findLines(new ToolState(env()), { team: "Knicks" });
+    expect(own.lines).toHaveLength(4); expect(own.lines.every((p) => p.player_team === "NYK")).toBe(true);
+    expect((await findLines(new ToolState(env()), { team: "NY", scope: "game" })).lines).toHaveLength(8);
+  });
+  it("includes low-probability negative-EV current markets and uses joint draws", async () => {
+    const out = await buildParlays(new ToolState(env()), q);
+    expect(out.eligible_markets).toBe(4); expect(out.candidates).toHaveLength(1);
+    expect(out.candidates[0].hit_chance).toBeCloseTo(0.1);
+    expect(out.candidates[0].model_alone_chance).toBeCloseTo(0.1);
+    expect(out.candidates[0].slip_legs.every((l) => Number(l.athlete_id) < 4)).toBe(true);
+  });
+  it("allows opponent markets only when the game was requested", async () => {
+    const out = await buildParlays(new ToolState(env()), { ...q, scope: "game", count: 10 });
+    expect(out.eligible_markets).toBe(8);
+    expect(out.candidates.some((p) => p.slip_legs.some((l) => Number(l.athlete_id) >= 4))).toBe(true);
+  });
+  it("does not substitute opponents when only three verified Knicks legs exist", async () => {
+    fx.picks = fx.picks.filter((p) => p.athlete_id !== "3");
+    const out = await buildParlays(new ToolState(env()), q);
+    expect(out.candidates).toHaveLength(0); expect(out.eligible_markets).toBe(3);
+  });
+  it.each(["stale", "wrong-team", "wrong-game"])("rejects %s simulations", async (kind) => {
+    fx.pack = new Uint8Array(gzipSync(pack(kind === "stale" ? "old" : RUN, kind === "wrong-team" ? "BOS" : "NYK", kind === "wrong-game" ? "g2" : "g1")));
+    expect((await buildParlays(new ToolState(env()), q)).candidates).toHaveLength(0);
+  });
+  it("rejects truncated simulation data", () => expect(() => parsePack(pack().subarray(0, -1))).toThrow(/length/));
+  it("excludes spreads even if a data source returns them", async () => {
+    fx.picks.push({ ...fx.picks[0], id: 90, market: "spread", selection: "home", line: -2.5 });
+    expect((await findLines(new ToolState(env()), { team: "Knicks", scope: "game" })).lines.some((l) => l.market === "spread")).toBe(false);
+  });
+});
+
+describe("full ticket quote gate", () => {
+  it("does not use fair odds or products to claim a payout match", async () => {
+    const out = await buildParlays(new ToolState(env()), { ...q, target: payoutTarget(5, 500, "total_return") });
+    expect(out.status).toBe("no_verified_ticket"); expect(out.parlays).toEqual([]);
+    expect(out.candidates[0].payout_match).toBe("unverified"); expect(out.candidates[0]).not.toHaveProperty("ev_per_dollar");
+  });
+  it("matches full quote odds, not model fair odds, against the payout target", async () => {
+    const out = await buildParlays(new ToolState({ ...env(), ticketQuotes: [quote()] }), { ...q, target: payoutTarget(5, 500, "total_return") });
+    expect(out.parlays).toHaveLength(1); expect(out.parlays[0].book_price).toBe(9900);
+    expect(out.parlays[0].fair_price).toBe(900); expect(out.parlays[0].ev_per_dollar).toBeCloseTo(9);
+    const no = await buildParlays(new ToolState({ ...env(), ticketQuotes: [quote({ american: 900 })] }), { ...q, target: payoutTarget(5, 500, "total_return") });
+    expect(no.parlays).toHaveLength(0);
+  });
+  it.each(["expired", "future", "old", "wrong-line", "wrong-run", "duplicate", "unknown-settlement"])("rejects a %s quote", (kind) => {
+    const x = quote();
+    if (kind === "expired") x.expiresAt = new Date(Date.now() - 1).toISOString();
+    if (kind === "future") x.quotedAt = new Date(Date.now() + 1_000).toISOString();
+    if (kind === "old") x.quotedAt = new Date(Date.now() - 600_000).toISOString();
+    if (kind === "wrong-line") x.legs = x.legs.map((l, i) => i ? l : { ...l, line: 21.5 });
+    if (kind === "wrong-run") x.run = "old";
+    if (kind === "duplicate") x.legs = x.legs.map(() => x.legs[0]);
+    if (kind === "unknown-settlement") x.settlement = "reprice" as TicketQuote["settlement"];
+    expect(validTicketQuote(x, fx.picks.slice(0, 4) as TicketQuote["legs"], RUN, Date.now())).toBe(false);
+  });
+  it("recalculates tampered client payout arithmetic", async () => {
+    const out = await buildParlays(new ToolState(env()), { ...q, target: { ...payoutTarget(5, 500, "total_return"), decimal: 2, american: 100, profit: 9000 } });
+    expect(out.target).toMatchObject({ decimal: 100, american: 9900, profit: 495 });
+  });
+  it("matches the explicitly named opponent, not another game", async () => {
+    const out = await buildParlays(new ToolState(env()), { ...q, scope: "game", opponent: "Lakers" });
+    expect(out.candidates).toEqual([]); expect(out.eligible_markets).toBe(0);
+  });
+  it("typed full-ticket prices never unlock executable EV", async () => {
+    const out = await priceParlayTool(new ToolState(env()), { legs: fx.picks.slice(0, 4).map((p) => ({ pick_id: p.id })), book_price: 9900 });
+    expect(out.ev_per_dollar).toBeNull(); expect(out.recommended).toBe(false); expect(out.needs_quote).toBe(true);
+  });
+});
+
+describe("chat regression", () => {
+  it.each([
+    ["Make me a 4 leg Knicks parlay that pays $5 to $500.", "100.0 decimal (+9900)"],
+    ["Make me a 4 leg Knicks game parlay that pays $5 to $500.", "both teams"],
+    ["Make me a 4 leg Knicks parlay, $5 to win $500", "101.0 decimal (+10000)"],
+    ["4 Knicks player props", "New York Knicks players only"],
+  ])("answers %s with calculated facts", async (content, expected) => {
+    const out = await runChat(env(), [{ role: "user", content }]);
+    expect(out.reply).toContain(expected); expect(out.reply).not.toContain("Opponent");
+    expect(out.reply).toContain("No valid sportsbook-quoted ticket");
+    expect(out.proposals).toEqual([]); expect(out.unverified).toEqual([]); expect(fx.create).not.toHaveBeenCalled();
+  });
+  it("suppresses unsupported numerical model answers even when the user supplies the same number", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "fixture");
+    fx.create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: "The book pays +9900 and has a 90% chance." }] });
+    try {
+      const out = await runChat(env(), [{ role: "user", content: "Is +9900 good?" }]);
+      expect(out.reply).not.toContain("9900"); expect(out.reply).not.toContain("90%"); expect(out.proposals).toEqual([]);
+    } finally { vi.unstubAllEnvs(); }
+  });
+});

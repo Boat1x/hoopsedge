@@ -35,6 +35,11 @@ describe("sim pack reader", () => {
 
   it("prices same-game parlays exactly as the Python pipeline does", async () => {
     for (const e of expected) {
+      if (e.legs.some((l) => l.market === "spread")) {
+        const p = await pack(e.game_id);
+        expect(() => priceParlay(p, e.legs.map((l) => ({ ...l, game_id: e.game_id })), [], {})).toThrow(/spreads/);
+        continue;
+      }
       const p = await pack(e.game_id);
       const legs = e.legs.map((l) => ({ ...l, game_id: e.game_id }) as Leg);
       const marg = legs.map((l) => {

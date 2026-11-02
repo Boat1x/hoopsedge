@@ -86,8 +86,8 @@ beforeAll(async () => {
 function setGames(start1: number | null, start2: number | null) {
   const iso = (t: number | null) => (t == null ? null : new Date(t).toISOString());
   fx.games = [
-    { game_id: G1, home_abbr: "AAA", away_abbr: "BBB", start_utc: iso(start1), slate_date: "2026-11-02" },
-    { game_id: G2, home_abbr: "CCC", away_abbr: "DDD", start_utc: iso(start2), slate_date: "2026-11-02" },
+    { game_id: G1, home_abbr: "CLE", away_abbr: "OKC", start_utc: iso(start1), slate_date: "2026-11-02" },
+    { game_id: G2, home_abbr: "CHA", away_abbr: "DET", start_utc: iso(start2), slate_date: "2026-11-02" },
   ];
 }
 
@@ -151,7 +151,8 @@ describe("chat tools", () => {
     fx.packRun = { [G1]: RUN, [G2]: RUN };
     const ok = await priceParlayTool(new ToolState(env()), { legs: ids() });
     expect(ok.hit_chance).toBeGreaterThan(0);
-    expect(ok.book_parlay_price).not.toBeNull();
+    expect(ok.book_parlay_price).toBeNull();
+    expect(ok.ev_per_dollar).toBeNull();
 
     fx.packRun = { [G1]: "2026-11-02T15:02:00+00:00", [G2]: RUN };
     await expect(priceParlayTool(new ToolState(env()), { legs: ids() })).rejects.toThrow(/different run/);
@@ -168,10 +169,10 @@ describe("chat tools", () => {
     const q = { legs_min: 2, legs_max: 2, same_game: "never" as const, count: 10 };
     fx.packRun = { [G1]: RUN, [G2]: RUN };
     const both = await buildParlays(new ToolState(env()), q);
-    expect(both.parlays.length + both.near_misses.length).toBeGreaterThan(0); // the pair is built when both fit
+    expect(both.candidates.length).toBeGreaterThan(0); // the pair is built when both fit
     fx.packRun = { [G1]: "2026-11-02T15:02:00+00:00", [G2]: RUN };
     const out = await buildParlays(new ToolState(env()), q);
-    expect(out.parlays.length + out.near_misses.length).toBe(0);
+    expect(out.candidates.length).toBe(0);
   });
 
   it("check the clock at every call, not once per chat", async () => {

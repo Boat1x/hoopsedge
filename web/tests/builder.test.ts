@@ -11,8 +11,8 @@ const fx = vi.hoisted(() => ({
   picks: [] as unknown[],
   // tips well ahead: a game with no tip time can't be priced at all
   games: [
-    { game_id: "401909907", home_abbr: "AAA", away_abbr: "BBB", start_utc: "2099-01-01T00:00:00Z" as string | null },
-    { game_id: "401909908", home_abbr: "CCC", away_abbr: "DDD", start_utc: "2099-01-01T00:30:00Z" as string | null },
+    { game_id: "401909907", home_abbr: "CLE", away_abbr: "OKC", start_utc: "2099-01-01T00:00:00Z" as string | null },
+    { game_id: "401909908", home_abbr: "CHA", away_abbr: "DET", start_utc: "2099-01-01T00:30:00Z" as string | null },
   ],
 }));
 vi.mock("server-only", () => ({}));
@@ -153,6 +153,7 @@ describe("parlay builder", () => {
   it("returns nothing recommended when nothing clears", async () => {
     const out = await buildParlays(new ToolState({ ...env, minEdge: 0.5 }), { legs_min: 2, legs_max: 2, count: 5 });
     expect(out.parlays).toHaveLength(0);
-    expect(out.near_misses.length).toBeGreaterThan(0);
+    expect(out.near_misses).toHaveLength(0);
+    expect(out.candidates.length).toBeGreaterThan(0);
   });
 });

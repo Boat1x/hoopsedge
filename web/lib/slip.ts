@@ -1,6 +1,6 @@
 import { american } from "./format";
-import { sameLeg, type Leg } from "./legs";
-import { americanToDecimal, decimalToAmerican, parseOdds } from "./odds";
+import { conflicts, sameLeg, type Leg } from "./legs";
+import { americanToDecimal, parseOdds } from "./odds";
 import { priceParlay, type MarketHint, type ParlayPrice, type SimPack } from "./simpack";
 import type { Pick } from "./types";
 
@@ -66,6 +66,8 @@ export interface SlipPrice {
   pHit: number;
   /** no leg loses but one is void or pushes (the leg drops out and the parlay pays the rest) */
   pPush: number;
+  /** Any leg pushes/voids, including draws where a different leg loses. */
+  pAnyPush: number;
   /**
    * Expected payout per unit of the ticket's decimal price: P(every leg wins)
    * plus what void/pushed legs pay back. EV at a decimal price d is d x pPay - 1,
@@ -74,8 +76,7 @@ export interface SlipPrice {
   pPay: number;
   /** the model alone, no market */
   pModel: number;
-  /** product of the leg prices when every leg is priced at the same book and the legs are
-   * from different games: what that book pays for the parlay. Null otherwise. */
+  /** No full-ticket provider is connected. Single-leg products are never a quote. */
   bookParlay: number | null;
   sameGameGroups: number;
 }
@@ -91,6 +92,8 @@ export function priceSlip(
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
 ): SlipPrice {
+  if (!legs.length || legs.some((l) => l.market === "spread")) throw new Error("A ticket needs supported legs; point spreads are excluded.");
+  if (legs.some((l, i) => legs.slice(0, i).some((p) => conflicts(p, l)))) throw new Error("Conflicting or duplicate legs cannot be priced together.");
   const byGame = new Map<string, number[]>();
   legs.forEach((l, i) => byGame.set(l.game_id, [...(byGame.get(l.game_id) ?? []), i]));
   const games: GamePrice[] = [];
@@ -101,6 +104,7 @@ export function priceSlip(
   let pNoLoss = 1;
   let pModel = 1;
   let pPay = 1;
+  let pNoPush = 1;
   for (const [gid, idx] of byGame) {
     const pack = packs.get(gid);
     if (!pack) throw new Error("Still loading the simulations for one of the games.");
@@ -125,23 +129,7 @@ export function priceSlip(
     pNoLoss *= v.pHit + v.pPush;
     pModel *= v.pJointModel;
     pPay *= v.pHit + v.pushPay;
-  }
-  let dec = 1;
-  const books = new Set(legs.map((l) => l.book ?? null));
-  // The multiplied price stands only when one book prices every leg and every price is that
-  // book's price on the current slate (not a typed or out-of-date one).
-  const current = legs.every((l) => {
-    const p = matchPick(picks.get(l.game_id), l);
-    return !!p && !!l.book && p.book === l.book && parseOdds(l.priceText) === p.price;
-  });
-  let allPriced = legs.length > 0 && books.size === 1 && !books.has(null) && current;
-  for (const l of legs) {
-    const a = parseOdds(l.priceText);
-    if (a == null) {
-      allPriced = false;
-      break;
-    }
-    dec *= americanToDecimal(a);
+    pNoPush *= 1 - v.pAnyPushModel;
   }
   const sameGameGroups = games.filter((g) => g.idx.length > 1).length;
   return {
@@ -151,9 +139,10 @@ export function priceSlip(
     legPush,
     pHit,
     pPush: Math.max(0, pNoLoss - pHit),
+    pAnyPush: 1 - pNoPush,
     pPay,
     pModel,
-    bookParlay: allPriced && legs.length > 1 && sameGameGroups === 0 ? Math.round(decimalToAmerican(dec)) : null,
+    bookParlay: null,
     sameGameGroups,
   };
 }

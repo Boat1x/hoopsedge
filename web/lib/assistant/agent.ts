@@ -2,10 +2,10 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { american } from "../format";
 import type { SlipLeg } from "../slip";
 import { unsupportedNumbers } from "./numbers";
-import { TRACK_RECORD } from "./trackRecord";
+import { parseParlayIntent } from "./intent";
+import { renderBuild, renderGames, renderLines, renderPrice } from "./responses";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState, type ToolEnv } from "./tools";
 
 export const CHAT_MODEL = "claude-sonnet-5-5";
@@ -27,7 +27,8 @@ const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: {
         game_id: { type: "string", description: "Limit to one game." },
-        team: { type: "string", description: "Team abbreviation or name, e.g. BOS or Celtics." },
+        team: { type: "string", description: "Team alias. Defaults to players on that team, not everyone in its game." },
+        scope: { type: "string", enum: ["team_players", "game"] },
         player: { type: "string", description: "Part of a player's name." },
         market: { type: "string", enum: ["total", "moneyline", "team_total", "player"] },
         stat: {
@@ -42,7 +43,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "price_parlay",
     description:
-      "Price a bet or parlay exactly: legs from the same game are priced together from that game's simulated games (correlation kept), legs from different games multiply. Returns each leg's chance and book, the parlay's hit chance, fair price, the worst price that still clears the floor, correlation lift for same-game groups, and the expected return at the book's price when one book prices every leg (or the user gave the parlay price). Prefer legs given by pick_id from find_lines; for a line the book doesn't post, give game_id, market, selection, line and (for props) stat and athlete_id.",
+      "Calculate joint probabilities from verified same-run simulations. Model fair odds are not sportsbook payouts. User-reported prices and products of leg prices cannot unlock executable parlay EV or stake recommendations.",
     input_schema: {
       type: "object",
       properties: {
@@ -76,10 +77,12 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "build_parlays",
     description:
-      "Search the slate for the parlays with the best expected return, under the user's constraints. Every parlay is at one book. `parlays` holds only those that clear the floor; `near_misses` (when there are too few) are the closest that don't and are not recommended. Each has legs, hit chance, fair price, the book price (an estimate for same-game parlays), the worst price that still clears the floor, and expected return.",
+      "Search current markets under exact team and leg constraints. Only verified full-ticket sportsbook quotes can match payout ranges or have executable EV. Unquoted candidates have model probabilities and fair odds only.",
     input_schema: {
       type: "object",
       properties: {
+        team: { type: "string" },
+        scope: { type: "string", enum: ["team_players", "game"] },
         legs_min: { type: "integer", minimum: 2, maximum: 6 },
         legs_max: { type: "integer", minimum: 2, maximum: 6 },
         games: { type: "array", items: { type: "string" }, description: "Only these game_ids." },
@@ -110,83 +113,54 @@ const TOOLS: Anthropic.Tool[] = [
 ];
 
 function system(env: ToolEnv): string {
-  const floor = `${(env.minEdge * 100).toFixed(0)}%`;
-  const asOf = env.pricesAt
-    ? ` Book prices on the slate were captured at ${new Date(env.pricesAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET; they move, so the user should confirm the price at the book.`
-    : "";
-  return `You are the betting analyst inside hoopsedge, a private NBA model app for a small group of friends. Tonight's slate is ${env.date}. The app's minimum edge for a recommendation is ${floor}.${asOf}
-
-Rules:
-- Every number you give (chances, prices, expected returns, correlation, stakes) must come from a tool result in this conversation. Never estimate, round up, or fill in a number yourself. If a tool can't price something, say so plainly.
-- To judge a bet or parlay, call price_parlay (or my_slip for "my slip"). To find bets, call find_lines. To make parlays, call build_parlays and adjust its constraints to the request.
-- Report the hit chance, the fair price, the book price and the expected return, and say whether it clears the ${floor} floor.
-- Recommend only what clears the floor. build_parlays puts those in \`parlays\`; \`near_misses\` don't clear it, so if you mention one, say it isn't recommended. If nothing clears, say so instead of dressing up a near miss.
-- A parlay is one ticket at one book. Never combine legs from different books at their multiplied prices; when price_parlay says the legs are at different books, ask for the parlay price at the user's book.
-- Same-game parlays: the book sets its own price, so the expected return shown is an estimate. Give clears_floor_at_or_better and tell the user to take it only at that price or better at their book.
-- Be straight about uncertainty: the blended chance mixes the model with the market using weights earned in backtests; most lines are close to fair; every extra leg multiplies the book's margin. Don't call anything a lock or a sure thing.
-- For "is the model any good" questions, use track_record and include its caveats, especially that recent DraftKings results can't be told apart from break-even.
-- Keep answers short: a sentence or two, then the legs as a short list. American odds like +250 or -110. No tables.
-- Stakes: if asked, mention the app's Kelly stake in the slip and that parlays are capped at 0.5% of bankroll. Never encourage chasing losses or betting more than planned.
-- You can't place bets. The slip links to the books (DraftKings game lines open straight into its bet slip) and the user confirms there.
-- The group doesn't bet point spreads. Never suggest or build spread bets; if asked about one, say the app doesn't price spreads and offer the moneyline or total instead.`;
+  return `You help users inspect NBA markets on slate ${env.date}. Use tools for all factual betting answers.
+Team names refer to that team's own players unless the user explicitly asks for the game or both teams. Resolve aliases with the tools; never guess rosters.
+A stake and desired return are a target, never a quote. Total return includes the stake; profit excludes it.
+Same-game probabilities must come from joint simulations. Full-ticket sportsbook quotes, with exact legs and current timestamps, are required for executable EV. Single-leg products and typed prices are not verified quotes. Never recommend a stake without a verified ticket.
+Your tool results are rendered as complete labeled facts by the application. Your free-text answers must contain no numerical claims, prices, probabilities, or stakes. For conceptual questions use qualitative explanations.
+Do not suggest point spreads. Do not claim validated live profitability: retrospective tests used tip-time roster knowledge. Never call a bet a lock or encourage chasing losses.`;
 }
 
-export interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
-}
-
+export interface ChatTurn { role: "user" | "assistant"; content: string }
 export interface ChatResult {
   reply: string;
   proposals: { label: string; legs: SlipLeg[] }[];
   tools: string[];
-  /** odds or percentages in the reply that no tool result backs up (shown to the user as unverified) */
+  /** Retained for API compatibility. Unsupported numbers are never displayed. */
   unverified: string[];
 }
+const result = (reply: string, tools: string[] = []): ChatResult => ({ reply, tools, proposals: [], unverified: [] });
 
 export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatResult> {
-  const client = new Anthropic();
   const st = new ToolState(env);
-  const messages: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
-  const proposals: ChatResult["proposals"] = [];
-  const used: string[] = [];
-  // what the reply's numbers may come from: tool results, the rules, what the user said
   const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
-  const evidence: unknown[] = [system(env), lastUser];
-  let checked = false;
-
-  for (let step = 0; step < MAX_STEPS; step++) {
-    const res = await client.messages.create({
-      model: CHAT_MODEL,
-      max_tokens: MAX_TOKENS,
-      system: system(env),
-      tools: TOOLS,
-      messages,
+  if (/\bspreads?\b/i.test(lastUser)) return result("The app excludes point spreads. Choose player props, moneylines or totals.");
+  const intent = parseParlayIntent(lastUser);
+  // Server-owned constraints for the common build flow. The model cannot substitute a team,
+  // misinterpret a payout, or relax the requested leg count after an empty search.
+  if (intent.requested) {
+    if (intent.error) return result(intent.error);
+    const out = await buildParlays(st, {
+      team: intent.team, opponent: intent.opponent, scope: intent.scope, legs_min: intent.legs, legs_max: intent.legs,
+      odds_min: intent.odds_min, odds_max: intent.odds_max,
+      target: intent.target, same_game: intent.team ? "only" : "any",
+      markets: intent.team && intent.scope === "team_players" || /player props/i.test(lastUser) ? ["player"] : undefined,
     });
-    const why: string = res.stop_reason ?? "";
-    if (why !== "tool_use") {
-      let reply = res.content
-        .filter((b): b is Anthropic.TextBlock => b.type === "text")
-        .map((b) => b.text)
-        .join("\n")
-        .trim();
-      if (why === "max_tokens") reply = `${reply ? `${reply}\n\n` : ""}(That answer ran long and was cut off. Ask about fewer bets at a time.)`;
-      if (why === "refusal") reply = "I can't help with that one.";
-      const bad = why === "refusal" ? [] : unsupportedNumbers(reply, evidence);
-      if (bad.length && !checked && step < MAX_STEPS - 1) {
-        // one chance to fix it: numbers have to come from the tools
-        checked = true;
-        messages.push({ role: "assistant", content: res.content });
-        messages.push({
-          role: "user",
-          content: `[automatic check, not from the user] These numbers in your answer don't appear in any tool result: ${bad.join(", ")}. Every price, chance and return must come from a tool result. Call a tool that gives them, or answer again without them.`,
-        });
-        continue;
-      }
-      if (bad.length) {
-        reply += `\n\n(Unverified: ${bad.join(", ")} didn't come from the app's pricing, so don't rely on ${bad.length === 1 ? "it" : "them"}.)`;
-      }
-      return { reply: reply || "I couldn't put an answer together. Try asking another way.", proposals, tools: used, unverified: bad };
+    return result(renderBuild(out), ["build_parlays"]);
+  }
+  if (!process.env.ANTHROPIC_API_KEY) return result("You can build a parlay by naming the team, leg count, stake and desired return. General conversation is currently unavailable.");
+  const client = new Anthropic();
+  const messages: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
+  const used: string[] = [];
+  let verifiedReply: string | null = null;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const res = await client.messages.create({ model: CHAT_MODEL, max_tokens: MAX_TOKENS, system: system(env), tools: TOOLS, messages });
+    if (res.stop_reason !== "tool_use") {
+      // Never let the LLM rewrite a tool number or relabel fair odds as bookmaker odds.
+      if (verifiedReply) return result(verifiedReply, used);
+      const reply = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
+      if (unsupportedNumbers(reply).length) return result("I couldn't verify that numerical answer. Ask for a specific market or ticket so I can calculate it from the current data.", used);
+      return result(reply || "I couldn't put an answer together. Try a specific market or ticket.", used);
     }
     messages.push({ role: "assistant", content: res.content });
     const results: Anthropic.ToolResultBlockParam[] = [];
@@ -194,55 +168,32 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
       if (block.type !== "tool_use") continue;
       used.push(block.name);
       try {
-        const out = await runTool(st, block.name, block.input as Record<string, unknown>);
-        if (block.name === "build_parlays") {
-          // only parlays that clear the floor get a "put in slip" button
-          for (const p of (out as Awaited<ReturnType<typeof buildParlays>>).parlays) {
-            proposals.push({ label: `#${p.rank}: ${p.legs.length} legs at ${p.book}, fair ${american(p.fair_price)}`, legs: p.slip_legs });
-          }
-        }
-        if (block.name === "price_parlay") {
-          const legs = (out as { slip_legs: SlipLeg[] }).slip_legs;
-          proposals.push({ label: `${legs.length === 1 ? "This bet" : `This ${legs.length}-leg parlay`}`, legs });
-        }
-        const shown = stripSlip(out);
-        evidence.push(shown);
-        results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(shown) });
-      } catch (e) {
-        results.push({ type: "tool_result", tool_use_id: block.id, content: (e as Error).message, is_error: true });
+        const input = block.input as Record<string, unknown>;
+        const rendered = await runTool(st, block.name, input);
+        verifiedReply = rendered;
+        results.push({ type: "tool_result", tool_use_id: block.id, content: rendered });
+      } catch {
+        // Tool errors can contain IDs, raw input and provider strings: never treat them as evidence.
+        verifiedReply = "The requested calculation could not be verified from the current markets and simulations. No ticket is recommended.";
+        results.push({ type: "tool_result", tool_use_id: block.id, content: verifiedReply, is_error: true });
       }
     }
     messages.push({ role: "user", content: results });
   }
-  return { reply: "That took too many steps. Try a narrower question.", proposals, tools: used, unverified: [] };
+  return result(verifiedReply ?? "That took too many steps. Try a narrower question.", used);
 }
 
-/** slip_legs are for the app's "load into slip" buttons; the model doesn't need them. */
-function stripSlip(x: unknown): unknown {
-  if (Array.isArray(x)) return x.map(stripSlip);
-  if (x && typeof x === "object") {
-    const o: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(x)) if (k !== "slip_legs") o[k] = stripSlip(v);
-    return o;
-  }
-  return x;
-}
-
-async function runTool(st: ToolState, name: string, input: Record<string, unknown>): Promise<unknown> {
+async function runTool(st: ToolState, name: string, input: Record<string, unknown>): Promise<string> {
   switch (name) {
-    case "list_games":
-      return listGames(st);
-    case "find_lines":
-      return findLines(st, input);
-    case "price_parlay":
-      return priceParlayTool(st, input as unknown as Parameters<typeof priceParlayTool>[1]);
-    case "build_parlays":
-      return buildParlays(st, input);
-    case "my_slip":
-      return mySlip(st);
-    case "track_record":
-      return TRACK_RECORD;
-    default:
-      throw new Error(`Unknown tool ${name}`);
+    case "list_games": return renderGames(await listGames(st));
+    case "find_lines": return renderLines(await findLines(st, input));
+    case "price_parlay": return renderPrice(await priceParlayTool(st, input as unknown as Parameters<typeof priceParlayTool>[1]));
+    case "build_parlays": return renderBuild(await buildParlays(st, input));
+    case "my_slip": {
+      const out = await mySlip(st);
+      return "hit_chance" in out ? renderPrice(out) : out.note;
+    }
+    case "track_record": return "The historical backtests are retrospective, not evidence of validated live profitability. They use tip-time rosters and the players who actually dressed, so they do not reproduce the information available before a live wager. Recent results cannot establish a reliable edge.";
+    default: throw new Error("Unknown tool");
   }
 }
