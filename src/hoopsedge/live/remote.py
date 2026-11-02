@@ -223,7 +223,7 @@ def slate_payload(date: str) -> dict:
     from ..pricing.market import market_key
     slate["meta"]["market_details"] = {market_key(r): json.loads(r["extra"]) for r in allp.to_dict("records")
                                         if isinstance(r.get("extra"), str) and r["extra"]}
-    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books"):
+    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive"):
         slate["meta"][key] = meta.get(key)
     inputs = d / "run_inputs.json"
     if inputs.exists():

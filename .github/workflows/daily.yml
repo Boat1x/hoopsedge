@@ -47,9 +47,6 @@ on:
         description: "probe sample: refuse if the worst case costs more"
         type: string
         default: "3"
-  push:
-    branches: [main]
-    paths: [".github/workflows/daily.yml"]
 
 permissions:
   contents: read
@@ -116,6 +113,9 @@ jobs:
     if: needs.when.outputs.run == 'true' && inputs.mode != 'probe'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
+      id-token: write
     concurrency:
       group: daily
       cancel-in-progress: false
@@ -162,6 +162,12 @@ jobs:
 
       - name: Verify published prices against archived source responses
         run: python scripts/verify_slate.py "$SLATE_DATE"
+
+      - name: Preserve raw quotes and decision artifacts
+        if: inputs.mode != 'dry-run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/archive_slate.py "$SLATE_DATE"
 
       - name: Publish to the app
         if: inputs.mode != 'dry-run'

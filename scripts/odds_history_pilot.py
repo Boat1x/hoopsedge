@@ -73,6 +73,7 @@ def main() -> None:
     ap.add_argument("--store", default=None, help="where raw responses are kept (default data/raw/oddsapi_history)")
     a = ap.parse_args()
 
+    PATHS.reports.mkdir(parents=True, exist_ok=True)
     games = pd.read_parquet(PATHS.processed / "games.parquet")
     snaps = H.plan(games, season=a.season, n_days=a.days, which=a.which)
     cost = H.credits_upper_bound(snaps, featured=not a.no_featured)
@@ -93,41 +94,34 @@ def main() -> None:
         log = H.run(snaps, games, client, featured=not a.no_featured)
         out = PATHS.reports / "odds_history_pilot_fetch.csv"
         log.to_csv(out, index=False)
-        print(f"spent {client.spent} credits; {client.remaining} left on the account; log in {out}")
+        print(f"spent {client.spent} credits; lifetime reserved {client.ledger.reserved}; {client.remaining} left on the account; log in {out}")
         print(f"games without a matching event: {int(log['event_id'].isna().sum())}")
         return
 
-    # evaluate: the opening-price report's measures, at our own times
-    from hoopsedge.backtest import metrics as M
-    from hoopsedge.backtest import props_eval as E
-    from hoopsedge.backtest.report import load_backtest
-
+    # Historical odds alone cannot reconstruct past projected rosters/injuries.
+    # Do not reuse final box-score participants or retrospective fitted weights.
     stored = H.stored_props(Path(a.store) if a.store else None)
     if stored.empty:
-        raise SystemExit("Nothing stored yet: run `fetch` first.")
-    players = load_backtest()["players"]
-    players["game_id"] = players["game_id"].astype(str)
-    names = pd.read_parquet(PATHS.processed / "player_games.parquet", columns=["game_id", "athlete_id", "name"])
-    names["game_id"] = names["game_id"].astype(str)
-    names["athlete_id"] = names["athlete_id"].astype(str)
-    props = to_props_schema(stored, games, names)
-    f = E.prop_frame(players, props, "close")
-    print(f"{len(f):,} main lines from {f['game_id'].nunique()} games and {f['book'].nunique()} books")
-    # blend weights fit only on seasons before the pilot season, as live would have had them. Until a
-    # licensed history replaces it, that fit reads the ESPN prop history already on disk; the
-    # information test below needs no weights at all.
-    hist = E.prop_frame(players, None, "open")
-    hist = hist[hist["season"] < a.season]
-    wts = {(k, a.season): w for k, w in E.walk_forward_weights(hist).items()}
-    info = E.information(f, "stat", min_n=100)
-    print(info.to_string(index=False))
-    cal = E.calibration(f, wts, min_n=100)
-    print(cal.to_string(index=False))
-    bets = E.bets_at_price(f, wts, thresholds=(0.0, 0.02), by_stat=False)
-    print(bets.to_string(index=False))
-    (PATHS.reports / "odds_history_pilot.json").write_text(json.dumps(
-        {"lines": int(len(f)), "information": info.to_dict("records"), "calibration": cal.to_dict("records"),
-         "bets": bets.to_dict("records")}, indent=2, default=float))
+        raise SystemExit("Nothing stored yet: run fetch first.")
+    requested = pd.to_datetime(stored["requested_at"], utc=True)
+    snapshot = pd.to_datetime(stored["snapshot"], utc=True)
+    quote = pd.to_datetime(stored["last_update"], utc=True, errors="coerce")
+    tip = pd.to_datetime(stored["commence_time"], utc=True)
+    valid = snapshot.le(requested) & quote.notna() & quote.le(snapshot) & (requested-quote).lt(pd.Timedelta(minutes=20)) & requested.lt(tip-pd.Timedelta(minutes=2))
+    metrics = {k: None for k in ("calibration", "brier_score", "log_loss", "realized_roi", "closing_line_value", "clustered_uncertainty")}
+    by_book = []
+    for book, rows in stored.groupby("book"):
+        by_book.append({"book": book, "quote_rows": len(rows), "events": rows["event_id"].nunique(),
+                        "eligible_timestamp_rows": int(valid.loc[rows.index].sum()), **metrics})
+    report = {"status": "odds_coverage_only_no_valid_model_backtest", "plan": cost,
+              "sample_days": sorted({s.slate for s in snaps}), "quote_rows": len(stored),
+              "events": stored["event_id"].nunique(), "eligible_timestamp_rows": int(valid.sum()),
+              "books": by_book, "metrics": metrics,
+              "limitation": "Decision-time injury reports, projected rosters, and frozen trained model artifacts do not exist for this 14-day historical sample. Final participants and later news cannot be substituted. ROI, calibration, log loss, Brier, CLV and confidence intervals are withheld; no claimed edge.",
+              "next_evaluation": "Freeze inputs and model at each live run, gather outcomes prospectively, then use game/day block bootstrap and a held-out chronological evaluation. Obtain timestamped injury/roster history for a retrospective replay."}
+    PATHS.reports.mkdir(parents=True, exist_ok=True)
+    (PATHS.reports / "odds_history_pilot.json").write_text(json.dumps(report, indent=2, default=int))
+    print(json.dumps(report, indent=2, default=int))
 
 
 if __name__ == "__main__":

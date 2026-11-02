@@ -485,6 +485,11 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
 
     out_dir = PATHS.reports / "slates" / str(d.date())
     (out_dir / "sims").mkdir(parents=True, exist_ok=True)
+    # Trusted internal artifact only: freezes fitted coefficients, residual pools
+    # and simulator parameters for prospective evaluation. Never load external pickles.
+    import pickle
+    (out_dir / "fitted_models.pkl").write_bytes(pickle.dumps({"ratings": R, "minutes": mm, "params": params, "adjustments": adj}))
+    mf[mf["status"] == "projected"].to_parquet(out_dir / "decision_features.parquet", index=False)
     # the line shown on the board: DraftKings when it posts one, else the first book by name
     book_line = (lines.assign(_rank=(lines["provider"] != "DraftKings").astype(int))
                  .sort_values(["_rank", "provider"]).groupby("game_id").head(1).set_index("game_id")
