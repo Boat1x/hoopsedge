@@ -1,0 +1,76 @@
+name: daily
+# Grades yesterday, prices tonight, publishes to the app. Runs twice a day: a
+# morning slate and a pre-tip re-run after injury news. Publishing needs no
+# stored secret: the job mints a GitHub OIDC token (audience hoopsedge-ingest)
+# and the app's ingest function accepts tokens only from this workflow on main.
+
+on:
+  schedule:
+    - cron: "41 15 * * *"   # 10:41 ET in winter, 11:41 in summer
+    - cron: "17 22 * * *"   # 17:17 ET in winter, 18:17 in summer
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/daily.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  slate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HOOPSEDGE_THREADS: "2"
+      ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e .
+
+      - name: Restore raw data
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: hoopsedge-raw-${{ github.run_id }}
+          restore-keys: hoopsedge-raw-
+
+      - name: Bootstrap raw data from the snapshot branch
+        if: hashFiles('data/raw/player_box/*.parquet') == ''
+        run: |
+          git fetch --depth 1 origin data-snapshot
+          git show origin/data-snapshot:hoopsedge-data.zip > "$RUNNER_TEMP/hoopsedge-data.zip"
+          unzip -q -o "$RUNNER_TEMP/hoopsedge-data.zip"
+
+      - name: Update box scores and closing lines
+        run: hoopsedge update
+
+      - name: Pick the slate date (US Eastern)
+        run: echo "SLATE_DATE=$(TZ=America/New_York date +%F)" >> "$GITHUB_ENV"
+
+      - name: Settle everything before today
+        run: hoopsedge settle-remote --before "$SLATE_DATE"
+
+      - name: Price tonight
+        run: hoopsedge slate --date "$SLATE_DATE" --no-log
+
+      - name: Publish to the app
+        run: hoopsedge publish --date "$SLATE_DATE"
+
+      - name: Save raw data
+        if: success() || failure()
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: hoopsedge-raw-${{ github.run_id }}

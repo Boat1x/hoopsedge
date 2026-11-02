@@ -7,6 +7,8 @@
   hoopsedge slate --date ...       tonight's projections, fair lines, picks, parlays
   hoopsedge settle                 grade logged legs/bets against box scores
   hoopsedge perf                   how logged edges have actually performed
+  hoopsedge publish --date ...     send a slate to the app (Supabase)
+  hoopsedge settle-remote          grade the app's picks and friends' bets
 """
 
 from __future__ import annotations
@@ -84,7 +86,13 @@ def slate(date: str = typer.Option(str(_date.today()), help="YYYY-MM-DD"), sims:
     from .live.slate import run_slate
     from .live.tracker import log_priced
     import pandas as pd
-    res = run_slate(date, n_sims=sims, use_odds_api=odds_api)
+    try:
+        res = run_slate(date, n_sims=sims, use_odds_api=odds_api)
+    except RuntimeError as exc:
+        if str(exc).startswith("No NBA games"):
+            con.print(f"[yellow]{exc}[/yellow]")
+            raise typer.Exit(0)
+        raise
     t = Table(title=f"Projections {date}")
     for c in ["matchup", "proj_away", "proj_home", "fair_home_spread", "proj_total", "p_home_win"]:
         t.add_column(c)
@@ -130,6 +138,44 @@ def perf():
         con.print(out["summary"].to_string(index=False))
     else:
         con.print("nothing settled yet")
+
+
+@app.command()
+def publish(date: str = typer.Option(str(_date.today()), help="YYYY-MM-DD slate to publish")):
+    """Send a slate (games, fair lines, picks, parlays, sim packs) to the app."""
+    from .live.remote import publish as _publish, slate_dir
+    if not (slate_dir(date) / "slate.json").exists():
+        con.print(f"[yellow]No slate for {date}; nothing to publish.[/yellow]")
+        raise typer.Exit(0)
+    con.print(_publish(date))
+
+
+@app.command("settle-remote")
+def settle_remote(before: str = typer.Option(str(_date.today()), help="grade everything dated before this day")):
+    """Grade the app's picks, parlays and friends' bets against final box scores."""
+    from .live.remote import settle_remote as _settle
+    con.print(_settle(before))
+
+
+@app.command("ingest-token")
+def ingest_token(label: str = typer.Option("laptop", help="who holds this token"),
+                 days: int = typer.Option(2, help="how long it stays valid")):
+    """Create an ingest token for publishing from outside GitHub Actions.
+
+    Writes the token to ./.ingest_token (git-ignored) and prints only the SQL that
+    registers its SHA-256; run that SQL in the Supabase SQL editor."""
+    import hashlib
+    import os
+    import secrets
+    from .config import PATHS
+    tok = secrets.token_urlsafe(32)
+    p = PATHS.root / ".ingest_token"
+    p.write_text(tok + "\n")
+    os.chmod(p, 0o600)
+    h = hashlib.sha256(tok.encode()).hexdigest()
+    con.print(f"token written to {p}")
+    con.print(f"insert into private.ingest_tokens (token_hash, label, expires_at) "
+              f"values ('{h}', '{label}', now() + interval '{int(days)} days');", soft_wrap=True)
 
 
 @app.command()

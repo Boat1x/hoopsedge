@@ -33,7 +33,6 @@ game_id,team_id,athlete_id,name,status,comment,action
 401909911,27,2581184,Anthony Gill,Day-To-Day,Gill (back) is questionable to suit up in Monday's contest against Orlando.,"included, re-run after news"
 401909912,20,4870562,Dominick Barlow,Out,"Barlow will miss at least the next two weeks of action due to a lumbar spine bone stress response, Adam Aaronson of PhillyVoice.com reports.",excluded
 401909912,20,3059318,Joel Embiid,Day-To-Day,Embiid (foot) is questionable to suit up for Monday's game against the Bulls.,"included, re-run after news"
-401909912,4,4848625,Dailyn Swain,Day-To-Day,Swain (back) has been ruled out for Friday's game against Boston.,"included, re-run after news"
 401909912,4,5105555,Tobe Awaka,Day-To-Day,Awaka (ankle) is probable for Monday's game against Philadelphia.,"included, re-run after news"
 401909912,4,4397189,Jalen Smith,Day-To-Day,Smith (finger) is listed as probable for Monday's game against Philadelphia.,"included, re-run after news"
 401909913,6,5279129,Sergio de Larrea,Out,"Head coach Dusty May said Friday that de Larrea (knee) will be re-evaluated next week, Noah Weber of TheSmokingCuban.com reports.",excluded
@@ -61,9 +60,9 @@ game_id,team_id,athlete_id,name,status,comment,action
 401909918,22,4914336,Shaedon Sharpe,Out,"Sharpe suffered a torn meniscus in his knee and is expected to miss six months, per Shams Charania of ESPN.",excluded
 401909918,22,4279888,Ja Morant,Out,"Morant has been diagnosed with a Grade 2 left hamstring strain and is expected to miss four weeks, Portland announced Friday.",excluded
 401909919,9,3102531,Kristaps Porzingis,Out,"The Warriors are exploring potential trades involving Porzingis (personal), who remains away from the team indefinitely while dealing with ongoing health concerns, Anthony Slater of ESPN.com reports.",excluded
-401909919,9,3975,Stephen Curry,Out,"Curry (rest) won't play Sunday against the Clippers, Brett Siegel of ClutchPoints.com reports.",excluded
-401909919,9,6589,Draymond Green,Out,Green (back) is out for Sunday's game against the Clippers.,excluded
-401909919,9,4997536,Gui Santos,Day-To-Day,"Santos did not play in the second half of Sunday's 124-112 win over the Clippers due to a knee injury and will not play against the Suns on Monday, Danny Emerman of SFStandard.com reports.","included, re-run after news"
+401909919,9,3975,Stephen Curry,Day-To-Day,"Curry (rest) won't play Sunday against the Clippers, Brett Siegel of ClutchPoints.com reports.","included, re-run after news"
+401909919,9,6589,Draymond Green,Day-To-Day,Green (back) is out for Sunday's game against the Clippers.,"included, re-run after news"
+401909919,9,4997536,Gui Santos,Out,"Santos did not play in the second half of Sunday's 124-112 win over the Clippers due to a knee injury and will not play against the Suns on Monday, Danny Emerman of SFStandard.com reports.",excluded
 401909919,21,4701232,Mark Williams,Out,"Williams underwent surgery Thursday to repair a torn labrum in his left shoulder and will miss an extended period of time, Shams Charania of ESPN reports.",excluded
 401909920,12,4396818,Jordan Miller,Out,"Miller underwent surgery Wednesday to repair a torn left rotator cuff and will be re-evaluated in six months, per Law Murray of The Athletic.",excluded
 401909920,12,3936099,Derrick Jones Jr.,Day-To-Day,"Jones (right knee) has been ruled out for the rest of Sunday's game against the Clippers, Ohm Youngmisuk of ESPN.com reports.","included, re-run after news"

@@ -35,6 +35,7 @@ from ..parlay.builder import DEFAULT_MODEL_WEIGHT, Pick, build_cross_game, build
 from ..parlay.legs import Leg
 from ..pricing.bankroll import StakePolicy
 from ..pricing.odds import american_to_prob, devig_two_way
+from . import simpack
 
 OUT_STATUSES = {"out", "suspension", "doubtful", "inactive", "not with team"}
 FLAG_STATUSES = {"questionable", "day-to-day", "game time decision", "gtd"}
@@ -305,6 +306,11 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     mm = fit_minutes(mf[mf["status"] != "projected"], g_ext, d)
     params, adj = load_params()
 
+    out_dir = PATHS.reports / "slates" / str(d.date())
+    (out_dir / "sims").mkdir(parents=True, exist_ok=True)
+    book_line = (lines_espn.sort_values("provider").groupby("game_id").head(1).set_index("game_id")
+                 if len(lines_espn) else pd.DataFrame())
+
     rng = np.random.default_rng(seed)
     sims: dict[str, SimResult] = {}
     proj_rows, fair_rows = [], []
@@ -318,11 +324,24 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                                 float(ar["team_b2b"].iloc[0] or 0), n_sims, rng, adj=adj)
         res = simulate(gi, params, n_sims, rng)
         sims[g.game_id] = res
+        (out_dir / "sims" / f"{g.game_id}.bin.gz").write_bytes(simpack.encode(res, g.home_abbr, g.away_abbr))
         m, t = res.margin, res.total
+        bl = book_line.loc[g.game_id] if g.game_id in book_line.index else None
+
+        def _bl(col):
+            v = None if bl is None else bl.get(col)
+            return None if v is None or pd.isna(v) else float(v)
+
         proj_rows.append({"game_id": g.game_id, "matchup": f"{g.away_abbr} @ {g.home_abbr}",
+                          "start_utc": pd.Timestamp(g.start_utc).isoformat(),
+                          "home_abbr": g.home_abbr, "away_abbr": g.away_abbr,
+                          "home_name": g.home_name, "away_name": g.away_name,
                           "proj_home": round(float(res.pts[:, 0].mean()), 1), "proj_away": round(float(res.pts[:, 1].mean()), 1),
                           "fair_home_spread": round(float(-m.mean()) * 2) / 2, "proj_total": round(float(t.mean()), 1),
-                          "p_home_win": round(float((m > 0).mean()), 3), "p_ot": round(float((res.ot > 0).mean()), 3)})
+                          "p_home_win": round(float((m > 0).mean()), 3), "p_ot": round(float((res.ot > 0).mean()), 3),
+                          "book": None if bl is None else str(bl.get("provider")),
+                          "book_home_spread": _bl("home_spread"), "book_total": _bl("total"),
+                          "book_home_ml": _bl("home_ml"), "book_away_ml": _bl("away_ml")})
         for j, pid in enumerate(res.player_ids):
             row = {"game_id": g.game_id, "player": res.player_names[j], "athlete_id": pid,
                    "team": g.home_abbr if res.player_team[j] == 0 else g.away_abbr,
@@ -365,8 +384,6 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     parlays = build_cross_game(picks, policy)[:10]
     sgps = build_sgp(picks)[:15]
 
-    out_dir = PATHS.reports / "slates" / str(d.date())
-    out_dir.mkdir(parents=True, exist_ok=True)
     projections = pd.DataFrame(proj_rows)
     props_fair = pd.DataFrame(fair_rows)
     picks_df = pd.DataFrame([p.as_dict() for p in straight])

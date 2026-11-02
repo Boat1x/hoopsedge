@@ -71,11 +71,14 @@ def outcomes(leg: Leg, res: SimResult) -> np.ndarray:
     elif leg.market == "player":
         if leg.player_id not in res.player_ids:
             raise KeyError(f"player {leg.player_id} not in simulation for game {leg.game_id}")
-        x = res.player_stat(leg.stat)[:, res.player_index(leg.player_id)]
+        j = res.player_index(leg.player_id)
+        x = res.player_stat(leg.stat)[:, j]
         if leg.stat in ("dd", "td"):
             v = x - 0.5 if leg.selection in ("yes", "over") else 0.5 - x
         else:
             v = x - float(leg.line) if leg.selection == "over" else float(leg.line) - x
+        if res.minutes.size:
+            v = np.where(res.minutes[:, j] > 0, v, 0.0)  # a player who doesn't play voids his props
     else:
         raise ValueError(f"unknown market {leg.market}")
     return np.sign(v).astype(np.int8)

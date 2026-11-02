@@ -66,6 +66,8 @@ class Parlay:
 
     def as_dict(self) -> dict:
         return {"legs": [p.leg.describe() for p in self.legs], "same_game": self.same_game,
+                "game_id": self.legs[0].leg.game_id if self.same_game else None,
+                "legs_detail": [p.as_dict() for p in self.legs],
                 "p_hit": round(self.p_hit, 4), "correlation_lift": round(self.lift, 3),
                 "offered_american": None if self.decimal is None else int(round(float(decimal_to_american(self.decimal)))),
                 "fair_american": int(round(float(decimal_to_american(self.fair_decimal)))),
