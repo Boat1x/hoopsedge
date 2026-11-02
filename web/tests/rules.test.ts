@@ -48,7 +48,7 @@ vi.mock("@/lib/data", async () => {
     getLatestSlate: async () => fx.slate,
     getViewer: async () => ({ groups: [{ id: "g" }] }),
     getTopPicks: async () => [...(fx.picks as Pick[])].sort((a, b) => b.ev - a.ev),
-    getPicksForGames: async (_d: string, ids: string[]) => (fx.picks as Pick[]).filter((p) => ids.includes(p.game_id)),
+    getPicksForGames: async (_d: string, ids: string[]) => (fx.picks as Pick[]).filter((p) => ids.includes(p.game_id)).map((p) => ({ ...p, quoted_at: new Date().toISOString() })),
     getSimPack: async (_d: string, g: string) =>
       g in fx.packRun ? stamped(g, fx.packRun[g] ?? null) : new Uint8Array(read(j(dir, `${g}.bin.gz`))),
   };

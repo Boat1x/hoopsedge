@@ -40,6 +40,13 @@ describe("verified pricing boundaries", () => {
     expect(() => priceSlip([leg, { ...leg, game_id: "other" }], new Map([[gid, { ...pack, run: "a" }], ["other", { ...pack, gameId: "other", run: "b" }]]), new Map(), {})).toThrow(/different model runs/);
   });
 
+  it("rejects vanished venue quotes and unknown source timestamps", async () => {
+    const pack = await load();
+    expect(() => priceSlip([{ ...leg, book: "Missing" }], new Map([[gid, pack]]), new Map(), {})).toThrow(/no longer/);
+    const row = { ...leg, source_run: "a", price: 150 } as unknown as Pick;
+    expect(() => priceSlip([leg], new Map([[gid, { ...pack, run: "a" }]]), new Map([[gid, [row]]]), {})).toThrow(/timestamp/);
+  });
+
   it("keeps the selected sportsbook's exact price", () => {
     const p = { ...leg, book: "DraftKings", price: -110, extra: { offers: [{ book: "FanDuel", price: 105, estimated_ev: .1, quoted_at: "2026-11-02T22:00:00Z" }] } } as unknown as Pick;
     const chosen = matchPick([p], { ...leg, book: "FanDuel" } as SlipLeg);

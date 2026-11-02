@@ -119,9 +119,11 @@ export function priceSlip(
     const gl = idx.map((i) => legs[i]);
     const hints: MarketHint[] = gl.map((l) => {
       const pick = matchPick(picks.get(gid), l);
+      if (l.book && !pick) throw new Error("The selected venue no longer has this exact quote. Confirm a new price.");
       if (pick?.source_run && pick.source_run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
-      if (pick?.extra && !freshQuote(pick.quoted_at)) throw new Error("A source quote is stale. Refresh prices before pricing this ticket.");
+      if ((pick?.extra || pick?.source_run) && !freshQuote(pick.quoted_at)) throw new Error("A source quote is stale or has no timestamp. Refresh prices before pricing this ticket.");
       const own = parseOdds(l.priceText);
+      if (l.book && pick && own !== pick.price) throw new Error("The selected venue's price moved. Refresh before comparing this ticket.");
       return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
     });
     const decs = gl.map((l) => {
@@ -144,7 +146,7 @@ export function priceSlip(
   const pPush = Math.max(0, pNoLoss - pHit);
   // A book can reprice/void an SGP or a boosted ticket differently when a leg
   // pushes. Without subset ticket quotes/rules, no executable payout is known.
-  const settlementKnown = legs.length === 1 || games.every((g) => g.v.pPush === 0);
+  const settlementKnown = legs.length === 1 || games.every((g) => g.v.legs.every((l) => l.pPush === 0));
   const fairDecimal = legs.length === 1
     ? (pHit > 0 ? (1 - legPush[0]) / pHit : null)
     : settlementKnown && pHit > 0 ? 1 / pHit : null;
