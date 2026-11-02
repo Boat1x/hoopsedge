@@ -53,6 +53,7 @@ dispatch capability. Bypassing the UI cooldown still cannot spend provider credi
 Four separate fields are preserved: bookmaker `quoted_at`, response `fetched_at`,
 `prediction_run_id` and content-based `quote_snapshot_id`. Quote refresh does not
 rename the prediction run, relabel its model version, or reset a source quote time.
+The actual pricing `decision_at` is also recorded separately from receipt time.
 
 ## Material-input invalidation
 
@@ -110,6 +111,9 @@ The existing 4,000-draw browser packs stay small; full 20,000-draw decision pack
 permit exact line repricing without dependency-sensitive stochastic replay.
 The measured 15-game full packs total 19,366,278 bytes. The publisher retains its
 30 MB archive size guard. It fails before publication rather than dropping evidence.
+Quote-only archives also carry prospective candidate rows. The evaluator checks
+their published blob hash and original prediction-manifest hash before combining
+them with run archives and deduplicating refreshes. No second ledger is created.
 
 ## Prospective paper policy
 
@@ -117,6 +121,9 @@ The measured 15-game full packs total 19,366,278 bytes. The publisher retains it
 Only singles with a fresh exact two-sided same-book market, compatible prediction,
 known pregame horizon and all three probabilities enter the primary comparison.
 There is no EV/outcome selection filter. The earliest eligible row in each
+paper cohort is drawn from the existing supported-market and data-sanity universe;
+the existing model/market discrepancy rejection remains in effect. The earliest
+eligible row in each
 2–30, 30–120 and 120–1,440 minute horizon is retained per game/exact market/book/
 model version. Repeated quote refreshes and model runs are not independent bets.
 

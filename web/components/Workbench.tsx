@@ -64,7 +64,8 @@ export default function Workbench(props: Props) {
       )}
       {!invalidated && <><QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />
       <MarketComparison picks={picks} now={slip?.now ?? 0} disabled={!live || tipped}
-        onAdd={(p) => slip?.toggle(p as unknown as Leg, teams, p)} />
+        projections={projections} selected={slip?.legs}
+        onAdd={(p) => slip?.addQuote(p, teams) ?? false} />
       <PropsTable
         projections={projections}
         picks={picks}

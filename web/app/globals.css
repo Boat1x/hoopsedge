@@ -91,6 +91,7 @@
 }
 
 html {
+  scroll-padding-bottom: var(--slip-clearance, 0px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -495,6 +496,7 @@ main.shell {
 .score-panel {
   padding: 22px 24px 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -535,6 +537,17 @@ main.shell {
   padding-bottom: 10px;
 }
 
+/* Browser zoom can make the layout viewport narrower than a phone. Reflow
+   the score panel instead of allowing its intrinsic columns to widen the page. */
+@media (max-width: 360px) {
+  .score-panel { padding: 16px; }
+  .score-line { grid-template-columns: minmax(0, 1fr); }
+  .score-side, .score-side.home { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: stretch; text-align: left; }
+  .score-side .name { grid-column: 1 / -1; }
+  .score-mid { padding: 0; }
+  .score-facts .v { white-space: normal; overflow-wrap: anywhere; }
+}
+
 .score-facts {
   display: flex;
   flex-wrap: wrap;
@@ -561,6 +574,10 @@ main.shell {
 /* ------------------------------------------------------------------ tables */
 
 .table-wrap {
+  /* Keep absolutely positioned accessible labels inside the scroll container. */
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-top: 1px solid var(--line);
@@ -830,6 +847,7 @@ label.field {
 
 input[type="text"],
 input[type="search"],
+input:not([type]),
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -965,6 +983,8 @@ form.stack {
   min-width: 0;
 }
 
+.game-page, .workbench, .section { min-width: 0; max-width: 100%; }
+
 .quick-lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -996,7 +1016,7 @@ form.stack {
 /* ------------------------------------------------------------------ the slip (every page) */
 
 main.with-slip {
-  padding-bottom: 88px;
+  padding-bottom: max(88px, var(--slip-clearance, 0px));
 }
 
 .gslip {
@@ -1011,8 +1031,9 @@ main.with-slip {
   border-radius: var(--r-md);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  max-height: calc(100dvh - 120px);
+  max-height: min(65dvh, 720px);
 }
 
 .gslip-bar {
@@ -1060,6 +1081,8 @@ main.with-slip {
 }
 
 .gslip-body {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 16px 18px;
@@ -1071,6 +1094,7 @@ main.with-slip {
 
 .gslip-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
@@ -1171,7 +1195,7 @@ main.with-slip {
 
 .slip-leg {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -1180,6 +1204,7 @@ main.with-slip {
 .slip-leg .what {
   font-weight: 600;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .slip-leg .meta {
@@ -1293,7 +1318,7 @@ main.with-slip {
 
 @media (max-width: 720px) {
   main.with-slip {
-    padding-bottom: calc(var(--tabbar-h) + 52px + 40px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(var(--slip-clearance, 0px), calc(var(--tabbar-h) + 52px + 40px + env(safe-area-inset-bottom, 0px)));
   }
 
   .gslip {
@@ -1306,7 +1331,7 @@ main.with-slip {
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
-    max-height: calc(100dvh - var(--tabbar-h) - 60px);
+    max-height: min(55dvh, calc(100dvh - var(--tabbar-h) - 120px));
   }
 
   .gslip-bar,
@@ -1625,45 +1650,45 @@ main.with-slip {
 .turn.assistant .bubble { white-space: normal; }
 .bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
 .bubble ul, .bubble ol { padding-left: 1.4rem; }
-/* Exact-line sportsbook comparison remains scrollable on narrow screens. */
-.market-comparison, .workbench { min-width: 0; max-width: 100%; }
-.comparison-toolbar { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; margin: 1.25rem 0 .75rem; }
-.comparison-search { flex: 1 1 18rem; min-width: 0; }
-.refresh-quotes { display: grid; gap: .5rem; flex: 1 1 14rem; justify-items: start; padding-top: 1.5rem; }
-.refresh-quotes p { max-width: 38ch; }
-.comparison-count { margin-bottom: .75rem; }
-.quote-comparison { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--raised); margin: .5rem 0; min-width: 0; overflow: hidden; }
-.quote-comparison summary { cursor: pointer; display: flex; align-items: center; gap: .75rem; padding: 1rem; line-height: 1.5; }
-.quote-comparison summary::before { content: "+"; font-weight: 700; color: var(--edge); }
-.quote-comparison[open] summary::before { content: "−"; }
-.comparison-market { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
-.comparison-market > span { display: block; font-weight: 400; color: var(--ink-2); font-size: .875rem; }
-.quote-badge { font-size: .8125rem; font-weight: 600; padding: .25rem .5rem; border-radius: var(--r-sm); background: var(--edge-wash); color: var(--edge); }
-.quote-badge.expired { color: var(--ink-2); background: var(--sunk); }
-.comparison-body { padding: 0 1rem 1rem; min-width: 0; display: grid; gap: .875rem; }
-.comparison-estimates { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; font-size: .875rem; color: var(--ink-2); }
-.comparison-estimates b { display: block; color: var(--ink); font-size: 1rem; }
-.comparison-table { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); overscroll-behavior-x: contain; }
-.comparison-table table { min-width: 44rem; width: 100%; }
-.comparison-table .data td, .comparison-table .data th { padding: .75rem; vertical-align: middle; }
-.quote-meta { display: block; color: var(--ink-2); font-size: .75rem; margin-top: .25rem; white-space: nowrap; }
-.quote-actions { display: grid; justify-items: start; gap: .5rem; min-width: 10rem; }
-.quote-actions .btn { min-height: 2.5rem; white-space: nowrap; }
-.venue-action { min-height: 2rem; display: inline-flex; align-items: center; font-size: .8125rem; text-underline-offset: .2rem; }
+/* Ticket analysis and responsive slip layout. Comparison styles are scoped to its module. */
+.app-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.app-content > main { min-width: 0; padding-top: 28px; padding-bottom: max(100px, var(--slip-clearance, 0px)); }
+.table-wrap { max-width: 100%; min-width: 0; }
+.gslip-body, .slip-leg, .ev-box { min-width: 0; }
+.gslip-body { overflow-x: auto; }
+.ticket-analysis { display: grid; gap: 16px; margin-top: 24px; }
+.ticket-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.ticket-modes .chip { min-height: 44px; padding: 10px 14px; white-space: normal; }
+.ticket-analysis h3, .ticket-analysis p { margin: 0; }
+.ticket-analysis .ticket-modes { margin: 0; }
+.validation-status, .price-source { padding: 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; line-height: 1.6; }
+.ticket-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ticket-facts { margin: 0; display: grid; gap: 12px; }
+.ticket-facts > div { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.ticket-facts dt { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.ticket-facts dd { margin: 0; font-weight: 650; font-size: 20px; overflow-wrap: anywhere; }
+.manual-log { border-top: 1px solid var(--line); padding-top: 16px; }
+.manual-log summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.manual-log[open] > :not(summary) { margin-top: 12px; }
+.gslip .field input, .gslip .field select { width: 100%; max-width: 100%; min-width: 0; }
+.gslip-game h3, .gslip-sum, .quote-source { overflow-wrap: anywhere; }
+.gslip-body .field, .gslip-body input, .gslip-body select { min-width: 0; }
+@media (min-width: 1100px) {
+  .app-content:has(.gslip) { max-width: 1440px; grid-template-columns: minmax(0, 1fr) 360px; }
+  .app-content .gslip { position: sticky; align-self: start; top: 20px; right: auto; bottom: auto; width: 100%; max-width: none; margin-top: 28px; max-height: calc(100dvh - 40px); }
+}
+@media (max-width: 1099px) {
+  .gslip.open { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; z-index: 60; }
+  .gslip.open .gslip-bar { border-radius: 0; padding-top: max(12px, env(safe-area-inset-top)); }
+  .gslip.open .gslip-body { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 720px) {
+  .app-content > main { padding-top: 20px; padding-bottom: max(var(--slip-clearance, 0px), calc(var(--tabbar-h) + 116px + env(safe-area-inset-bottom, 0px))); }
+
+}
+
 .analysis-banner { border-left: 3px solid var(--edge); background: var(--edge-wash); padding: 1rem; display: grid; gap: .5rem; margin-bottom: 1.5rem; }
 .analysis-banner p { color: var(--ink-2); font-size: .875rem; }
-@media (min-width: 1000px) {
-  .slip-expanded main.with-slip { max-width: 1560px; padding-right: 440px; }
-}
-@media (max-width: 999px) {
-  .gslip.open { max-height: 55dvh; }
-  .slip-expanded main.with-slip { padding-bottom: calc(55dvh + var(--tabbar-h) + 2rem); }
-  .slip-expanded { scroll-padding-bottom: calc(55dvh + var(--tabbar-h)); }
-}
-@media (max-width: 480px) {
-  .quote-comparison summary { flex-wrap: wrap; padding: .75rem; }
-  .comparison-market { flex-basis: calc(100% - 2rem); }
-  .quote-badge { margin-left: 1.5rem; }
-  .comparison-body { padding: 0 .75rem .75rem; }
-  .refresh-quotes { padding-top: 0; }
-}
+.refresh-quotes { display: grid; gap: .5rem; justify-items: start; margin: 1rem 0; }
+.refresh-quotes p { max-width: 60ch; }
+.quote-meta { display: block; color: var(--ink-2); font-size: .75rem; margin-top: .25rem; }

@@ -50,6 +50,12 @@ def test_disabled_budget_fails_before_provider_io():
         checked_budget({"approved": False})
 
 
+def test_approved_config_cannot_relax_material_freshness():
+    cfg = config(pd.Timestamp.now(tz="UTC"))
+    with pytest.raises(ValueError, match="time envelope"):
+        checked_budget({**cfg, "material_check_max_age_seconds": 1200})
+
+
 def test_material_changes_missing_checks_and_cutoff_fail_closed():
     now = pd.Timestamp.now(tz="UTC")
     base, cfg = inputs(now), config(now)
@@ -139,6 +145,26 @@ def test_refresh_reprices_new_exact_line_without_fitting(tmp_path):
     assert snap["quote_snapshot_id"] != meta["quote_snapshot_id"]
     assert snap["quotes"][0]["stake_frac"] == 0
     assert not snap["estimates_invalidated"]
+    assert snap["paper_candidates"]
+    assert snap["paper_candidates"][0]["decision_at"] == snap["decision_at"]
+    assert pd.Timestamp(snap["decision_at"]) >= pd.Timestamp(snap["quote_fetched_at"])
+
+
+def test_quote_archive_reader_uses_existing_hash_anchor_and_deduplicates(tmp_path):
+    import gzip
+    from hoopsedge.backtest.forward import archived_candidates
+    from hoopsedge.live.records import digest
+    from test_forward import row
+    now = pd.Timestamp.now(tz="UTC")
+    _, meta = record(tmp_path, now)
+    r = row()
+    snap = dict(prediction_run_id=meta["prediction_run_id"],
+        record_manifest_sha256=digest((tmp_path/"record_manifest.json").read_bytes()), paper_candidates=[r, r])
+    path = tmp_path/"quote-snapshot.json.gz"
+    path.write_bytes(gzip.compress(canonical(snap)))
+    assert len(archived_candidates([tmp_path], [(path, digest(path.read_bytes()))])) == 1
+    with pytest.raises(ValueError, match="hash mismatch"):
+        archived_candidates([tmp_path], [(path, "wrong")])
 
 
 def test_publication_keeps_prediction_and_removes_disappeared_offers():

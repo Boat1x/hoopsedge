@@ -10,5 +10,5 @@ export default defineConfig({
       { find: /^npm:jose@.*$/, replacement: fileURLToPath(new URL("./tests/stubs/jose.ts", import.meta.url)) },
     ],
   },
-  test: { include: ["tests/**/*.test.ts"], environment: "node" },
+  test: { include: ["tests/**/*.test.{ts,tsx}"], environment: "node" },
 });

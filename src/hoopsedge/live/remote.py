@@ -228,7 +228,7 @@ def slate_payload(date: str, directory: Path | None = None) -> dict:
     slate["meta"]["market_details_gzip"] = base64.b64encode(gzip.compress(
         json.dumps(details, allow_nan=False, separators=(",", ":")).encode(), mtime=0)).decode()
     for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive",
-                "prediction_run_id", "quote_snapshot_id", "quote_fetched_at", "estimates_invalidated", "record_manifest", "analysis_status"):
+                "prediction_run_id", "quote_snapshot_id", "quote_fetched_at", "decision_at", "estimates_invalidated", "record_manifest", "analysis_status"):
         slate["meta"][key] = meta.get(key)
     inputs = d / "run_inputs.json"
     if inputs.exists():

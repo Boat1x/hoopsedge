@@ -5,7 +5,7 @@ import type { MarketDetail } from "./market";
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 export type Game = Row<"games">;
-export type Pick = Row<"picks"> & { extra?: MarketDetail; quoted_at?: string | null; source_run?: string | null;
+export type Pick = Row<"picks"> & { extra?: MarketDetail; book_key?: string | null; quoted_at?: string | null; source_run?: string | null;
   prediction_run_id?: string | null; quote_snapshot_id?: string | null; estimate_status?: string };
 export type Bet = Row<"bets">;
 

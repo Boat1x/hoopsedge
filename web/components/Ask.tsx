@@ -6,6 +6,7 @@ import { NBA_TEAMS } from "@/lib/teams";
 import { payoutTarget } from "@/lib/assistant/intent";
 import { targetSummary } from "@/lib/assistant/responses";
 
+import { TicketModes } from "@/components/TicketAnalysis";
 import { HideIfStarted } from "@/components/HideIfStarted";
 import { ChatMessage } from "@/components/ChatMessage";
 import { useMaybeSlip } from "@/components/SlipProvider";
@@ -78,6 +79,9 @@ const gamesOf = (legs: SlipLeg[]) => [...new Set(legs.map((l) => l.game_id))];
 // ------------------------------------------------------------------ builder (no chat needed)
 
 function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLoad: boolean }) {
+  const slip = useMaybeSlip();
+  const mode = slip?.mode ?? "explore";
+  const verified = mode === "verified";
   const [legsN, setLegsN] = useState(3);
   const [odds, setOdds] = useState<(typeof ODDS)[number]["key"]>("any");
   const [kind, setKind] = useState<(typeof KINDS)[number]["key"]>("all");
@@ -90,10 +94,14 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<BuildResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  useEffect(() => { requestVersion.current++; setOut(null); setBusy(false); }, [mode]);
 
   async function build() {
+    const version = ++requestVersion.current;
     setBusy(true);
     setErr(null);
+    setOut(null);
     const o = ODDS.find((x) => x.key === odds)!;
     const k = KINDS.find((x) => x.key === kind)!;
     try {
@@ -101,19 +109,21 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          analysis_mode: mode,
           legs_min: legsN,
           legs_max: legsN,
-          odds_min: o.min,
-          odds_max: o.max,
+          odds_min: verified ? o.min : undefined,
+          odds_max: verified ? o.max : undefined,
           markets: k.markets,
           same_game: sameGame,
           team: team || undefined,
           scope,
-          target: stake || amount ? payoutTarget(Number(stake), Number(amount), returnKind) : undefined,
+          target: verified && (stake || amount) ? payoutTarget(Number(stake), Number(amount), returnKind) : undefined,
           count: 5,
         }),
       });
       const j = await r.json();
+      if (version !== requestVersion.current) return;
       if (!r.ok) throw new Error(j.error ?? `Failed (${r.status})`);
       setOut({
         parlays: j.parlays ?? [],
@@ -124,9 +134,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         mode: sameGame,
       });
     } catch (e) {
-      setErr((e as Error).message);
+      if (version === requestVersion.current) setErr((e as Error).message);
     } finally {
-      setBusy(false);
+      if (version === requestVersion.current) setBusy(false);
     }
   }
 
@@ -135,10 +145,11 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       <div className="section-head">
         <h2 id="build-h">Build parlays</h2>
         <p>
-          Search current markets by team, leg count and payout target. Joint probabilities come from the simulations.
-          A current sportsbook quote for the entire ticket is required to verify a payout. Recommendations also require validated live calibration.
+          Build a team-specific candidate and explore model estimates, evaluate a price you enter, or check an exact sportsbook quote. Model validation is unestablished in every mode.
         </p>
       </div>
+      <TicketModes value={mode} onChange={m => { slip?.setMode(m); setOut(null); }} />
+      <p className="hint">{verified ? "Search exact full-ticket quotes by payout. Price verification and model validation are separate." : mode === "hypothetical" ? "Build a candidate, then enter a bookmaker, stake, price, and settlement assumption in the slip." : "No whole-ticket sportsbook quote is needed. Probabilities and all-win fair odds are model estimates, not validated recommendations."}</p>
       <div className="build-form">
         <label className="field">Team
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -147,11 +158,11 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           </select>
         </label>
         {team && <Choice label="Team scope" value={scope} options={[{key: "team_players", label: "This team's players"}, {key: "game", label: "Both teams in the game"}]} onChange={(v) => setScope(v as typeof scope)} />}
-        <label className="field">Stake ($)<input type="number" min="0.01" step="0.01" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
+        {verified && <><label className="field">Stake ($)<input type="number" min="0.01" step="0.01" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
         <label className="field">Desired amount ($)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-        <Choice label="Amount means" value={returnKind} options={[{key: "total_return", label: "Total return (includes stake)"}, {key: "profit", label: "Profit (excludes stake)"}]} onChange={(v) => setReturnKind(v as typeof returnKind)} />
+        <Choice label="Amount means" value={returnKind} options={[{key: "total_return", label: "Total return (includes stake)"}, {key: "profit", label: "Profit (excludes stake)"}]} onChange={(v) => setReturnKind(v as typeof returnKind)} /></>}
         <Choice label="Legs" value={String(legsN)} options={["2", "3", "4", "5", "6"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
-        <Choice label="Sportsbook payout odds" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
+        {verified && <Choice label="Sportsbook payout odds" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />}
         <Choice label="Bets" value={kind} options={KINDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setKind(v as typeof kind)} />
         <Choice
           label="Same game"
@@ -171,13 +182,13 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       {out && (
         <div className="built">
           {out.targetSummary && <ReactMarkdown>{out.targetSummary}</ReactMarkdown>}
-          {out.parlays.length === 0 ? (
+          {verified && (out.parlays.length === 0 ? (
               <p className="note">
-                No recommended ticket is available for these constraints.
+                No verified full-ticket quote is available for these constraints. Explore a candidate to view model estimates.
               </p>
             ) : (
               out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
-            )}
+            ))}
           {out.near_misses.length > 0 && (
             <>
               <h3 className="built-sub">Verified quotes without a recommendation</h3>
@@ -190,16 +201,15 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
             <>
               <h3 className="built-sub">Research candidates · payout unverified</h3>
               <p className="hint">
-                Books price same-game parlays their own way and the app doesn&rsquo;t have that price, so these aren&rsquo;t
-                recommendations. Typed prices are unverified; no executable EV or stake is shown for an unverified ticket.
+                All-win probabilities and fair odds come from the model. They do not establish a sportsbook payout or a validated recommendation. Pushes and voids require explicit settlement rules.
               </p>
               {out.candidates.map((p) => (
                 <SameGameCard key={`s${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
               ))}
             </>
           )}
-          {out.mode === "only" && out.candidates.length === 0 && out.parlays.length === 0 && out.near_misses.length === 0 && (
-            <p className="note">No verified ticket matches these settings.</p>
+          {!verified && out.candidates.length === 0 && out.parlays.length === 0 && out.near_misses.length === 0 && (
+            <p className="note">No candidate matches these settings and available simulations.</p>
           )}
           <p className="hint">{out.note}</p>
         </div>
@@ -222,10 +232,10 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
       </ol>
       <div className="built-nums">
         <span>
-          hits <b>{pct(p.hit_chance, 1)}</b>
+          model all-win <b>{pct(p.hit_chance, 1)}</b>
         </span>
         <span>
-          fair <b>{american(p.fair_price)}</b>
+          model fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
           verified quote <b>{american(p.book_price)}</b>
@@ -259,10 +269,10 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
       </ol>
       <div className="built-nums">
         <span>
-          hits <b>{pct(p.hit_chance, 1)}</b>
+          model all-win <b>{pct(p.hit_chance, 1)}</b>
         </span>
         <span>
-          fair <b>{american(p.fair_price)}</b>
+          model fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
           full-ticket price unavailable

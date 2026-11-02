@@ -32,6 +32,8 @@ def checked_budget(config: dict, now=None):
         raise BudgetExceeded("No approved credit allowance")
     if config.get("interval_minutes", 0) < 15 or not 0 < config.get("max_games_per_day", 0) <= 2:
         raise ValueError("Refresh exceeds the reviewed request envelope")
+    if not 0 < config.get("pregame_window_minutes", 0) <= 90 or not 0 < config.get("material_check_max_age_seconds", 0) <= 300:
+        raise ValueError("Refresh exceeds the material-input or pregame time envelope")
     markets = config.get("markets", [])
     if not markets or len(set(markets)) != len(markets) or set(markets) - set(LIVE_PROP_MARKETS + GAME_MARKETS):
         raise ValueError("Unsupported refresh markets; spreads and historical routes excluded")
@@ -138,7 +140,10 @@ def refresh_snapshot(root: Path, material: dict, config: dict, api: OddsAPI, led
     for p in prices:
         p.extra.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id, estimate_status="compatible")
         for o in p.extra["offers"]: o.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id)
+    from ..backtest.forward import candidate_rows
+    paper = candidate_rows(prices, {**meta, "quote_snapshot_id": snapshot_id, "decision_at": ended.isoformat()}, base)
     return {"prediction_run_id": manifest["prediction_run_id"], "quote_snapshot_id": snapshot_id,
+        "decision_at": ended.isoformat(), "paper_candidates": paper,
         "model_version": meta["model_version"], "quote_fetched_at": max((r["received_at"] for r in client.records), default=None),
         "material_checked_at": material.get("observed_at"), "estimates_invalidated": invalid,
         "material_check": material, "refreshed_games": [str(g["game_id"]) for g in games], "refreshed_markets": config["markets"],

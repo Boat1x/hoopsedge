@@ -5,6 +5,7 @@ import { predictionRun, quoteSnapshot, recommendationsEnabled } from "@/lib/anal
 import { priceSlip, type SlipLeg } from "@/lib/slip";
 import { decodePack } from "@/lib/simpack";
 import type { Pick, Slate } from "@/lib/types";
+import { verifySingleMarket } from "@/lib/verifyTicket";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/data", () => ({ getViewer: async () => ({ groups: [{ id: "g" }] }) }));
@@ -45,5 +46,13 @@ describe("research and execution are separate", () => {
       expect(await r.json()).toMatchObject({ paid_requests:0, refresh_enabled:false, status:"published_cache_only" });
     }
     expect((await POST(new Request("https://example.test/api/quotes/refresh", { method:"POST", headers:{origin:"https://evil.test"} }))).status).toBe(403);
+  });
+  it("verifies a single from its exact market quote and never reuses it as a parlay quote", () => {
+    const now = Date.now();
+    const p = { ...leg, price: 150, prediction_run_id: "prediction-1", quoted_at: new Date(now).toISOString() } as unknown as Pick;
+    expect(verifySingleMarket([leg], "DraftKings", "prediction-1", now, [p])?.execution.status).toBe("verified");
+    expect(verifySingleMarket([leg, leg], "DraftKings", "prediction-1", now, [p])).toBeNull();
+    for (const invalid of [{...p, book:"other"}, {...p, prediction_run_id:"old"}, {...p, estimate_status:"invalidated"}, {...p, quoted_at:new Date(now-20*60_000).toISOString()}])
+      expect(verifySingleMarket([leg], "DraftKings", "prediction-1", now, [invalid])).toBeNull();
   });
 });

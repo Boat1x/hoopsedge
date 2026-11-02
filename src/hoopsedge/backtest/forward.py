@@ -5,6 +5,7 @@ outcomes are joined after the identical-row model/market/blend cohort is fixed.
 """
 from __future__ import annotations
 import json
+import gzip
 import math
 from pathlib import Path
 
@@ -29,7 +30,7 @@ def candidate_rows(picks, meta: dict, inputs: dict) -> list[dict]:
             rows.append({"policy_id": POLICY_ID, "slate_date": meta["date"], "game_id": p.leg.game_id,
                 "market_key": market_key(row), "stat": p.leg.stat or p.leg.market, "book": offer["book"],
                 "model_version": meta["model_version"], "prediction_run_id": meta["prediction_run_id"],
-                "quote_snapshot_id": meta["quote_snapshot_id"], "decision_at": meta["quote_fetched_at"],
+                "quote_snapshot_id": meta["quote_snapshot_id"], "decision_at": meta["decision_at"],
                 "prediction_at": meta["prediction_run_id"], "tip_at": games[p.leg.game_id]["start_utc"],
                 "quoted_at": offer["quoted_at"], "fetched_at": offer["fetched_at"], "price": offer["price"],
                 "p_model": offer["p_model"], "p_market": offer["p_market"], "p_blended": offer["p_blended"],
@@ -64,14 +65,25 @@ def select_cohort(rows: list[dict]) -> list[dict]:
     return list(chosen.values())
 
 
-def archived_candidates(roots: list[Path]) -> list[dict]:
+def archived_candidates(roots: list[Path], snapshots: list[tuple[Path, str]] | None = None) -> list[dict]:
     rows = []
+    manifests = {}
     for root in roots:
         manifest = verify_record(root)
+        manifests[manifest["prediction_run_id"]] = digest((root / "record_manifest.json").read_bytes())
         if "paper_candidates.jsonl" not in manifest["artifacts"]: continue
         policy = json.loads((root / "paper_policy.json").read_text())
         if policy["id"] != POLICY_ID: continue
         rows.extend(json.loads(line) for line in (root / "paper_candidates.jsonl").read_text().splitlines())
+    # Refresh evidence belongs to the existing content-addressed quote archive.
+    # The expected blob hash comes from that publication's immutable runs entry.
+    for path, expected in snapshots or []:
+        blob = path.read_bytes()
+        if digest(blob) != expected: raise ValueError("Quote archive hash mismatch")
+        snapshot = json.loads(gzip.decompress(blob))
+        if manifests.get(snapshot["prediction_run_id"]) != snapshot["record_manifest_sha256"]:
+            raise ValueError("Quote archive prediction manifest mismatch")
+        rows.extend(snapshot.get("paper_candidates", []))
     return select_cohort(rows)
 
 

@@ -30,6 +30,9 @@ web/.next/
 web/.vercel/
 web/out/
 web/*.tsbuildinfo
+web/tests/generated/
+web/test-results/
+web/playwright-report/
 
 # publishing credentials for `hoopsedge publish` outside GitHub Actions
 .ingest_token

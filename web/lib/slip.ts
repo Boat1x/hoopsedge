@@ -1,4 +1,4 @@
-import { freshQuote } from "./market";
+import { freshQuote, pickAtOffer } from "./market";
 import { american } from "./format";
 import { conflicts, sameLeg, type Leg } from "./legs";
 import { americanToDecimal, decimalToAmerican, parseOdds } from "./odds";
@@ -17,6 +17,9 @@ export interface SlipLeg extends Leg {
   teams?: Teams;
   /** the book whose price is in priceText; null once the price is typed in by hand */
   book?: string | null;
+  book_key?: string | null;
+  quoted_at?: string | null;
+  source_run?: string | null;
   /** the slate's price moved since this leg was added (a newer run): what it was, what it is */
   moved?: { from: string; to: string | null; book?: string | null } | null;
 }
@@ -35,6 +38,9 @@ export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
     pickId: p.id,
     teams,
     book: p.book,
+    book_key: p.book_key ?? p.extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.book_key ?? null,
+    quoted_at: p.quoted_at ?? null,
+    source_run: p.source_run ?? null,
   };
 }
 
@@ -42,9 +48,20 @@ export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
 export function matchPick(picks: Pick[] | undefined, l: Leg): Pick | undefined {
   const p = picks?.find((p) => sameLeg(p as unknown as Leg, l));
   const book = (l as SlipLeg).book;
-  if (!p || !book || book === p.book) return p;
-  const offer = p.extra?.offers.find((o) => o.book === book);
-  return offer ? { ...p, book, price: offer.price, quoted_at: offer.quoted_at, ev: offer.estimated_ev } : undefined;
+  if (!p || !book) return p;
+  const bookKey = (l as SlipLeg).book_key;
+  const offer = p.extra?.offers.find((o) => bookKey ? o.book_key === bookKey : o.book === book);
+  if (p.extra?.offers.length) return offer ? pickAtOffer(p, offer) : undefined;
+  return book === p.book ? p : undefined;
+}
+
+/** Refresh all provenance, including equal-price quotes from a newer run. */
+export function refreshLegQuote(leg: SlipLeg, p: Pick | undefined): SlipLeg {
+  if (!p) return { ...leg, book: null, book_key: null, pickId: null, quoted_at: null, source_run: null,
+    moved: { from: leg.priceText, to: null, book: leg.book } };
+  const next = legFromPick(p, leg.teams);
+  const moved = leg.book !== next.book || leg.priceText.trim() !== next.priceText;
+  return { ...next, moved: moved ? { from: leg.priceText, to: next.priceText, book: leg.book } : leg.moved };
 }
 
 /** What a leg is about, so the other side or another line of the same thing replaces it. */
@@ -101,8 +118,10 @@ export function priceSlip(
   packs: Map<string, SimPack>,
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
-  now = Date.now(),
+  options: { modelOnly?: boolean; now?: number } | number = {},
 ): SlipPrice {
+  const now = typeof options === "number" ? options : options.now ?? Date.now();
+  const modelOnly = typeof options === "object" && options.modelOnly === true;
   if (legs.some((l) => l.market === "spread")) throw new Error("The app does not price spreads.");
   if (!legs.length) throw new Error("An empty ticket cannot be priced.");
   if (legs.some((l, i) => legs.slice(0, i).some((p) => conflicts(p, l)))) throw new Error("Conflicting or duplicate legs cannot be priced together.");
@@ -135,10 +154,10 @@ export function priceSlip(
       quoteEligible[idx[k]] = eligible;
       if (!eligible) quoteWarnings.push(`${l.player ?? l.game_id}: ${!pick ? "no exact market quote" : !freshQuote(pick.quoted_at, now) ? "quote stale or timestamp unavailable" : "price unverified or moved"}. Model analysis only; no executable EV.`);
       // Old/missing/typed prices never influence a probability or executable EV.
-      return { slateFair: eligible ? pick.p_fair : null, price: eligible ? own : null };
+      return { slateFair: eligible && !modelOnly ? pick.p_fair : null, price: eligible && !modelOnly ? own : null };
     });
     const decs = gl.map((l) => {
-      const a = quoteEligible[legs.indexOf(l)] ? parseOdds(l.priceText) : null;
+      const a = !modelOnly && quoteEligible[legs.indexOf(l)] ? parseOdds(l.priceText) : null;
       return a == null ? null : americanToDecimal(a);
     });
     const v = priceParlay(pack, gl, hints, weights, decs);
