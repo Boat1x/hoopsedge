@@ -133,7 +133,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       const modal = width / zoom < 1100;
       if (modal) {
         await expect(page.getByRole('dialog', { name: 'Ticket slip' })).toHaveAttribute('aria-modal', 'true');
-        expect(await page.locator('main').evaluate(el => el.inert)).toBe(true);
+        expect(await page.locator('main').evaluate(el => el.hasAttribute('inert'))).toBe(true);
       } else await reachable(rows.last().getByRole("link"));
       await noOverflow(page);
       await reachable(page.locator('.gslip-head button'));
@@ -158,7 +158,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
         await page.keyboard.press('Shift+Tab');
         expect(await page.locator('.gslip').evaluate(el => el.contains(document.activeElement))).toBe(true);
         await page.keyboard.press('Escape');
-        expect(await page.locator('main').evaluate(el => el.inert)).toBe(false);
+        expect(await page.locator('main').evaluate(el => el.hasAttribute('inert'))).toBe(false);
       } else {
         // In the desktop side column the page remains independently usable.
         await reachable(page.locator('main button').last());
