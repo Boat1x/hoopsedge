@@ -50,10 +50,20 @@ pytest
 | Page | What it does |
 |---|---|
 | Board | Tonight's games on an LED board: the model's spread, total and win chance in amber, the book's line in white, who's out |
-| Game | Fair lines for every player and stat; a slip that prices any same-game parlay from 4,000 simulated games (correlation kept, legs blended with market prices where there are any), EV against your book's price, Kelly stake from your bankroll, one tap to log it |
-| Picks | Straight bets that clear the 2% edge floor (most nights: none), the model's parlays, and every priced line with model / market / blended chances |
+| Game | Game lines, then every player and stat with DraftKings' line and prices where it posts one (the model's fair line where it doesn't), the blended over chance and the better side's edge; sort by edge |
+| Picks | Bets that clear the 2% edge floor, the model's parlays (one tap loads them into the slip), and the slate's best-priced lines |
+| Ask | Parlay builder (legs, price range, props or game lines, same game or not), plus a chat that answers only with the app's numbers (needs `ANTHROPIC_API_KEY`) |
 | Bets | Your record, profit, ROI and closing-line value; the group leaderboard |
 | You | Bankroll and Kelly fraction, groups and their invite links |
+
+**The slip** follows you across pages. Add legs from any game: legs from the
+same game are priced together from that game's simulated games (correlation
+kept), different games multiply. It shows the hit chance, fair price, a verdict
+at your book's price, the Kelly stake, and Place it: DraftKings game lines open
+straight into DraftKings' bet slip (links from ESPN's feed), props open the
+game's DraftKings page, and FanDuel, Novig, Kalshi and Polymarket open their NBA
+boards. No book lets another app place a bet, so you confirm there. Log the bet
+afterwards and it settles the next morning.
 
 Getting people in: accounts are created only with a code. A group's invite
 link (`/join?code=...`, under You) creates the account and puts it in that
@@ -107,8 +117,14 @@ prop picks and prop CLV.
 |---|---|
 | Box scores, schedules (2018-19 to now) | sportsdataverse open data (GitHub releases of ESPN data) |
 | Historical open/close lines, up to 17 books | ESPN core odds API (`sports.core.api.espn.com`) |
-| Injury report | ESPN injuries feed |
-| Live odds, every US book, player props | The Odds API (paid key; historical props need a paid plan) |
+| Player props, open and latest, every book ESPN carries (2022-23 to now) | ESPN core odds API `.../odds/{book}/propBets` (`hoopsedge props-history`) |
+| Live DraftKings props and bet-slip links | ESPN core odds API (free) |
+| Injury report | ESPN injuries feed (the note's probable/questionable/doubtful is read too) |
+| Other books' live odds | The Odds API (optional paid key) |
+
+Not used, on purpose: NBA.com data (its terms bar use "in connection with any
+gambling activity"), Basketball-Reference (its terms bar machine-learning use)
+and Rotowire.
 
 ## The model, briefly
 
@@ -155,18 +171,39 @@ prop picks and prop CLV.
 * **Props:** MAE beats a last-10 average for points (4.44 vs 4.72), rebounds, assists and PRA (5.78 vs 6.26);
   threes are a wash. 50% / 80% intervals hold the real line 48-50% / 78-80% of the time.
 * **Minutes:** MAE 4.65 vs 5.51 for a recent-average baseline.
-* **SGP structure:** star points + game over hits 28.7% vs a model joint of 28.2%; multiplying the legs as if
-  unrelated says 24.6%. The model overstates how much teammates compete (lift 0.95 vs 1.01 actual).
+* **SGP structure:** star points + game over hits 28.5% vs a model joint of 27.9%; multiplying the legs as if
+  unrelated says 24.3%. Teammates' points: lift 0.97 simulated vs 1.01 actual (0.95 before starters' minutes
+  were made to move together). A star's points + assists is overstated (1.12 vs 1.04).
+
+### Player props against real prices (`python scripts/props_report.py`)
+
+3.3M prop prices from ESPN's feed: Caesars, DraftKings, MGM, PointsBet, SugarHouse and ESPN BET, open and
+latest. The latest line is stamped after the game for every historical prop and lines that moved often
+moved in-game (a rebounds line from 10.5 to 27.5 that lands within a rebound of the result), so the
+benchmark is the opening price. ESPN BET's 2024-25 and 2025-26 feeds have scrambled over/under order and are
+left out. Honest test: games with no new absences or returns, blend weights fit only on earlier seasons.
+
+| Flat bets at the opening price, edge 2%+ | Bets | ROI |
+|---|---|---|
+| All stats | 9,940 | +7.3% (95% CI 5.2 to 9.4) |
+| Rebounds / assists / steals / turnovers | 3,391 / 1,330 / 663 / 468 | +12.6% / +9.4% / +9.6% / +22.4% |
+| Points / threes | 1,567 / 248 | +1.5% / +10.9% (both CIs include zero) |
+| Blocks | 2,182 | -1.8% (weight set to zero) |
+
+About three bets in four are unders. DraftKings alone in 2025-26 and 2026-27 (the live book) is about 700
+bets and roughly break-even: it is the sharpest book in the data. Live weights are fit on DraftKings quiet
+games and shrunk by sample size (`reports/props_weights.json`): rebounds 0.37, steals and turnovers 0.28,
+assists 0.20, points 0.17, threes 0.15, blocks and the combos 0.
 
 ## What the backtest can and can't tell you
 
 Game lines are scored against the consensus closing line, the hardest
-benchmark there is. Player props are scored on accuracy, distribution
-calibration (PIT) and against a naive last-10-game line, because there is no
-free history of sportsbook prop prices. The tracker fixes that going forward:
-every prop the slate prices is logged with the market price, so after a few
-weeks of `slate` + `settle` you can fit the prop blend weight on your own data
-(or buy The Odds API historical plan and run `OddsAPI.historical_event_odds`).
+benchmark there is. Player props are scored against every book's opening
+price (above). Live picks are priced at DraftKings around 10:45 ET and 5:15 PM
+ET, after the open and sharper than it, so expect smaller edges live than in
+the backtest. Prices at those times aren't in the free data; The Odds API's
+historical plan has 5-minute snapshots and would let the backtest bet at the
+same times the app does.
 
 Lineup assumption: the backtest knows who dressed (as you would at tip after
 inactives are announced). It does not know starters or minutes.
@@ -176,10 +213,8 @@ features, ratings, the minutes model and the simulator calibration use only
 earlier games (checked by scrambling every box score on and after a date and
 recomputing). It raised these caveats, with measured sizes:
 
-* The minutes model reads the game's closing spread (blowout risk), so the
-  opening-line test sees the close through that one feature. Swapping in the
-  opening spread moves projected margins 0.03 points on average, against the
-  line move, so if anything it understates spread CLV.
+* The minutes model used to read the game's closing spread (blowout risk). It
+  no longer does; the numbers above are from the run without it.
 * The no-lineup-news subset is chosen with tip-time information (a questionable
   player who ends up playing stays in). In the 75 games where no rotation player
   had missed a game the previous week, which is knowable at the open, the edge
@@ -190,7 +225,7 @@ recomputing). It raised these caveats, with measured sizes:
   all scored seasons. The weights are 0.00 to 0.18 either way and move log loss
   by about 0.0002.
 * All-Star weekend exhibitions (16 games) were in the data and fed the fits.
-  They're filtered out now; the numbers above predate that fix.
+  They're filtered out now.
 
 ## Layout
 
@@ -211,9 +246,10 @@ tests/                    pricing math, simulator invariants, parsers, sim packs
 
 ## What's next
 
-1. Let the daily runs settle a few weeks of priced legs, then refit the blend weights on your own data.
-2. Add `ODDS_API_KEY` for player-prop prices (the biggest gap: props are where the model is best calibrated).
-3. Model upgrades with the best expected payoff: lineup-level RAPM from play-by-play, late-scratch re-runs,
-   starter and minutes news ingestion.
+1. Let the daily runs settle a few weeks of priced DraftKings props, then refit the prop weights on prices
+   taken at the app's own run times.
+2. The Odds API historical plan (one month) to backtest at 10:45 and 5:15 prices and add a line-movement feature.
+3. Starting lineups and minutes restrictions closer to tip (a late re-run when lineups post); stints from
+   ESPN play-by-play for rotation features.
 
 Bet responsibly: the stake caps are deliberate. Even a real edge loses for weeks at a time.

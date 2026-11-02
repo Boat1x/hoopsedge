@@ -61,6 +61,23 @@ def todays_games(date: pd.Timestamp) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+_DESIGNATIONS = [
+    ("out", re.compile(r"\b(ruled out|listed as out|will not play|won't play|is out|out for|remains out|sidelined)\b", re.I)),
+    ("doubtful", re.compile(r"\bdoubtful\b", re.I)),
+    ("questionable", re.compile(r"\b(questionable|game-time decision|gtd)\b", re.I)),
+    ("probable", re.compile(r"\b(probable|expected to play|will play|available|cleared to play)\b", re.I)),
+]
+
+
+def designation(comment: str) -> str:
+    """The official-style designation in an injury note ("is listed as probable
+    for Monday's game..."): ESPN's status field only says Day-To-Day or Out."""
+    for name, pat in _DESIGNATIONS:
+        if pat.search(comment or ""):
+            return name
+    return ""
+
+
 def injury_table() -> pd.DataFrame:
     inj = espn.injuries()
     rows = []
@@ -73,9 +90,10 @@ def injury_table() -> pd.DataFrame:
                 if m:
                     aid = m.group(1)
                     break
+            comment = it.get("shortComment", "") or ""
             rows.append({"team_name": team.get("displayName"), "athlete_id": aid, "name": ath.get("displayName"),
-                         "status": str(it.get("status", "")).strip(), "comment": it.get("shortComment", ""),
-                         "updated": it.get("date")})
+                         "status": str(it.get("status", "")).strip(), "comment": comment,
+                         "designation": designation(comment), "updated": it.get("date")})
     return pd.DataFrame(rows)
 
 
@@ -88,7 +106,9 @@ def projected_rows(games_today: pd.DataFrame, pg: pd.DataFrame, inj: pd.DataFram
     if len(inj):
         for r in inj.itertuples(index=False):
             if r.athlete_id:
-                status[str(r.athlete_id)] = (r.status, r.comment)
+                desig = getattr(r, "designation", "") or ""
+                label = r.status if not desig or desig in r.status.lower() else f"{r.status} ({desig})"
+                status[str(r.athlete_id)] = (label, r.comment)
     rows, notes = [], []
     for g in games_today.itertuples(index=False):
         for team, opp, home in ((g.home_id, g.away_id, True), (g.away_id, g.home_id, False)):

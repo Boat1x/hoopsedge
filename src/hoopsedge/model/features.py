@@ -74,6 +74,11 @@ def player_features(pg: pd.DataFrame) -> pd.DataFrame:
         lambda s: s.astype(float).shift().rolling(5, min_periods=1).mean())
     d["started_last"] = d.groupby("athlete_id", sort=False)["starter"].shift().astype(float)
     d["n_dressed_prev"] = d.groupby("athlete_id", sort=False).cumcount()
+    # this season only: early in a season the long averages are mostly last
+    # season, which misses new roles (a bench player now starting 30 minutes)
+    gs = d.groupby(["athlete_id", "season"], sort=False)
+    d["min_cur_ewm3"] = gs["minutes"].transform(lambda s: s.shift().ewm(halflife=3, min_periods=1).mean())
+    d["starts_cur"] = gs["starter"].transform(lambda s: s.astype(float).shift().expanding().mean())
     # season-to-date average minutes (previous games this season)
     g = d.groupby(["athlete_id", "season"], sort=False)["minutes"]
     d["min_season"] = (g.cumsum() - d["minutes"]) / g.cumcount().replace(0, np.nan)
@@ -81,7 +86,8 @@ def player_features(pg: pd.DataFrame) -> pd.DataFrame:
     d["prev_date"] = d.groupby("athlete_id", sort=False)["date"].shift()
     d["prev_team"] = d.groupby("athlete_id", sort=False)["team_id"].shift()
     cols = ["min_ewm4", "min_ewm12", "min_ewm12_post", "min_last", "starts_last5", "started_last",
-            "n_dressed_prev", "min_season", "season_games_prev", "prev_date", "prev_team"]
+            "n_dressed_prev", "min_season", "season_games_prev", "prev_date", "prev_team", "min_cur_ewm3",
+            "starts_cur"]
     df = df.merge(d[["game_id", "athlete_id"] + cols], on=["game_id", "athlete_id"], how="left")
     df["days_rest"] = (df["date"] - df["prev_date"]).dt.days
     df["new_team"] = (df["prev_team"].notna() & (df["prev_team"] != df["team_id"])).astype(float)
@@ -202,6 +208,11 @@ def minutes_frame(pf: pd.DataFrame, absences: pd.DataFrame, games: pd.DataFrame,
     m["budget_ratio"] = 240.0 / tot.clip(lower=120)
     m["team_rank_min"] = m.groupby(["game_id", "team_id"])["min_ewm12_f"].rank(ascending=False, method="first")
     m["n_dressed"] = m.groupby(["game_id", "team_id"])["athlete_id"].transform("size")
+    # the same budget and rotation order by this season's minutes (falls back to the long average)
+    m["min_cur_f"] = m["min_cur_ewm3"].fillna(m["min_ewm12_f"])
+    tot_cur = m.groupby(["game_id", "team_id"])["min_cur_f"].transform("sum")
+    m["budget_ratio_cur"] = 240.0 / tot_cur.clip(lower=120)
+    m["team_rank_cur"] = m.groupby(["game_id", "team_id"])["min_cur_f"].rank(ascending=False, method="first")
     # schedule
     g = games[["game_id", "date", "home_id", "away_id", "season_type"]].copy()
     m["playoffs"] = (m["season_type"] == "playoffs").astype(float)
