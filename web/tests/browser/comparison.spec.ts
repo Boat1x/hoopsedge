@@ -84,7 +84,9 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
-      await page.clock.install({ time: new Date(NOW) });
+      // Installation takes measurable time on hosted runners. Start earlier so
+      // pauseAt never attempts to move an already-running clock into the past.
+      await page.clock.install({ time: new Date(Date.parse(NOW) - 3_600_000) });
       await page.clock.pauseAt(new Date(NOW));
       // No test may contact a paid provider or production backend.
       await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
@@ -202,7 +204,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
 }
 
 test("quote expiry and the production time gate stay active in the fixed-clock fixture", async ({ page }) => {
-  await page.clock.install({ time: new Date(NOW) });
+  await page.clock.install({ time: new Date(Date.parse(NOW) - 3_600_000) });
   await page.clock.pauseAt(new Date(NOW));
   await page.goto(URL);
   const first = page.locator('details').first();
