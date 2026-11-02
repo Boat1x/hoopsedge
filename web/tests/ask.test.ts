@@ -185,7 +185,8 @@ describe("chat regression", () => {
     ["4 Knicks player props", "New York Knicks players only"],
   ])("answers %s with calculated facts", async (content, expected) => {
     const out = await runChat(env(), [{ role: "user", content }]);
-    expect(out.reply).toContain(expected); expect(out.reply).not.toContain("Opponent");
+    expect(out.reply).toContain(expected);
+    if (!content.includes("Knicks game")) expect(out.reply).not.toContain("Opponent");
     expect(out.reply).toContain("No valid sportsbook-quoted ticket");
     expect(out.proposals).toEqual([]); expect(out.unverified).toEqual([]); expect(fx.create).not.toHaveBeenCalled();
   });

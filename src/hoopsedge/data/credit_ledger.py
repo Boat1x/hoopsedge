@@ -20,9 +20,13 @@ class BudgetExceeded(RuntimeError):
 
 
 class LocalLedger:
-    def __init__(self, directory: Path, budget: int):
-        self.directory, self.budget = directory, min(budget, 6100)
-        self.db = sqlite3.connect(directory / "credit-ledger.sqlite", timeout=30)
+    def __init__(self, directory: Path, budget: int, *, scope: str = "pilot", daily_cap: int | None = None):
+        import re
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", scope): raise ValueError("Invalid budget scope")
+        self.directory, self.budget = directory, min(budget, 6100) if scope == "pilot" else budget
+        self.daily_cap = daily_cap
+        directory.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(directory / ("credit-ledger.sqlite" if scope == "pilot" else f"credit-ledger-{scope}.sqlite"), timeout=30)
         self.db.execute("CREATE TABLE IF NOT EXISTS attempts (request TEXT PRIMARY KEY, reserved INTEGER NOT NULL)")
         self.db.commit()
 
@@ -31,12 +35,17 @@ class LocalLedger:
         return self.db.execute("SELECT COALESCE(SUM(reserved),0) FROM attempts").fetchone()[0]
 
     def reserve(self, key: str, cost: int):
+        if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
         try:
             self.db.execute("BEGIN IMMEDIATE")
             if self.db.execute("SELECT 1 FROM attempts WHERE request=?", (key,)).fetchone():
                 raise BudgetExceeded("An uncached attempt is already reserved; refusing an ambiguous paid retry")
             if self.reserved + cost > self.budget:
                 raise BudgetExceeded("Pilot lifetime credit cap reached")
+            day = key.split("/")[0]
+            used_today = self.db.execute("SELECT COALESCE(SUM(reserved),0) FROM attempts WHERE request LIKE ?", (day + "/%",)).fetchone()[0]
+            if self.daily_cap is not None and used_today + cost > self.daily_cap:
+                raise BudgetExceeded("Daily refresh credit cap reached")
             self.db.execute("INSERT INTO attempts VALUES (?,?)", (key, cost))
             self.db.commit()
         except Exception:
@@ -48,17 +57,27 @@ class LocalLedger:
         return f.read_bytes() if f.exists() else None
 
     def archive(self, key: str, blob: bytes):
-        (self.directory / key).write_bytes(blob)
+        path = self.directory / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if path.read_bytes() != blob: raise RuntimeError("Immutable response differs")
+            return
+        with path.open("xb") as f: f.write(blob)
 
 
 class GitHubLedger:
     """A fixed private data branch, with each paid reservation committed first."""
-    def __init__(self, repo: str, branch: str, budget: int):
+    def __init__(self, repo: str, branch: str, budget: int, *, scope: str = "pilot", daily_cap: int | None = None):
+        import re
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", scope): raise ValueError("Invalid budget scope")
         token = os.environ.get("GH_TOKEN", "")
         if not token:
             raise RuntimeError("Durable pilot ledger requires GH_TOKEN")
         self.base = f"https://api.github.com/repos/{repo}/contents"
-        self.branch, self.budget = branch, min(budget, 6100)
+        self.branch, self.budget = branch, min(budget, 6100) if scope == "pilot" else budget
+        self.budget_path = "budget.json" if scope == "pilot" else f"budgets/{scope}.json"
+        self.raw_prefix = "raw" if scope == "pilot" else f"raw/{scope}"
+        self.daily_cap = daily_cap
         self.client = httpx.Client(headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}, timeout=30)
 
     def read(self, path):
@@ -80,19 +99,23 @@ class GitHubLedger:
 
     @property
     def reserved(self):
-        raw, _ = self.read("budget.json")
+        raw, _ = self.read(self.budget_path)
         return sum(json.loads(raw).values()) if raw else 0
 
     def reserve(self, key, cost):
+        if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
         for _ in range(3):  # retries only the CAS, never the paid provider request
-            raw, sha = self.read("budget.json")
+            raw, sha = self.read(self.budget_path)
             ledger = json.loads(raw) if raw else {}
             if key in ledger:
                 raise BudgetExceeded("An uncached attempt is already reserved; refusing an ambiguous paid retry")
             if sum(ledger.values()) + cost > self.budget:
                 raise BudgetExceeded("Pilot lifetime credit cap reached")
+            day = key.split("/")[0]
+            if self.daily_cap is not None and sum(v for k, v in ledger.items() if k.startswith(day + "/")) + cost > self.daily_cap:
+                raise BudgetExceeded("Daily refresh credit cap reached")
             ledger[key] = cost
-            r = self.write("budget.json", json.dumps(ledger, sort_keys=True).encode(), sha)
+            r = self.write(self.budget_path, json.dumps(ledger, sort_keys=True).encode(), sha)
             if r.status_code in (200, 201):
                 return
             if r.status_code != 409:
@@ -100,14 +123,14 @@ class GitHubLedger:
         raise RuntimeError("Pilot reservation contention; no paid request made")
 
     def cached(self, key):
-        return self.read(f"raw/{key}")[0]
+        return self.read(f"{self.raw_prefix}/{key}")[0]
 
     def archive(self, key, blob):
-        prior, _ = self.read(f"raw/{key}")
+        prior, _ = self.read(f"{self.raw_prefix}/{key}")
         if prior is not None:
             if prior != blob:
                 raise RuntimeError("Immutable historical response already exists with different bytes")
             return
-        r = self.write(f"raw/{key}", blob)
+        r = self.write(f"{self.raw_prefix}/{key}", blob)
         if r.status_code not in (200, 201):
             raise RuntimeError(f"Historical archive failed ({r.status_code}); reservation retained")

@@ -13,9 +13,8 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   if (!slip || slip.date !== pick.slate_date) return null;
   const leg = legFromPick(pick, teams);
   const on = slip.has(leg);
-  if (!on && (pick.extra || pick.source_run) && !freshQuote(pick.quoted_at, slip.now)) {
-    return <button type="button" className="add" disabled title="The source quote is stale or has no timestamp. Refresh prices.">Stale</button>;
-  }
+  const fresh = freshQuote(pick.quoted_at, slip.now);
+  if (!on && pick.estimate_status === "invalidated") return <button type="button" className="add" disabled>Recompute needed</button>;
   if (!on && slip.started(pick.game_id)) {
     return (
       <button type="button" className="add" disabled title="Pricing closes two minutes before tip-off.">
@@ -25,7 +24,7 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   }
   return (
     <button type="button" className="add" aria-pressed={on} onClick={() => slip.toggle(leg, teams, pick)}>
-      {on ? "In slip" : "Add"}
+      {on ? "In slip" : fresh ? "Add candidate" : "Analyze line"}
     </button>
   );
 }

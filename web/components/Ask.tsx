@@ -118,7 +118,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       setOut({
         parlays: j.parlays ?? [],
         near_misses: j.near_misses ?? [],
-        candidates: j.target ? [] : j.candidates ?? [],
+        candidates: j.candidates ?? [],
         note: j.note ?? "",
         targetSummary: j.target ? targetSummary(j.target) : null,
         mode: sameGame,
@@ -188,7 +188,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           )}
           {out.candidates.length > 0 && (
             <>
-              <h3 className="built-sub">Candidates requiring a full-ticket quote</h3>
+              <h3 className="built-sub">Research candidates · payout unverified</h3>
               <p className="hint">
                 Books price same-game parlays their own way and the app doesn&rsquo;t have that price, so these aren&rsquo;t
                 recommendations. Typed prices are unverified; no executable EV or stake is shown for an unverified ticket.
@@ -270,7 +270,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
       </div>
       {canLoad && (
         <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
-          Put in slip to check {p.book}&rsquo;s price
+          Explore in slip
         </button>
       )}
     </article>

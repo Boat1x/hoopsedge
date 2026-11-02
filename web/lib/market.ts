@@ -8,6 +8,8 @@ export interface Offer {
   fetched_at: string;
   estimated_ev: number;
   link: string | null;
+  prediction_run_id?: string;
+  quote_snapshot_id?: string;
 }
 
 export interface MarketDetail {
@@ -17,6 +19,9 @@ export interface MarketDetail {
   uncertainty: string;
   model_sampling_interval: [number, number];
   offers: Offer[];
+  prediction_run_id?: string;
+  quote_snapshot_id?: string;
+  estimate_status?: string;
 }
 
 export function marketKey(p: Pick): string {

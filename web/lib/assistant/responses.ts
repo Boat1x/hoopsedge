@@ -17,7 +17,7 @@ export function renderBuild(out: Awaited<ReturnType<typeof buildParlays>>): stri
     parts.push(`${p.recommended ? "Verified ticket" : "Verified ticket for research; calibration or edge requirements not met"} at ${p.book}:\n\n${p.legs.map((l) => `- ${l}`).join("\n")}\n\nEstimated joint hit probability: ${pct(p.hit_chance, 2)}. Model fair odds under known settlement rules: ${american(p.fair_price)}. Full-ticket sportsbook quote: ${american(p.book_price)}. Calculated EV under the quote's refund rules: ${signedPct(p.ev_per_dollar)}. Quote expires ${p.quote_expires_at}.`);
   }
   // Never present an unquoted combination as satisfying a requested payout.
-  if (!out.target) for (const p of out.candidates.slice(0, 3)) {
+  for (const p of out.candidates.slice(0, 3)) {
     parts.push(`Candidate only — full-ticket quote required (${p.book} markets):\n\n${p.legs.map((l) => `- ${l}`).join("\n")}\n\nEstimated joint hit probability: ${pct(p.hit_chance, 2)}. Model-only joint probability: ${pct(p.model_alone_chance, 2)}. Model fair odds under known settlement rules: ${american(p.fair_price)}. Payout match is unverified; no executable EV or stake recommendation.`);
   }
   return parts.join("\n\n");

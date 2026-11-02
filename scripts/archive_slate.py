@@ -9,10 +9,14 @@ import tarfile
 
 from hoopsedge.config import PATHS
 from hoopsedge.data.credit_ledger import GitHubLedger
+from hoopsedge.live.records import seal_record, digest, verify_record
 
 date = sys.argv[1]
 root = PATHS.reports / "slates" / date
 meta = json.loads((root / "slate.json").read_text())
+seal_record(root, PATHS.root / "config" / "paper_policy_v1.json")
+verify_record(root)
+meta["record_manifest"] = {"path": "record_manifest.json", "sha256": digest((root / "record_manifest.json").read_bytes()), "schema": 1}
 run_id = os.environ["GITHUB_RUN_ID"]
 repo = os.environ["GITHUB_REPOSITORY"]
 buffer = io.BytesIO()

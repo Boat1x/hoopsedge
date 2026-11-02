@@ -829,6 +829,7 @@ label.field {
 }
 
 input[type="text"],
+input[type="search"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -1625,6 +1626,44 @@ main.with-slip {
 .bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
 .bubble ul, .bubble ol { padding-left: 1.4rem; }
 /* Exact-line sportsbook comparison remains scrollable on narrow screens. */
-.quote-comparison { border-bottom: 1px solid #343434; padding: 14px 0; min-width: 0; }
-.quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }
-.quote-comparison table { min-width: 600px; }
+.market-comparison, .workbench { min-width: 0; max-width: 100%; }
+.comparison-toolbar { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; margin: 1.25rem 0 .75rem; }
+.comparison-search { flex: 1 1 18rem; min-width: 0; }
+.refresh-quotes { display: grid; gap: .5rem; flex: 1 1 14rem; justify-items: start; padding-top: 1.5rem; }
+.refresh-quotes p { max-width: 38ch; }
+.comparison-count { margin-bottom: .75rem; }
+.quote-comparison { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--raised); margin: .5rem 0; min-width: 0; overflow: hidden; }
+.quote-comparison summary { cursor: pointer; display: flex; align-items: center; gap: .75rem; padding: 1rem; line-height: 1.5; }
+.quote-comparison summary::before { content: "+"; font-weight: 700; color: var(--edge); }
+.quote-comparison[open] summary::before { content: "−"; }
+.comparison-market { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.comparison-market > span { display: block; font-weight: 400; color: var(--ink-2); font-size: .875rem; }
+.quote-badge { font-size: .8125rem; font-weight: 600; padding: .25rem .5rem; border-radius: var(--r-sm); background: var(--edge-wash); color: var(--edge); }
+.quote-badge.expired { color: var(--ink-2); background: var(--sunk); }
+.comparison-body { padding: 0 1rem 1rem; min-width: 0; display: grid; gap: .875rem; }
+.comparison-estimates { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; font-size: .875rem; color: var(--ink-2); }
+.comparison-estimates b { display: block; color: var(--ink); font-size: 1rem; }
+.comparison-table { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); overscroll-behavior-x: contain; }
+.comparison-table table { min-width: 44rem; width: 100%; }
+.comparison-table .data td, .comparison-table .data th { padding: .75rem; vertical-align: middle; }
+.quote-meta { display: block; color: var(--ink-2); font-size: .75rem; margin-top: .25rem; white-space: nowrap; }
+.quote-actions { display: grid; justify-items: start; gap: .5rem; min-width: 10rem; }
+.quote-actions .btn { min-height: 2.5rem; white-space: nowrap; }
+.venue-action { min-height: 2rem; display: inline-flex; align-items: center; font-size: .8125rem; text-underline-offset: .2rem; }
+.analysis-banner { border-left: 3px solid var(--edge); background: var(--edge-wash); padding: 1rem; display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+.analysis-banner p { color: var(--ink-2); font-size: .875rem; }
+@media (min-width: 1000px) {
+  .slip-expanded main.with-slip { max-width: 1560px; padding-right: 440px; }
+}
+@media (max-width: 999px) {
+  .gslip.open { max-height: 55dvh; }
+  .slip-expanded main.with-slip { padding-bottom: calc(55dvh + var(--tabbar-h) + 2rem); }
+  .slip-expanded { scroll-padding-bottom: calc(55dvh + var(--tabbar-h)); }
+}
+@media (max-width: 480px) {
+  .quote-comparison summary { flex-wrap: wrap; padding: .75rem; }
+  .comparison-market { flex-basis: calc(100% - 2rem); }
+  .quote-badge { margin-left: 1.5rem; }
+  .comparison-body { padding: 0 .75rem .75rem; }
+  .refresh-quotes { padding-top: 0; }
+}

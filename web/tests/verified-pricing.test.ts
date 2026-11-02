@@ -43,11 +43,13 @@ describe("verified pricing boundaries", () => {
     expect(() => priceSlip([leg, { ...leg, game_id: "other" }], new Map([[gid, { ...pack, run: "a" }], ["other", { ...pack, gameId: "other", run: "b" }]]), new Map(), {})).toThrow(/different model runs/);
   });
 
-  it("rejects vanished venue quotes and unknown source timestamps", async () => {
+  it("preserves model analysis but rejects vanished quotes and unknown timestamps for EV", async () => {
     const pack = await load();
-    expect(() => priceSlip([{ ...leg, book: "Missing" }], new Map([[gid, pack]]), new Map(), {})).toThrow(/no longer/);
+    const unquoted = priceSlip([{ ...leg, book: "Missing" }], new Map([[gid, pack]]), new Map(), {});
+    expect(unquoted.pHit).toBeGreaterThan(0);
+    expect(unquoted.quoteEligible).toEqual([false]);
     const row = { ...leg, source_run: "a", price: 150 } as unknown as Pick;
-    expect(() => priceSlip([leg], new Map([[gid, { ...pack, run: "a" }]]), new Map([[gid, [row]]]), {})).toThrow(/timestamp/);
+    expect(priceSlip([leg], new Map([[gid, { ...pack, run: "a" }]]), new Map([[gid, [row]]]), {}).quoteEligible).toEqual([false]);
   });
 
   it("keeps the selected sportsbook's exact price", () => {

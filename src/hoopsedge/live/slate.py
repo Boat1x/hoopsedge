@@ -279,7 +279,11 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
     ev_map = {eid: gid for eid, gid in ev_map.items() if gid in sims and
               pd.to_datetime(starts.loc[gid], utc=True) > pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2)}
     fetched_at = pd.Timestamp.now(tz="UTC").isoformat()
-    frames = [flatten(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
+    def frame(payload):
+        df = flatten(payload)
+        df["fetched_at"] = getattr(api, "last_received_at", None) or fetched_at
+        return df
+    frames = [frame(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
     floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
     for eid, gid in ev_map.items():
         if pd.to_datetime(starts.loc[gid], utc=True) <= pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2):
@@ -287,7 +291,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
         left = api.quota.remaining
         if left is None or left < floor + len(LIVE_PROP_MARKETS):
             break
-        frames.append(flatten(api.event_odds(eid, LIVE_PROP_MARKETS)))
+        frames.append(frame(api.event_odds(eid, LIVE_PROP_MARKETS)))
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     if df.empty:
         return [], api.quota.remaining, 0
@@ -336,7 +340,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
                               selections[r.outcome], None if market == "h2h" else float(point), float(r.price),
                               stat=stat, player_id=pid, player_name=pname,
                               book=BOOK_NAMES.get(book, text_value("book_title") or book), book_key=book,
-                              quoted_at=text_value("last_update"), fetched_at=fetched_at,
+                              quoted_at=text_value("last_update"), fetched_at=text_value("fetched_at"),
                               link=text_value("link"), source_id=text_value("source_id"), source_event_id=text_value("event_id"),
                               source_market=market, source_outcome=r.outcome)
                     out.append((leg, pm.get(r.outcome)))
@@ -455,7 +459,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     latest = pg.loc[(pg["status"] == "played") & (pg["date"] < d), "date"].max()
     stale_days = int((d - latest).days)
 
+    inputs_requested_at = pd.Timestamp.now(tz="UTC").isoformat()
     inj = injury_table()
+    inputs_received_at = pd.Timestamp.now(tz="UTC").isoformat()
     proj, notes = projected_rows(today, pg, inj, season)
     pg_ext = pd.concat([pg[pg["date"] < d], proj], ignore_index=True)
     g_ext = pd.concat([games[games["date"] < d],
@@ -508,6 +514,8 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                                 float(ar["team_b2b"].iloc[0] or 0), n_sims, rng, adj=adj)
         res = simulate(gi, params, n_sims, rng)
         sims[g.game_id] = res
+        from .records import write_decision_pack
+        write_decision_pack(out_dir, res, g.home_abbr, g.away_abbr, lines_at.isoformat())
         (out_dir / "sims" / f"{g.game_id}.bin.gz").write_bytes(
             simpack.encode(res, g.home_abbr, g.away_abbr, run=lines_at.isoformat()))
         m, t = res.margin, res.total
@@ -562,11 +570,20 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     from ..pricing.market import price_quotes
     weights = _blend_weights()
     picks, n_wrong = price_quotes(legs, sims, weights, policy)
-    # Valid decision-time calibration and a real ticket quote are prerequisites
-    # for recommendations. Existing retrospective fits do not establish either.
+    # Research candidates are persisted in all_priced regardless of recommendation
+    # status. Singles require their own exact quote, not a parlay quote. Global
+    # recommendations remain disabled until prospective calibration is validated.
     straight, parlays, sgps = [], [], []
+    from .remote import model_version
+    from .records import digest, canonical
+    quote_snapshot_id = digest(canonical(sorted(f.name for f in (out_dir / "raw_odds").glob("*.json"))))
+    for p in picks:
+        p.extra.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id, estimate_status="compatible")
+        for offer in p.extra["offers"]:
+            offer.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id)
     (out_dir / "run_inputs.json").write_text(json.dumps({
         "run": lines_at.isoformat(), "seed": seed, "n_sims": n_sims,
+        "inputs_requested_at": inputs_requested_at, "inputs_received_at": inputs_received_at,
         "data_through": str(latest.date()), "weights": weights,
         "games": today.to_dict("records"), "injuries": inj.to_dict("records"),
         "projected_roster": proj.to_dict("records")}, default=str))
@@ -591,10 +608,16 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
-            "recommendation_status": "unvalidated_live_calibration",
+            "recommendation_status": "disabled_unvalidated", "analysis_status": "research_available",
+            "prediction_run_id": lines_at.isoformat(), "quote_snapshot_id": quote_snapshot_id,
+            "quote_fetched_at": pd.Timestamp.now(tz="UTC").isoformat(), "model_version": model_version(),
+            "code_commit": os.environ.get("GITHUB_SHA"), "estimates_invalidated": {},
             "quote_max_age_seconds": 1200, "n_source_quotes": len(legs),
             "books": sorted({leg.book for leg, _ in legs if leg.book}),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
     (out_dir / "slate.json").write_text(json.dumps(meta, indent=2))
+    from ..backtest.forward import candidate_rows
+    paper = candidate_rows(picks, meta, json.loads((out_dir / "run_inputs.json").read_text()))
+    (out_dir / "paper_candidates.jsonl").write_text("".join(json.dumps(r, default=str, allow_nan=False) + "\n" for r in paper))
     return SlateResult(date=d, projections=projections, props_fair=props_fair, picks=picks_df,
                        parlays=[p.as_dict() for p in parlays], sgps=[p.as_dict() for p in sgps], notes=notes, meta=meta)

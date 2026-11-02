@@ -1,0 +1,16 @@
+{
+  "approved": false,
+  "approval_reference": null,
+  "budget_id": "refresh-awaiting-approval",
+  "period_start": null,
+  "period_end": null,
+  "approved_credits": 0,
+  "daily_cap": 0,
+  "account_reserve": 4000,
+  "interval_minutes": 15,
+  "pregame_window_minutes": 90,
+  "material_check_max_age_seconds": 300,
+  "max_games_per_day": 2,
+  "markets": ["player_points", "player_rebounds", "player_assists"],
+  "game_ids_by_date": {}
+}

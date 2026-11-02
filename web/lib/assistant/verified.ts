@@ -9,7 +9,7 @@ export function verifiedAnswer(results: VerifiedToolResult[]): string {
   if (!last) return "I need current model calculations before stating a probability, price, return, or stake. Ask me to compare a player market or analyze your slip.";
   const data = last.data as Record<string, unknown>;
   if (last.name === "price_parlay" || last.name === "my_slip") {
-    if (!num(data.hit_chance)) return "This ticket cannot be fully priced. Every leg needs matching simulations and a current market.";
+    if (!num(data.hit_chance)) return "This ticket cannot be analyzed. Every leg needs compatible simulations and complete model inputs.";
     return [
       `Model-estimated hit chance: ${pct(data.hit_chance, 1)}.`,
       num(data.fair_price) ? `Model fair odds: ${american(data.fair_price)}.` : "Fair payout unavailable: settlement terms are missing.",
@@ -21,12 +21,12 @@ export function verifiedAnswer(results: VerifiedToolResult[]): string {
   }
   if (last.name === "find_lines") {
     const rows = Array.isArray(data.lines) ? data.lines.slice(0, 4) as Record<string, unknown>[] : [];
-    if (!rows.length) return "No qualifying bets or current matching prices were found.";
-    return "Research comparisons; no qualifying bets or recommended stakes.\n\n" + rows.map((p) =>
+    if (!rows.length) return "No current matching prices were found. Validated recommendations are not enabled.";
+    return "Research comparisons; validated recommendations are not enabled. No stake advice.\n\n" + rows.map((p) =>
       `${p.bet} — ${p.book} ${num(p.book_price) ? american(p.book_price) : "price unavailable"}; model ${num(p.model_chance) ? pct(p.model_chance, 1) : "unavailable"}; estimated EV ${num(p.ev_at_book_price) ? signedPct(p.ev_at_book_price) : "unavailable"}. Source: ${p.source}; quote ${p.quoted_at ?? "unknown"}.`
     ).join("\n");
   }
-  if (last.name === "build_parlays") return typeof data.note === "string" ? data.note : "No qualifying bets. A real ticket quote and validated calibration are required.";
+  if (last.name === "build_parlays") return typeof data.note === "string" ? data.note : "Research candidates require compatible simulations. Executable EV also requires a real ticket quote. Validated recommendations are not enabled.";
   if (last.name === "track_record") return "The historical results use tip-time roster information and cannot establish performance at earlier decision times. Recent live profitability and calibration remain unproven. The historical pilot must use inputs available at each decision time before reporting ROI.";
   if (last.name === "list_games" && Array.isArray(data.games)) return (data.games as Record<string, unknown>[]).map((g) => `${g.matchup} · ${g.tip_et} ET · ${g.can_be_priced ? "pregame" : "pricing closed"}`).join("\n");
   return "A verified calculation is not available for that request.";

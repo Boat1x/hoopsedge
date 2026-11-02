@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { logBet } from "@/app/actions";
 import { Led } from "@/components/Led";
@@ -74,9 +74,16 @@ export default function GlobalSlip() {
   const [groupId, setGroupId] = useState(s.groups[0]?.id ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  useEffect(() => {
+    document.documentElement.classList.toggle("slip-expanded", s.open);
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") s.setOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => { document.documentElement.classList.remove("slip-expanded"); window.removeEventListener("keydown", close); };
+  }, [s.open, s.setOpen]);
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
+    if (legs.some((l) => s.invalidated?.[l.game_id])) return { ok: false, error: "Material model inputs changed or could not be verified. Recompute the affected predictions before analysis." };
     // A started game's book prices are in-game; the simulation is pregame. Pricing closes two minutes before tip.
     const tipped = legs.find((l) => s.started(l.game_id));
     if (tipped) {
@@ -97,11 +104,11 @@ export default function GlobalSlip() {
       };
     }
     try {
-      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights) };
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, s.now) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
-  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started]);
+  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started, s.now, s.invalidated]);
 
   const v = priced?.ok ? priced.v : null;
   const single = legs.length === 1;
@@ -109,7 +116,7 @@ export default function GlobalSlip() {
   // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
   const fair = v?.fairDecimal != null ? decimalToAmerican(v.fairDecimal) : NaN;
   const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = single && v && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
+  const ev = single && v?.quoteEligible[0] && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
   // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
   const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
   // the worst price that still clears the floor
@@ -273,9 +280,9 @@ export default function GlobalSlip() {
                   <>
                     <div className="big">
                       <span className="k">
-                        Fair price
+                        Model fair odds
                         <br />
-                        hits {pct(v.pHit, 1)}
+                        estimated hit chance {pct(v.pHit, 1)}
                       </span>
                       <Led>{american(fair)}</Led>
                     </div>
@@ -315,8 +322,9 @@ export default function GlobalSlip() {
                       <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
                     )}
                   </label>
-                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at your entered price. ` : single ? "Enter a single-leg price for an illustrative comparison. " : "A verified full-ticket sportsbook quote is required for executable EV. Typed prices are for logging only. "}
+                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at the exact fresh market quote. ` : single ? "A fresh quote for this exact single market is required for EV; no parlay quote is needed. " : "A verified full-ticket sportsbook quote is required for executable EV. Typed prices are for logging only. "}
                     Live calibration is unvalidated. No recommended stake.</p>
+                  {!!v.quoteWarnings.length && <p className="note">Some leg quotes are stale, missing or unverified. Estimated joint probabilities remain available from the model; expired prices are excluded from calculations.</p>}
                   {!v.settlementKnown && <p className="warn">A leg may push or void. Payout and EV require the book&rsquo;s settlement rules or remaining-ticket quotes.</p>}
                   {v.games.length > 1 && <p className="hint">Across-game estimate assumes conditional independence. Possible joint chance allowing unknown shared dependence: {v.dependenceBounds.map((p) => pct(p, 1)).join(" to ")}. These are mathematical bounds, not a confidence interval.</p>}
                   <Provenance s={s} />

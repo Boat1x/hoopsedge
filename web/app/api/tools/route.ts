@@ -1,3 +1,4 @@
+import { predictionRun } from "@/lib/analysis";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState } from "@/lib/assistant/tools";
 import { getLatestSlate } from "@/lib/data";
 import { DEMO } from "@/lib/env";

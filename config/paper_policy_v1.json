@@ -1,0 +1,15 @@
+{
+  "id": "prospective-singles-v1",
+  "registered_at": "2026-11-02T23:15:00Z",
+  "status": "research_only_not_recommendations",
+  "unit": "single_market_side_at_one_book",
+  "probabilities": ["model", "market", "blended"],
+  "eligibility": "Compatible complete prediction record; fresh exact same-book two-sided quote; known tip > 2 minutes; supported non-spread market; finite model, market and blended probabilities. No EV or outcome-based selection.",
+  "horizons_minutes": [[2, 30], [30, 120], [120, 1440]],
+  "selection": "Earliest eligible snapshot in each horizon. Deduplicate by slate_date, game, market, participant, line, side, bookmaker, model_version and horizon, regardless of refresh or prediction run count.",
+  "outcomes": "Resolve using observed final stats and documented single-market settlement. Exclude pushes and voids identically from all three binary probability metrics. No fabricated or unresolved outcomes.",
+  "paper_return": "One hypothetical unit per selected single at the preserved exact quote; exclude unresolved settlement. Not a staking recommendation. No EV filter.",
+  "uncertainty": "Paired whole-slate-day bootstrap, 2000 resamples, fixed seed 7. No interval with fewer than 20 independent slate dates. Group by model_version, bookmaker, stat and horizon; also report games and days, not just rows.",
+  "parlays": "Separate analysis only. No prospective parlay performance cohort until a distinct policy and complete ticket settlement/quotes are registered.",
+  "closing_line_value": "Withheld unless separately timestamp-verified exact-line closing quotes and rules are available. No more historical downloads."
+}

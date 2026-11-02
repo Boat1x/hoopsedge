@@ -7,6 +7,7 @@ import { Led } from "@/components/Led";
 
 import { favoriteWin, hasStarted, openGameIds, outsByGame } from "@/lib/board";
 import { getGames, getLatestSlate, getStraightPicks, requireViewer } from "@/lib/data";
+import { ANALYSIS_STATUS, recommendationsEnabled } from "@/lib/analysis";
 import { american, line, pct, shortDay, signedPct, slateDay, tipTime } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 
@@ -40,7 +41,7 @@ export default async function BoardPage() {
           <span>Prices from {tipTime(slate.meta?.prices_at ?? slate.run_at)} ET</span>
           {slate.data_through && <span>Box scores through {shortDay(slate.data_through)}</span>}
           <Link href="/picks">
-            {nPicks === 0
+            {!recommendationsEnabled(slate) ? "Explore research candidates" : nPicks === 0
               ? open.size === 0 && games.length > 0
                 ? "Every game is closed for pregame pricing"
                 : "No qualifying bets"
@@ -48,6 +49,8 @@ export default async function BoardPage() {
           </Link>
         </div>
       </div>
+
+      {!recommendationsEnabled(slate) && <div className="analysis-banner"><strong>{ANALYSIS_STATUS}</strong><p>Compare exact sportsbook markets and explore candidate parlays. Estimates are unvalidated; no stakes or profitability claims. Expired quotes do not support EV calculations.</p><Link href="/picks">Browse research candidates →</Link></div>}
 
       {picks.length > 0 && (
         <section className="best-bets" aria-labelledby="best-h">
@@ -113,7 +116,7 @@ export default async function BoardPage() {
                 <span className="book">{fav?.team}</span>
               </span>
               <span className="pair num c-proj">
-                <Led tone="white">{`${g.proj_away?.toFixed(0)}-${g.proj_home?.toFixed(0)}`}</Led>
+                <Led tone="white">{`${g.proj_away?.toFixed(0) ?? "—"}-${g.proj_home?.toFixed(0) ?? "—"}`}</Led>
                 <span className="book">
                   OT {pct(g.p_ot)}
                 </span>

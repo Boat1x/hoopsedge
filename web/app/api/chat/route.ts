@@ -1,3 +1,4 @@
+import { predictionRun } from "@/lib/analysis";
 import { runChat, type ChatTurn } from "@/lib/assistant/agent";
 import { getLatestSlate, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
@@ -45,7 +46,8 @@ export async function POST(req: Request) {
         minEdge: slate.min_edge,
         slip,
         pricesAt: slate.meta?.prices_at ?? slate.run_at,
-        packRun: slate.meta?.prices_at ?? null,
+        packRun: predictionRun(slate),
+      invalidated: slate?.meta?.estimates_invalidated ?? {},
       },
       history,
     );

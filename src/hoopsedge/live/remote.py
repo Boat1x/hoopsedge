@@ -143,8 +143,8 @@ def model_version() -> str:
     return f"hoopsedge@{sha}"
 
 
-def slate_payload(date: str) -> dict:
-    d = slate_dir(date)
+def slate_payload(date: str, directory: Path | None = None) -> dict:
+    d = directory or slate_dir(date)
     if not (d / "slate.json").exists():
         raise FileNotFoundError(f"No slate at {d}; run `hoopsedge slate --date {date}` first")
     meta = json.loads((d / "slate.json").read_text())
@@ -212,7 +212,7 @@ def slate_payload(date: str) -> dict:
                             "fair_american": p["fair_american"], "offered_american": p.get("offered_american"),
                             "ev": p.get("ev"), "stake_frac": p.get("stake_frac", 0.0)})
 
-    slate = {"slate_date": meta["date"], "model_version": model_version(), "data_through": meta.get("data_through"),
+    slate = {"slate_date": meta["date"], "model_version": meta.get("model_version") or model_version(), "data_through": meta.get("data_through"),
              "n_sims": meta["n_sims"], "min_edge": meta["min_edge"], "blend_weights": meta.get("blend_weights", {}),
              "injury_notes": notes.to_dict("records") if len(notes) else [],
              "meta": {k: meta.get(k) for k in ("n_games", "n_priced_legs", "n_picks", "odds_sources",
@@ -227,7 +227,8 @@ def slate_payload(date: str) -> dict:
     # Keep the exact data, compressed, in both the slate and immutable run ledger.
     slate["meta"]["market_details_gzip"] = base64.b64encode(gzip.compress(
         json.dumps(details, allow_nan=False, separators=(",", ":")).encode(), mtime=0)).decode()
-    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive"):
+    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive",
+                "prediction_run_id", "quote_snapshot_id", "quote_fetched_at", "estimates_invalidated", "record_manifest", "analysis_status"):
         slate["meta"][key] = meta.get(key)
     inputs = d / "run_inputs.json"
     if inputs.exists():
