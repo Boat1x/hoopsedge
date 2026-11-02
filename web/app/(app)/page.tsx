@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { NoGroup } from "@/components/NoGroup";
 
+import { AddPick } from "@/components/AddToSlip";
 import { Led } from "@/components/Led";
 
 import { favoriteLine, favoriteWin, hasStarted, outsByGame } from "@/lib/board";
 import { getGames, getLatestSlate, getStraightPicks, requireViewer } from "@/lib/data";
-import { line, pct, shortDay, slateDay, tipTime } from "@/lib/format";
+import { american, line, pct, shortDay, signedPct, slateDay, tipTime } from "@/lib/format";
+import { legLabel, type Leg } from "@/lib/legs";
 
 export const metadata = { title: "Board" };
 
@@ -41,6 +43,34 @@ export default async function BoardPage() {
           </Link>
         </div>
       </div>
+
+      {picks.length > 0 && (
+        <section className="best-bets" aria-labelledby="best-h">
+          <div className="best-head">
+            <h2 id="best-h">Best bets tonight</h2>
+            <Link href="/picks">All picks</Link>
+          </div>
+          <ul>
+            {picks.slice(0, 5).map((p) => {
+              const g = games.find((x) => x.game_id === p.game_id);
+              const teams = { home: g?.home_abbr ?? "Home", away: g?.away_abbr ?? "Away" };
+              return (
+                <li key={p.id}>
+                  <span className="what">
+                    {legLabel(p as unknown as Leg, teams)}
+                    <span className="hint">
+                      {" "}
+                      {teams.away} at {teams.home}, {p.book} {american(p.price)}
+                    </span>
+                  </span>
+                  <span className="pos">{signedPct(p.ev)}</span>
+                  <AddPick pick={p} teams={teams} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="board power-on" aria-label="Tonight's games">
         <div className="board-head" aria-hidden="true">

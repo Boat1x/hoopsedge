@@ -1325,6 +1325,51 @@ main.with-slip {
   }
 }
 
+/* ------------------------------------------------------------------ best bets strip (board) */
+
+.best-bets {
+  margin-bottom: 22px;
+}
+
+.best-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.best-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.best-bets ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.best-bets li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.best-bets .what {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.best-bets .what .hint {
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
 /* ------------------------------------------------------------------ ask */
 
 .ask {
