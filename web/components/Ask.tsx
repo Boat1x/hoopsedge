@@ -173,7 +173,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           {out.targetSummary && <ReactMarkdown>{out.targetSummary}</ReactMarkdown>}
           {out.parlays.length === 0 ? (
               <p className="note">
-                No verified full-ticket quote clears the edge floor for these constraints.
+                No recommended ticket is available for these constraints.
               </p>
             ) : (
               out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)

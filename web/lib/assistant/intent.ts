@@ -16,7 +16,9 @@ export function payoutTarget(stake: number, amount: number, interpretation: Payo
     throw new Error("The stake must be positive and the total return must exceed it.");
   }
   const decimal = total / stake;
-  return { stake, total_return: total, profit: total - stake, decimal, american: decimalToAmerican(decimal), interpretation };
+  const american = decimalToAmerican(decimal);
+  if (![decimal, american].every(Number.isFinite)) throw new Error("The payout target is outside the supported numeric range.");
+  return { stake, total_return: total, profit: total - stake, decimal, american, interpretation };
 }
 export interface ParlayIntent {
   requested: boolean;

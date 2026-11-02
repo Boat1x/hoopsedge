@@ -59,6 +59,10 @@ describe("request interpretation", () => {
     expect(parseParlayIntent("Make me a 4-leg Knicks parlay, $5 to win $500").target).toMatchObject({ total_return: 505, profit: 500, decimal: 101, american: 10000 });
     expect(() => payoutTarget(0, 500, "profit")).toThrow();
   });
+  it("rejects payout targets whose derived odds overflow", () => {
+    expect(() => payoutTarget(Number.MIN_VALUE, 500, "total_return")).toThrow(/numeric range/);
+    expect(() => payoutTarget(1, 1e308, "total_return")).toThrow(/numeric range/);
+  });
   it("retains explicit odds ranges and does not interpret no as New Orleans", () => {
     expect(parseParlayIntent("Build me a 3-leg parlay under +400").odds_max).toBe(400);
     expect(parseParlayIntent("4 leg Knicks parlay +800 to +1200")).toMatchObject({ odds_min: 800, odds_max: 1200 });
