@@ -92,8 +92,17 @@ def projected_rows(games_today: pd.DataFrame, pg: pd.DataFrame, inj: pd.DataFram
     rows, notes = [], []
     for g in games_today.itertuples(index=False):
         for team, opp, home in ((g.home_id, g.away_id, True), (g.away_id, g.home_id, False)):
-            tgames = dressed[dressed["team_id"] == team]["game_id"].drop_duplicates().tolist()[-lookback_games:]
-            cand = dressed[dressed["game_id"].isin(tgames) & (dressed["team_id"] == team)]
+            # This season's games only once a team has played a few: early in the
+            # season the last ten games reach back into last season and drag in
+            # players who have left or stopped playing (one slate gave a team 23
+            # "actives", the phantoms taking minutes from the real rotation).
+            team_rows = dressed[dressed["team_id"] == team]
+            this_season = team_rows.loc[team_rows["season"] == season, "game_id"].drop_duplicates().tolist()
+            all_games = team_rows["game_id"].drop_duplicates().tolist()
+            tgames = (this_season if len(this_season) >= 3 else all_games)[-lookback_games:]
+            recent = set(tgames[-5:])
+            cand = team_rows[team_rows["game_id"].isin(tgames)]
+            seen_recent = set(cand.loc[cand["game_id"].isin(recent), "athlete_id"])
             cand = cand.sort_values("date").groupby("athlete_id").tail(1)
             for c in cand.itertuples(index=False):
                 if last_team.get(c.athlete_id) != team:
@@ -103,6 +112,10 @@ def projected_rows(games_today: pd.DataFrame, pg: pd.DataFrame, inj: pd.DataFram
                 if any(x in s for x in OUT_STATUSES):
                     notes.append({"game_id": g.game_id, "team_id": team, "athlete_id": c.athlete_id,
                                   "name": c.name, "status": st, "comment": comment, "action": "excluded"})
+                    continue
+                if c.athlete_id not in seen_recent and not any(x in s for x in FLAG_STATUSES):
+                    # not dressed in any of the team's last five games and not on the
+                    # injury report as coming back: G League, inactive, or gone
                     continue
                 if any(x in s for x in FLAG_STATUSES):
                     notes.append({"game_id": g.game_id, "team_id": team, "athlete_id": c.athlete_id,

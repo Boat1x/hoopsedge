@@ -32,5 +32,8 @@
     "stl": 1.25,
     "blk": 1.1,
     "tov": 1.25
-  }
+  },
+  "min_shared_sd": 2.75,
+  "min_shared_center": 21.0,
+  "min_shared_note": "rotation factor: matches real top-two teammates' minutes residual correlation (+0.40 real, +0.40 simulated; was +0.15) with each player's minutes spread unchanged; fit 2026-11-02 on 29 games"
 }

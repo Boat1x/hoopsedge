@@ -1,13 +1,22 @@
 import { american } from "./format";
-import type { Leg } from "./legs";
+import { sameLeg, type Leg } from "./legs";
+import { americanToDecimal, decimalToAmerican, parseOdds } from "./odds";
+import { priceParlay, type MarketHint, type ParlayPrice, type SimPack } from "./simpack";
 import type { Pick } from "./types";
+
+export interface Teams {
+  home: string;
+  away: string;
+}
 
 export interface SlipLeg extends Leg {
   priceText: string;
   pickId: number | null;
+  /** team abbreviations for labels, so the slip can describe legs from any game */
+  teams?: Teams;
 }
 
-export function legFromPick(p: Pick): SlipLeg {
+export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
   return {
     game_id: p.game_id,
     market: p.market as Leg["market"],
@@ -19,5 +28,108 @@ export function legFromPick(p: Pick): SlipLeg {
     price: p.price,
     priceText: american(p.price),
     pickId: p.id,
+    teams,
+  };
+}
+
+/** The slate's priced row for exactly this leg (same side, line, stat, player), if any. */
+export function matchPick(picks: Pick[] | undefined, l: Leg): Pick | undefined {
+  return picks?.find((p) => sameLeg(p as unknown as Leg, l));
+}
+
+/** What a leg is about, so the other side or another line of the same thing replaces it. */
+export function thingKey(l: Leg): string {
+  if (l.market === "player") return `${l.game_id}:p:${l.athlete_id}:${l.stat}`;
+  if (l.market === "team_total") return `${l.game_id}:tt:${l.selection.split("_")[0]}`;
+  return `${l.game_id}:${l.market}`;
+}
+
+export interface GamePrice {
+  game_id: string;
+  /** indices into the slip's legs */
+  idx: number[];
+  v: ParlayPrice;
+}
+
+export interface SlipPrice {
+  games: GamePrice[];
+  /** per leg, in slip order: the blended chance it wins and the model's alone */
+  legFair: number[];
+  legModel: number[];
+  legPush: number[];
+  /** every leg wins: blended marginals, the simulation's correlation within each game */
+  pHit: number;
+  /** no leg loses but one is void or pushes (paid as a reduced parlay; treated as a push here) */
+  pPush: number;
+  /** the model alone, no market */
+  pModel: number;
+  /** product of the leg prices: what a book pays for legs from different games */
+  bookParlay: number | null;
+  sameGameGroups: number;
+}
+
+/**
+ * Price a slip with legs from any number of games. Legs in the same game come
+ * off that game's simulated games together, so their correlation is kept;
+ * different games are independent, so their chances multiply.
+ */
+export function priceSlip(
+  legs: SlipLeg[],
+  packs: Map<string, SimPack>,
+  picks: Map<string, Pick[]>,
+  weights: Record<string, number> | null | undefined,
+  skip?: Set<string>,
+): SlipPrice {
+  const byGame = new Map<string, number[]>();
+  legs.forEach((l, i) => byGame.set(l.game_id, [...(byGame.get(l.game_id) ?? []), i]));
+  const games: GamePrice[] = [];
+  const legFair = new Array<number>(legs.length).fill(NaN);
+  const legModel = new Array<number>(legs.length).fill(NaN);
+  const legPush = new Array<number>(legs.length).fill(0);
+  let pHit = 1;
+  let pNoLoss = 1;
+  let pModel = 1;
+  for (const [gid, idx] of byGame) {
+    if (skip?.has(gid)) continue;
+    const pack = packs.get(gid);
+    if (!pack) throw new Error("Still loading the simulations for one of the games.");
+    const gl = idx.map((i) => legs[i]);
+    const hints: MarketHint[] = gl.map((l) => {
+      const pick = matchPick(picks.get(gid), l);
+      const own = parseOdds(l.priceText);
+      return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
+    });
+    const v = priceParlay(pack, gl, hints, weights);
+    games.push({ game_id: gid, idx, v });
+    idx.forEach((i, k) => {
+      legFair[i] = v.legs[k].pFair;
+      legModel[i] = v.legs[k].pWin / Math.max(1e-9, 1 - v.legs[k].pPush);
+      legPush[i] = v.legs[k].pPush;
+    });
+    pHit *= v.pHit;
+    pNoLoss *= v.pHit + v.pPush;
+    pModel *= v.pJointModel;
+  }
+  let dec = 1;
+  let allPriced = legs.length > 0 && !skip?.size;
+  for (const l of legs) {
+    const a = parseOdds(l.priceText);
+    if (a == null) {
+      allPriced = false;
+      break;
+    }
+    dec *= americanToDecimal(a);
+  }
+  const sameGameGroups = games.filter((g) => g.idx.length > 1).length;
+  return {
+    games,
+    legFair,
+    legModel,
+    legPush,
+    pHit,
+    pPush: Math.max(0, pNoLoss - pHit),
+    pModel,
+    bookParlay: allPriced && legs.length > 1 && sameGameGroups === 0 ? Math.round(decimalToAmerican(dec)) : null,
+    sameGameGroups,
   };
 }

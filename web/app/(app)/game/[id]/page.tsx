@@ -40,7 +40,9 @@ export default async function GamePage({
   const [projections, allPicks] = await Promise.all([getProjections(date, id), getPicks(date)]);
   const picks = allPicks.filter((p) => p.game_id === id);
   const addId = Number(sp.add);
-  const initial = Number.isInteger(addId) ? picks.filter((p) => p.id === addId).map(legFromPick) : [];
+  const initial = Number.isInteger(addId)
+    ? picks.filter((p) => p.id === addId).map((p) => legFromPick(p, { home: game.home_abbr, away: game.away_abbr }))
+    : [];
   const outs = outsByGame(slate.injury_notes).get(id) ?? [];
   const flagged = flaggedByGame(slate.injury_notes).get(id) ?? [];
   const homeWin = game.p_home_win ?? null;
@@ -126,11 +128,7 @@ export default async function GamePage({
         }}
         projections={projections}
         picks={picks}
-        weights={slate.blend_weights ?? {}}
         minEdge={slate.min_edge}
-        bankroll={viewer.profile.bankroll}
-        kellyMult={viewer.profile.kelly_mult}
-        groups={viewer.groups.map((g) => ({ id: g.id, name: g.name }))}
         initial={initial}
       />
     </div>

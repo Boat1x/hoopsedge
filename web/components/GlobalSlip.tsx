@@ -1,0 +1,312 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+
+import { logBet } from "@/app/actions";
+import { Led } from "@/components/Led";
+import { useSlip } from "@/components/SlipProvider";
+import { VenueLinks } from "@/components/VenueLinks";
+import { american, line as fmtLine, money, pct, signedPct } from "@/lib/format";
+import { legLabel, type Leg } from "@/lib/legs";
+import { americanToDecimal, expectedValue, fairAmerican, parseOdds, stakeFraction } from "@/lib/odds";
+import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
+
+const NO_TEAMS = { home: "Home", away: "Away" };
+
+export function flip(l: Leg): Partial<SlipLeg> {
+  switch (l.market) {
+    case "spread":
+      return { selection: l.selection === "home" ? "away" : "home", line: -(l.line ?? 0) };
+    case "moneyline":
+      return { selection: l.selection === "home" ? "away" : "home" };
+    case "team_total": {
+      const [side, ou] = l.selection.split("_");
+      return { selection: `${side}_${ou === "over" ? "under" : "over"}` };
+    }
+    default:
+      return { selection: l.selection === "over" ? "under" : "over" };
+  }
+}
+
+function flipLabel(l: Leg, teams: { home: string; away: string }): string {
+  if (l.market === "spread" || l.market === "moneyline") return `Switch to ${l.selection === "home" ? teams.away : teams.home}`;
+  const under = l.market === "team_total" ? l.selection.endsWith("over") : l.selection === "over";
+  return under ? "Switch to under" : "Switch to over";
+}
+
+export function slipDescription(legs: SlipLeg[]): string {
+  return legs.map((l) => legLabel(l, l.teams ?? NO_TEAMS)).join(" + ");
+}
+
+export default function GlobalSlip() {
+  const s = useSlip();
+  const { legs } = s;
+  const [ticketText, setTicketText] = useState("");
+  const [stakeText, setStakeText] = useState("");
+  const [groupId, setGroupId] = useState(s.groups[0]?.id ?? "");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
+    if (legs.length === 0) return null;
+    const failed = new Set(legs.map((l) => l.game_id).filter((g) => s.errors.has(g)));
+    if (failed.size === new Set(legs.map((l) => l.game_id)).size) {
+      return { ok: false, error: s.errors.get([...failed][0]) ?? "Couldn't load the simulations." };
+    }
+    try {
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, failed) };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }, [legs, s.packs, s.picks, s.errors, s.weights]);
+
+  const v = priced?.ok ? priced.v : null;
+  const single = legs.length === 1;
+  const ticketPrice = single ? parseOdds(legs[0].priceText) : (parseOdds(ticketText) ?? v?.bookParlay ?? null);
+  const fair = v ? fairAmerican(v.pHit, v.pPush) : NaN;
+  const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
+  const ev = v && Number.isFinite(dec) ? expectedValue(v.pHit, dec, v.pPush) : null;
+  const frac = v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, v.pPush, s.kellyMult, legs.length > 1) : 0;
+  const suggested = Math.floor(frac * s.bankroll);
+  const games = useMemo(() => {
+    const order: string[] = [];
+    for (const l of legs) if (!order.includes(l.game_id)) order.push(l.game_id);
+    return order;
+  }, [legs]);
+
+  function submit() {
+    setMsg(null);
+    const stake = Number(stakeText.replace(/[$,\s]/g, ""));
+    if (ticketPrice == null) return setMsg({ ok: false, text: "Enter the price your book is giving you first." });
+    if (!(stake > 0)) return setMsg({ ok: false, text: "Enter how much you're staking." });
+    startTransition(async () => {
+      const res = await logBet({
+        slate_date: s.date,
+        legs: legs.map(({ priceText, pickId, teams, ...l }) => ({ ...l, price: parseOdds(priceText) })),
+        price: Math.round(ticketPrice),
+        stake,
+        group_id: groupId || null,
+        p_fair: v?.pHit ?? null,
+        pick_id: single ? legs[0].pickId : null,
+        description: slipDescription(legs),
+      });
+      setMsg(res.ok ? { ok: true, text: res.message ?? "Logged." } : { ok: false, text: res.error });
+      if (res.ok) setStakeText("");
+    });
+  }
+
+  if (legs.length === 0 && !s.open) return null;
+
+  const summary =
+    legs.length === 0
+      ? "Slip is empty"
+      : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : ""}`;
+
+  return (
+    <aside className={`gslip${s.open ? " open" : ""}`} aria-label="Bet slip">
+      <button type="button" className="gslip-bar" aria-expanded={s.open} onClick={() => s.setOpen(!s.open)}>
+        <span className="gslip-title">Slip</span>
+        <span className="gslip-sum">{summary}</span>
+        <span className="gslip-act" aria-hidden="true">
+          {s.open ? "Close" : "Open"}
+        </span>
+      </button>
+      {s.open && (
+        <div className="gslip-body">
+          {legs.length === 0 ? (
+            <p className="note">
+              Tap Over, Under or a side anywhere in the app to add it here. Legs from the same game are priced together
+              from that game&rsquo;s simulations; legs from different games multiply.
+            </p>
+          ) : (
+            <>
+              <div className="gslip-head">
+                <span className="hint">
+                  {games.length === 1 ? "One game" : `${games.length} games`}
+                  {v && v.sameGameGroups > 0 ? ", same-game legs priced together" : ""}
+                </span>
+                <button type="button" className="remove" onClick={s.clear}>
+                  Clear all
+                </button>
+              </div>
+              {games.map((gid) => {
+                const idx = legs.map((l, i) => (l.game_id === gid ? i : -1)).filter((i) => i >= 0);
+                const teams = legs[idx[0]].teams ?? NO_TEAMS;
+                const g = v?.games.find((x) => x.game_id === gid);
+                const failed = s.errors.get(gid);
+                return (
+                  <section className="gslip-game" key={gid} aria-label={`${teams.away} at ${teams.home}`}>
+                    <h3>
+                      {teams.away} at {teams.home}
+                      {g && g.idx.length > 1 && Number.isFinite(g.v.lift) && (
+                        <span className="hint">
+                          {" "}
+                          · together ×{g.v.lift.toFixed(2)}
+                          {g.v.lift > 1.03 ? ", they help each other" : g.v.lift < 0.97 ? ", they work against each other" : ""}
+                        </span>
+                      )}
+                    </h3>
+                    {failed && <p className="error">{failed} The price below leaves this game out.</p>}
+                    <ul className="slip-legs">
+                      {idx.map((i) => {
+                        const l = legs[i];
+                        return (
+                          <li className="slip-leg" key={thingKey(l)}>
+                            <span className="what">{legLabel(l, teams)}</span>
+                            <button type="button" className="remove" onClick={() => s.remove(i)}>
+                              Remove
+                            </button>
+                            <span className="meta">
+                              {l.line != null && (
+                                <span className="stepper" role="group" aria-label="Line">
+                                  <button
+                                    type="button"
+                                    aria-label="Lower the line"
+                                    onClick={() => s.update(i, { line: (l.line ?? 0) - (l.market === "player" ? 1 : 0.5) })}
+                                  >
+                                    −
+                                  </button>
+                                  <output>{l.market === "spread" ? fmtLine(l.line, true) : fmtLine(l.line)}</output>
+                                  <button
+                                    type="button"
+                                    aria-label="Raise the line"
+                                    onClick={() => s.update(i, { line: (l.line ?? 0) + (l.market === "player" ? 1 : 0.5) })}
+                                  >
+                                    +
+                                  </button>
+                                </span>
+                              )}
+                              <button type="button" className="chip" onClick={() => s.update(i, flip(l))}>
+                                {flipLabel(l, teams)}
+                              </button>
+                              <label>
+                                <span className="visually-hidden">Book price for this leg</span>
+                                <input
+                                  className="mini-odds"
+                                  inputMode="text"
+                                  placeholder="odds"
+                                  value={l.priceText}
+                                  onChange={(e) => s.update(i, { priceText: e.target.value })}
+                                />
+                              </label>
+                              {v && Number.isFinite(v.legFair[i]) && (
+                                <span>
+                                  wins {pct(v.legFair[i], 1)}
+                                  {Math.abs(v.legFair[i] / Math.max(1e-9, 1 - v.legPush[i]) - v.legModel[i]) >= 0.02 && (
+                                    <span className="hint"> (model {pct(v.legModel[i], 1)})</span>
+                                  )}
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
+
+              <div className="board price-panel" aria-live="polite">
+                {priced && !priced.ok ? (
+                  <span className="k">{priced.error}</span>
+                ) : v ? (
+                  <>
+                    <div className="big">
+                      <span className="k">
+                        Fair price
+                        <br />
+                        hits {pct(v.pHit, 1)}
+                      </span>
+                      <Led>{american(fair)}</Led>
+                    </div>
+                    <div className="line">
+                      <span>Model alone, before the market</span>
+                      <b>{pct(v.pModel, 1)}</b>
+                    </div>
+                    {v.pPush > 0.005 && (
+                      <div className="line">
+                        <span>A leg voids or pushes</span>
+                        <b>{pct(v.pPush, 1)}</b>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="k">Loading simulated games…</span>
+                )}
+              </div>
+
+              {v && (
+                <div className="ev-box">
+                  <label className="field">
+                    {single ? "Your book's price" : "Your book's parlay price"}
+                    <input
+                      inputMode="text"
+                      placeholder={single ? "-110" : v.bookParlay != null ? american(v.bookParlay) : "+250"}
+                      value={single ? legs[0].priceText : ticketText}
+                      onChange={(e) => (single ? s.update(0, { priceText: e.target.value }) : setTicketText(e.target.value))}
+                    />
+                    {!single && v.bookParlay != null && !ticketText && (
+                      <span className="hint">Using {american(v.bookParlay)}: the leg prices multiplied, which is how books pay parlays across games.</span>
+                    )}
+                    {!single && v.sameGameGroups > 0 && (
+                      <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
+                    )}
+                  </label>
+                  {ev != null ? (
+                    <div className={`verdict ${ev >= s.minEdge ? "good" : ev > 0 ? "thin" : "bad"}`}>
+                      <strong>
+                        {ev >= s.minEdge ? "Worth it" : ev > 0 ? "Barely worth it" : "Not worth it"} at {american(ticketPrice)}
+                      </strong>
+                      <span>
+                        Expected return {signedPct(ev)} per dollar.{" "}
+                        {ev > 0
+                          ? suggested >= 1
+                            ? `Kelly says ${money(suggested)} (${pct(frac, 1)} of your ${money(s.bankroll)}).`
+                            : "Too thin to stake at your bankroll."
+                          : `Needs ${american(fair)} or better.`}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="hint">Worth taking at {american(fair)} or better.</p>
+                  )}
+
+                  <VenueLinks legs={legs} />
+
+                  <div style={{ display: "grid", gridTemplateColumns: s.groups.length > 1 ? "1fr 1fr" : "1fr", gap: 10 }}>
+                    <label className="field">
+                      Stake ($)
+                      <input
+                        inputMode="decimal"
+                        placeholder={suggested >= 1 ? String(suggested) : "10"}
+                        value={stakeText}
+                        onChange={(e) => setStakeText(e.target.value)}
+                      />
+                    </label>
+                    {s.groups.length > 1 && (
+                      <label className="field">
+                        Share with
+                        <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                          {s.groups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name}
+                            </option>
+                          ))}
+                          <option value="">Just me</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  <button type="button" className="btn" disabled={pending} onClick={submit}>
+                    {pending ? "Logging…" : "Log this bet"}
+                  </button>
+                  <p className="hint">Logging keeps score after you place it; it settles the morning after the games.</p>
+                  {msg && <p className={msg.ok ? "ok" : "error"}>{msg.text}</p>}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}

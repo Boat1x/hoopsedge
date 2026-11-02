@@ -72,12 +72,13 @@ class Data:
     by_team_game: dict = field(default_factory=dict)
 
     @classmethod
-    def load(cls) -> "Data":
+    def load(cls, pf: pd.DataFrame | None = None, ab: pd.DataFrame | None = None) -> "Data":
+        """From data/processed; pass pf/ab to try a variant of the player features."""
         P = PATHS.processed
         games = pd.read_parquet(P / "games.parquet")
         tg = pd.read_parquet(P / "team_games.parquet")
-        pf = pd.read_parquet(P / "player_features.parquet")
-        ab = pd.read_parquet(P / "team_absences.parquet")
+        pf = pd.read_parquet(P / "player_features.parquet") if pf is None else pf
+        ab = pd.read_parquet(P / "team_absences.parquet") if ab is None else ab
         closing = pd.read_parquet(P / "closing.parquet") if (P / "closing.parquet").exists() else pd.DataFrame()
         mf = minutes_frame(pf, ab, games, closing)
         des = build_efficiency_design(tg, pf, games)

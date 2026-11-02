@@ -123,7 +123,9 @@ def load_params() -> tuple[SimParams, ProjectionAdjust]:
     meta = json.load(open(PATHS.processed / "sim_params.json"))
     cov = np.load(PATHS.processed / "sim_cov.npy")
     p = SimParams(cov=cov, alpha=meta["alpha"], pace_sd=meta["pace_sd"], margin_err_sd=0.0,
-                  total_err_sd=0.0, tie_inflation=meta["tie_inflation"], kappa=meta.get("kappa", {}))
+                  total_err_sd=0.0, tie_inflation=meta["tie_inflation"], kappa=meta.get("kappa", {}),
+                  min_shared_sd=float(meta.get("min_shared_sd", 0.0)),
+                  min_shared_center=float(meta.get("min_shared_center", 23.0)))
     a = ProjectionAdjust(margin_stretch=meta["margin_stretch"], total_stretch=meta["total_stretch"],
                          total_bias_per100=meta["total_bias_per100"])
     return p, a

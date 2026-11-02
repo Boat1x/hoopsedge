@@ -42,6 +42,11 @@ class SimParams:
     tie_inflation: float = 0.25         # P(convert a 1-3 pt regulation finish to a tie)
     max_ot: int = 4
     kappa: dict[str, float] = field(default_factory=dict)  # usage concentration per component
+    # Rotation tightness: a per-team, per-game factor that moves the starters'
+    # minutes together and the bench's the other way (real top-two teammates'
+    # minutes residuals correlate about +0.40; independent draws gave +0.15).
+    min_shared_sd: float = 0.0          # minutes, for a 35-minute player
+    min_shared_center: float = 23.0     # predicted minutes with no loading on the factor
 
 
 @dataclass
@@ -121,9 +126,20 @@ class SimResult:
         return self.player_ids.index(pid)
 
 
-def _team_minutes(ti: TeamInput, abs_dev: np.ndarray, ot: np.ndarray) -> np.ndarray:
+def _team_minutes(ti: TeamInput, abs_dev: np.ndarray, ot: np.ndarray, rng: np.random.Generator | None = None,
+                  shared_sd: float = 0.0, center: float = 23.0) -> np.ndarray:
     S = abs_dev.shape[0]
-    m = ti.min_pred[None, :] + ti.blow_slope[None, :] * abs_dev[:, None] + ti.min_resid[:S]
+    resid = ti.min_resid[:S]
+    if shared_sd > 0 and rng is not None and resid.size:
+        # loading +1 for a 35-minute starter, negative for the bench; each player's
+        # own residual shrinks so his minutes keep the spread the residual pool gave them
+        load = np.clip((ti.min_pred - center) / 12.0, -1.0, 1.0)
+        shared = (shared_sd * load)[None, :] * rng.standard_normal(S)[:, None]
+        mu = resid.mean(axis=0, keepdims=True)
+        v = resid.var(axis=0) + 1e-9
+        k = np.sqrt(np.clip(1.0 - (shared_sd * load) ** 2 / v, 0.25, 1.0))
+        resid = mu + (resid - mu) * k[None, :] + shared
+    m = ti.min_pred[None, :] + ti.blow_slope[None, :] * abs_dev[:, None] + resid
     m = np.clip(m, 0.0, None)
     budget = 240.0 + 25.0 * ot
     cap = 48.0 + 5.0 * ot
@@ -205,8 +221,8 @@ def simulate(gi: GameInput, params: SimParams, n_sims: int, rng: np.random.Gener
     margin = pts[:, 0] - pts[:, 1]
     absm = np.abs(margin)
     abs_dev = absm - absm.mean()
-    m_h = _team_minutes(gi.home, abs_dev, ot)
-    m_a = _team_minutes(gi.away, abs_dev, ot)
+    m_h = _team_minutes(gi.home, abs_dev, ot, rng, params.min_shared_sd, params.min_shared_center)
+    m_a = _team_minutes(gi.away, abs_dev, ot, rng, params.min_shared_sd, params.min_shared_center)
 
     # 7. allocation
     out = []

@@ -233,8 +233,12 @@ def pair_over_under(props: pd.DataFrame, which: str = "close") -> pd.DataFrame:
     """One row per (game, book, athlete, stat, line) with over/under prices and the
     no-vig over probability (multiplicative de-vig). which: 'close' or 'open'.
     Sides are paired on the closing line; at the open both sides must share a line."""
-    ou = props[props["kind"] == "ou"]
     keys = ["game_id", "book_id", "book", "athlete_id", "stat", "line"]
+    ou = props[props["kind"] == "ou"]
+    # exactly two items per line, or the pair is ambiguous: books that also list
+    # single-sided alt lines (ESPN BET) can put a third item on the main line
+    n = ou.groupby(keys, sort=False)["idx"].transform("size")
+    ou = ou[n == 2]
     cols = ["price"] if which == "close" else ["line_open", "price_open"]
     over = ou[ou["idx"] == 0].set_index(keys)[cols]
     under = ou[ou["idx"] == 1].set_index(keys)[cols]

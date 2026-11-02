@@ -1,9 +1,24 @@
 import Link from "next/link";
 
+import GlobalSlip from "@/components/GlobalSlip";
 import { TabBar, TopNav } from "@/components/Nav";
+import { SlipProvider, type SlipSettings } from "@/components/SlipProvider";
+import { getLatestSlate, getViewer } from "@/lib/data";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const [viewer, slate] = await Promise.all([getViewer(), getLatestSlate()]);
+  const settings: SlipSettings | null =
+    viewer && viewer.groups.length > 0 && slate
+      ? {
+          date: slate.slate_date,
+          weights: slate.blend_weights ?? {},
+          minEdge: slate.min_edge,
+          bankroll: viewer.profile.bankroll,
+          kellyMult: viewer.profile.kelly_mult,
+          groups: viewer.groups.map((g) => ({ id: g.id, name: g.name })),
+        }
+      : null;
+  const page = (
     <>
       <header className="topbar">
         <div className="shell">
@@ -13,8 +28,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <TopNav />
         </div>
       </header>
-      <main className="shell">{children}</main>
+      <main className={`shell${settings ? " with-slip" : ""}`}>{children}</main>
+      {settings && <GlobalSlip />}
       <TabBar />
     </>
   );
+  return settings ? <SlipProvider settings={settings}>{page}</SlipProvider> : page;
 }

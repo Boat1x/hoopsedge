@@ -1,4 +1,6 @@
 import Link from "next/link";
+
+import { AddPick, LoadParlay } from "@/components/AddToSlip";
 import { NoGroup } from "@/components/NoGroup";
 
 import { getGames, getLatestSlate, getParlays, getPicks, requireViewer } from "@/lib/data";
@@ -20,6 +22,11 @@ const FILTERS = [
 function teamsOf(games: Map<string, Game>, gameId: string) {
   const g = games.get(gameId);
   return { home: g?.home_abbr ?? "Home", away: g?.away_abbr ?? "Away", label: g ? `${g.away_abbr} at ${g.home_abbr}` : gameId };
+}
+
+function teamPair(games: Map<string, Game>, gameId: string) {
+  const t = teamsOf(games, gameId);
+  return { home: t.home, away: t.away };
 }
 
 export default async function PicksPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
@@ -83,7 +90,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                   <th className="num">Wins</th>
                   <th className="num">EV</th>
                   <th className="num">Stake</th>
-                  <th className="num"><span className="visually-hidden">Open in slip</span></th>
+                  <th className="num"><span className="visually-hidden">Add to slip</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -97,7 +104,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                         </span>
                       </div>
                     </td>
-                    <td className="hide-sm">{teamsOf(games, p.game_id).label}</td>
+                    <td className="hide-sm">
+                      <Link href={`/game/${p.game_id}?d=${p.slate_date}`}>{teamsOf(games, p.game_id).label}</Link>
+                    </td>
                     <td className="hide-sm">{p.book}</td>
                     <td className="num">{american(p.price)}</td>
                     <td className="num hide-sm">{american(p.fair_price)}</td>
@@ -105,9 +114,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                     <td className="num pos">{signedPct(p.ev)}</td>
                     <td className="num">{money(Math.min(p.stake_frac * scale, STAKE_CAPS.straight) * viewer.profile.bankroll)}</td>
                     <td className="num">
-                      <Link className="btn small quiet" href={`/game/${p.game_id}?d=${p.slate_date}&add=${p.id}`}>
-                        Open
-                      </Link>
+                      <AddPick pick={p} teams={teamPair(games, p.game_id)} />
                     </td>
                   </tr>
                 ))}
@@ -142,6 +149,13 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                         <div key={i}>{legLabel(l, teamsOf(games, l.game_id))}</div>
                       ))}
                       <span className="hint">{x.same_game ? `Same game, ${teamsOf(games, x.game_id ?? "").label}` : "Across games"}</span>
+                      <div style={{ marginTop: 6 }}>
+                        <LoadParlay
+                          date={slate.slate_date}
+                          legs={x.legs}
+                          teams={Object.fromEntries(x.legs.map((l) => [l.game_id, teamPair(games, l.game_id)]))}
+                        />
+                      </div>
                     </td>
                     <td className="num">{pct(x.p_hit, 1)}</td>
                     <td className="num">{american(x.fair_american)}</td>
@@ -170,7 +184,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         {shown.length === 0 ? (
           <p className="note">
             No {filter.label.toLowerCase()} were priced on this slate.
-            {filter.key === "player" && " Player prop prices need The Odds API key in the pipeline; fair prop lines are on each game page."}
+            {filter.key === "player" && " DraftKings posts props on game days; fair prop lines are on each game page meanwhile."}
           </p>
         ) : (
           <div className="table-wrap">
@@ -185,7 +199,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                   <th className="num hide-sm">Market</th>
                   <th className="num">Blended</th>
                   <th className="num">EV</th>
-                  <th className="num"><span className="visually-hidden">Open in slip</span></th>
+                  <th className="num"><span className="visually-hidden">Add to slip</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -199,7 +213,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                         </span>
                       </div>
                     </td>
-                    <td className="hide-sm">{teamsOf(games, p.game_id).label}</td>
+                    <td className="hide-sm">
+                      <Link href={`/game/${p.game_id}?d=${p.slate_date}`}>{teamsOf(games, p.game_id).label}</Link>
+                    </td>
                     <td className="hide-sm">{p.book}</td>
                     <td className="num">{american(p.price)}</td>
                     <td className="num hide-sm">{pct(p.p_model, 1)}</td>
@@ -207,9 +223,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                     <td className="num">{pct(p.p_fair, 1)}</td>
                     <td className={`num ${p.ev > 0 ? "pos" : "neg"}`}>{signedPct(p.ev)}</td>
                     <td className="num">
-                      <Link className="btn small quiet" href={`/game/${p.game_id}?d=${p.slate_date}&add=${p.id}`}>
-                        Open
-                      </Link>
+                      <AddPick pick={p} teams={teamPair(games, p.game_id)} />
                     </td>
                   </tr>
                 ))}

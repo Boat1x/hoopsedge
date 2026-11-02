@@ -1,0 +1,178 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+import { american } from "@/lib/format";
+import { sameLeg, type Leg } from "@/lib/legs";
+import { decodePack, type SimPack } from "@/lib/simpack";
+import { matchPick, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
+import type { Pick } from "@/lib/types";
+
+const STORE = "hoopsedge:slip:v2";
+export const MAX_LEGS = 10;
+
+export interface SlipSettings {
+  date: string;
+  weights: Record<string, number>;
+  minEdge: number;
+  bankroll: number;
+  kellyMult: number;
+  groups: { id: string; name: string }[];
+}
+
+interface SlipState extends SlipSettings {
+  legs: SlipLeg[];
+  open: boolean;
+  setOpen: (o: boolean) => void;
+  /** add a leg, or take it off when the same one is tapped again; another line or side of the same thing replaces it */
+  toggle: (leg: Leg, teams: Teams, pick?: Pick | null) => void;
+  remove: (i: number) => void;
+  update: (i: number, patch: Partial<SlipLeg>) => void;
+  clear: () => void;
+  replace: (legs: SlipLeg[]) => void;
+  has: (leg: Leg) => boolean;
+  packs: Map<string, SimPack>;
+  picks: Map<string, Pick[]>;
+  errors: Map<string, string>;
+}
+
+const Ctx = createContext<SlipState | null>(null);
+
+export function useSlip(): SlipState {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("useSlip outside SlipProvider");
+  return s;
+}
+
+/** For components that may render outside the signed-in app (no slip there). */
+export function useMaybeSlip(): SlipState | null {
+  return useContext(Ctx);
+}
+
+function load(date: string): SlipLeg[] {
+  try {
+    const raw = window.localStorage.getItem(STORE);
+    if (!raw) return [];
+    const s = JSON.parse(raw) as { date?: string; legs?: SlipLeg[] };
+    return s.date === date && Array.isArray(s.legs) ? s.legs.slice(0, MAX_LEGS) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function SlipProvider({ settings, children }: { settings: SlipSettings; children: React.ReactNode }) {
+  const [legs, setLegs] = useState<SlipLeg[]>([]);
+  const [open, setOpen] = useState(false);
+  const [packs, setPacks] = useState<Map<string, SimPack>>(new Map());
+  const [picks, setPicks] = useState<Map<string, Pick[]>>(new Map());
+  const [errors, setErrors] = useState<Map<string, string>>(new Map());
+  const loaded = useRef(false);
+  const inflight = useRef(new Set<string>());
+
+  // restore this slate's slip (a slip from an older slate can't be priced, so it starts empty)
+  useEffect(() => {
+    setLegs(load(settings.date));
+    loaded.current = true;
+  }, [settings.date]);
+
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      window.localStorage.setItem(STORE, JSON.stringify({ date: settings.date, legs }));
+    } catch {
+      /* private window: the slip just won't survive a reload */
+    }
+  }, [legs, settings.date]);
+
+  // every game in the slip needs its simulations and the slate's prices
+  useEffect(() => {
+    for (const gid of new Set(legs.map((l) => l.game_id))) {
+      if (packs.has(gid) || errors.has(gid) || inflight.current.has(gid)) continue;
+      inflight.current.add(gid);
+      Promise.all([
+        fetch(`/api/simpack/${settings.date}/${gid}`).then(async (r) => {
+          if (!r.ok) throw new Error(r.status === 404 ? "No simulations for this game yet." : `Couldn't load simulations (${r.status}).`);
+          return decodePack(await r.arrayBuffer());
+        }),
+        fetch(`/api/picks/${settings.date}?g=${gid}`).then(async (r) => (r.ok ? ((await r.json()) as Pick[]) : [])),
+      ])
+        .then(([pack, rows]) => {
+          setPacks((m) => new Map(m).set(gid, pack));
+          setPicks((m) => new Map(m).set(gid, rows));
+        })
+        .catch((e: Error) => setErrors((m) => new Map(m).set(gid, e.message)))
+        .finally(() => inflight.current.delete(gid));
+    }
+  }, [legs, packs, errors, settings.date]);
+
+  // a leg added before the game's prices arrived picks up the book's price once they do
+  useEffect(() => {
+    setLegs((cur) => {
+      let changed = false;
+      const next = cur.map((l) => {
+        if (l.priceText || l.pickId != null) return l;
+        const p = matchPick(picks.get(l.game_id), l);
+        if (!p) return l;
+        changed = true;
+        return { ...l, price: p.price, priceText: american(p.price), pickId: p.id };
+      });
+      return changed ? next : cur;
+    });
+  }, [picks]);
+
+  const toggle = useCallback((leg: Leg, teams: Teams, pick?: Pick | null) => {
+    setLegs((cur) => {
+      const k = thingKey(leg);
+      const existing = cur.find((l) => thingKey(l) === k);
+      const p = pick ?? matchPick(picks.get(leg.game_id), leg);
+      const next: SlipLeg = {
+        ...leg,
+        teams,
+        price: p?.price ?? null,
+        priceText: p ? american(p.price) : "",
+        pickId: p?.id ?? null,
+      };
+      if (existing && sameLeg(existing, leg)) return cur.filter((l) => l !== existing);
+      if (existing) return cur.map((l) => (l === existing ? next : l));
+      if (cur.length >= MAX_LEGS) return cur;
+      return [...cur, next];
+    });
+  }, [picks]);
+
+  const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
+    setLegs((cur) =>
+      cur.map((l, j) => {
+        if (j !== i) return l;
+        const merged = { ...l, ...patch };
+        if ("line" in patch || "selection" in patch) {
+          // the book's price belonged to the old line or side
+          const p = matchPick(picks.get(l.game_id), merged);
+          merged.price = p?.price ?? null;
+          merged.priceText = p ? american(p.price) : "";
+          merged.pickId = p?.id ?? null;
+        }
+        return merged;
+      }),
+    );
+  }, [picks]);
+
+  const value = useMemo<SlipState>(
+    () => ({
+      ...settings,
+      legs,
+      open,
+      setOpen,
+      toggle,
+      remove: (i) => setLegs((cur) => cur.filter((_, j) => j !== i)),
+      update,
+      clear: () => setLegs([]),
+      replace: (next) => setLegs(next.slice(0, MAX_LEGS)),
+      has: (leg) => legs.some((l) => sameLeg(l, leg)),
+      packs,
+      picks,
+      errors,
+    }),
+    [settings, legs, open, toggle, update, packs, picks, errors],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

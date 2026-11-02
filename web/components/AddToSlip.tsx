@@ -1,0 +1,52 @@
+"use client";
+
+import { useMaybeSlip } from "@/components/SlipProvider";
+import { american } from "@/lib/format";
+import type { Leg } from "@/lib/legs";
+import { legFromPick, type SlipLeg, type Teams } from "@/lib/slip";
+import type { ParlayLeg, Pick } from "@/lib/types";
+
+/** Add one of the slate's priced legs to the slip (tap again to take it off). */
+export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
+  const slip = useMaybeSlip();
+  if (!slip || slip.date !== pick.slate_date) return null;
+  const leg = legFromPick(pick, teams);
+  const on = slip.has(leg);
+  return (
+    <button type="button" className="add" aria-pressed={on} onClick={() => slip.toggle(leg, teams, pick)}>
+      {on ? "In slip" : "Add"}
+    </button>
+  );
+}
+
+/** Put a whole parlay in the slip (replacing what's there) and open it. */
+export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLeg[]; teams: Record<string, Teams> }) {
+  const slip = useMaybeSlip();
+  if (!slip || slip.date !== date) return null;
+  const slipLegs: SlipLeg[] = legs.map((l) => ({
+    game_id: l.game_id,
+    market: l.market,
+    selection: l.selection,
+    line: l.line ?? null,
+    stat: l.stat ?? null,
+    athlete_id: l.athlete_id ?? null,
+    player: l.player ?? null,
+    price: l.price ?? null,
+    priceText: l.price != null ? american(l.price) : "",
+    pickId: null,
+    teams: teams[l.game_id],
+  }));
+  const loaded = slipLegs.length === slip.legs.length && slipLegs.every((l) => slip.has(l as Leg));
+  return (
+    <button
+      type="button"
+      className="btn small quiet"
+      onClick={() => {
+        slip.replace(slipLegs);
+        slip.setOpen(true);
+      }}
+    >
+      {loaded ? "In slip" : "Price it in the slip"}
+    </button>
+  );
+}

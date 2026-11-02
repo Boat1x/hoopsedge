@@ -1,17 +1,20 @@
 """The model against real player-prop markets.
 
 Joins the walk-forward backtest's per-player CDFs (the model's chance of going
-over any line, conditional on playing) to every book's prop prices at the open
-and at the close, then asks the questions that decide whether props are worth
-betting:
+over any line, conditional on playing) to every book's opening prop prices and
+asks the questions that decide whether props are worth betting:
 
-  * information: does the model add anything to the de-vigged closing price
+  * information: does the model add anything to the de-vigged opening price
     (logistic z-score, best blend weight, log-loss change out of sample)?
-  * bias: where does the model lean against the market (stat, minutes, line)?
-  * bets at the close: ROI of the blended price's best edges at closing prices.
-  * the honest test, betting the open: when the model liked a side of the
-    opening line, was that side worth more at the close (EV at the closing
-    price of the bet placed at the open)?
+  * bias: where does the model lean against the market (stat, minutes)?
+  * bets: ROI of the walk-forward blend's best edges at the opening prices.
+
+Why the open: ESPN keeps each prop's opening line and its latest one, and the
+latest is stamped after the game for every historical prop. Lines that moved
+between the two often moved in-game (a rebounds line from 10.5 to 27.5 that
+then lands within a rebound of the result), so the "close" carries in-game
+information and cannot serve as a pre-game benchmark. The opening price is
+clean. Live pricing reads the current line before tip-off, so it is unaffected.
 """
 
 from __future__ import annotations
@@ -39,8 +42,10 @@ def _model_p(players: pd.DataFrame, rows: pd.DataFrame, line_col: str = "line") 
     for stat, grp in rows.groupby("stat"):
         if f"{stat}_cdf" not in pl.columns:
             continue
-        sub = grp.join(pl[[f"{stat}_k0", f"{stat}_cdf", f"{stat}_act", f"{stat}_mean"] +
-                          [c for c in keep[2:] if c in pl.columns]], on=["game_id", "athlete_id"], how="inner")
+        cols = [f"{stat}_k0", f"{stat}_cdf", f"{stat}_act"] + ([f"{stat}_mean"] if f"{stat}_mean" in pl.columns else [])
+        sub = grp.join(pl[cols + [c for c in keep[2:] if c in pl.columns]], on=["game_id", "athlete_id"], how="inner")
+        if f"{stat}_mean" not in sub.columns:
+            sub[f"{stat}_mean"] = np.nan
         po, pp = np.empty(len(sub)), np.empty(len(sub))
         for i, (k0, grid, L) in enumerate(zip(sub[f"{stat}_k0"], sub[f"{stat}_cdf"], sub[line_col])):
             c = np.frombuffer(grid, dtype="<u2").astype(float) / 65535.0
@@ -167,10 +172,10 @@ def _boot(x: np.ndarray, rng, n_boot: int) -> tuple[float, float]:
     return float(np.percentile(b, 2.5)), float(np.percentile(b, 97.5))
 
 
-def bets_at_close(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.02, 0.04, 0.06, 0.10),
+def bets_at_price(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.02, 0.04, 0.06, 0.10),
                   n_boot: int = 300, seed: int = 0, by_stat: bool = True) -> pd.DataFrame:
-    """Flat 1-unit bets on the side with the best edge per row at the closing
-    price, priced by the walk-forward blend (each season's weight fit on earlier
+    """Flat 1-unit bets on the side with the best edge per row at the frame's
+    prices, priced by the walk-forward blend (each season's weight fit on earlier
     seasons only; seasons without enough history are skipped)."""
     g = f.copy()
     g["w"] = _attach_weight(g, wts)
@@ -190,56 +195,6 @@ def bets_at_close(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.0
             rows.append({"stat": key, "min_ev": th, "bets": len(b), "roi": float(b["pnl"].mean()), "roi_lo": lo,
                          "roi_hi": hi, "win_rate": float(b.loc[~b["push"], "win"].mean()),
                          "avg_ev": float(b["ev"].mean()), "over_share": float((b["side"] == "over").mean())})
-    return pd.DataFrame(rows)
-
-
-def clv_from_open(players: pd.DataFrame, props: pd.DataFrame, wts: dict[tuple, float],
-                  thresholds=(0.0, 0.02, 0.04, 0.06, 0.10), n_boot: int = 300, seed: int = 0) -> pd.DataFrame:
-    """Bet the side the model likes at the opening price; value it at the close.
-
-    The closing chance of that side at the opening line comes from the closing
-    no-vig price, moved from the closing line to the opening line along the
-    model's own distribution when the line moved. ev_at_close > 0 means the bet
-    beat the closing price; a side picked at random averages about minus the vig."""
-    op = main_lines(pair_over_under(props, "open"))
-    cl = pair_over_under(props, "close")
-    keys = ["game_id", "book_id", "athlete_id", "stat"]
-    # the same offer at the close: same book, player and stat, at the closing line of the opening item
-    cl = cl.rename(columns={"line": "line_c", "p_over_mkt": "p_over_close"})[keys + ["line_c", "p_over_close"]]
-    op = op.merge(cl, left_on=keys + ["line_close"], right_on=keys + ["line_c"], how="inner").drop_duplicates(keys)
-    f = _model_p(players, op)  # model at the opening line
-    if f.empty:
-        return pd.DataFrame()
-    fc = _model_p(players, op.assign(line=op["line_c"]))[keys + ["p_over_model"]].rename(
-        columns={"p_over_model": "p_model_lc"})
-    f = f.merge(fc, on=keys, how="left")
-    f["p_close_over_at_open"] = (f["p_over_close"] + (f["p_over_model"] - f["p_model_lc"])).clip(0.01, 0.99)
-    f["p_model"] = f["p_over_model"] / (1 - f["p_push_model"]).clip(lower=1e-6)
-    f["w"] = _attach_weight(f, wts)
-    f = f[f["w"].notna()]
-    f["p_blend_open"] = sigmoid(f["w"] * logit(_clip(f["p_model"])) + (1 - f["w"]) * logit(_clip(f["p_over_mkt"])))
-    over = f.assign(side="over", p_open=f["p_blend_open"], p_close=f["p_close_over_at_open"], price=f["over_price"])
-    under = f.assign(side="under", p_open=1 - f["p_blend_open"], p_close=1 - f["p_close_over_at_open"],
-                     price=f["under_price"])
-    t = pd.concat([over, under], ignore_index=True)
-    t["dec"] = _dec(t["price"])
-    t["ev_open"] = t["p_open"] * t["dec"] - 1
-    t["ev_at_close"] = t["p_close"] * t["dec"] - 1
-    t["line_moved"] = t["line"] != t["line_c"]
-    t["moved_toward"] = np.where(t["side"] == "over", t["p_close_over_at_open"] > t["p_over_mkt"],
-                                 t["p_close_over_at_open"] < t["p_over_mkt"])
-    t = t.sort_values("ev_open", ascending=False).drop_duplicates(keys)
-    rng = np.random.default_rng(seed)
-    rows = []
-    for stat_key, grp in [("all", t)] + list(t.groupby("stat")):
-        for th in thresholds:
-            b = grp[grp["ev_open"] >= th]
-            if len(b) < 50:
-                continue
-            lo, hi = _boot(b["ev_at_close"].to_numpy(), rng, n_boot)
-            rows.append({"stat": stat_key, "min_ev_open": th, "bets": len(b), "ev_at_close": float(b["ev_at_close"].mean()),
-                         "lo": lo, "hi": hi, "moved_toward": float(b["moved_toward"].mean()),
-                         "line_moved": float(b["line_moved"].mean()), "avg_ev_open": float(b["ev_open"].mean())})
     return pd.DataFrame(rows)
 
 
