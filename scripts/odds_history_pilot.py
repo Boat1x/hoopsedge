@@ -3,21 +3,17 @@
     python scripts/odds_history_pilot.py plan                      # no calls, no key: the plan and its cost
     python scripts/odds_history_pilot.py plan --which all          # every run time, not just the last before tip
     python scripts/odds_history_pilot.py fetch --budget 6100       # needs ODDS_API_KEY on a paid plan
-    python scripts/odds_history_pilot.py evaluate                  # score the model against what was fetched
+    python scripts/odds_history_pilot.py evaluate                  # coverage and timestamp QC only
 
 Default sample: 14 game days spread evenly over the 2025-26 regular season
 (112 games), each game at the last run before its tip. Its cost is printed
 before anything is fetched; `fetch` refuses to start without a budget, stops
 before any call that could cross it, and never fetches a response twice.
 
-What the pilot can and can't show. The main measure is information, not
-profit: does the model's blend beat the book's no-vig price in log loss at the
-prices we would actually have bet? In the opening-price test that gain is
-about 0.0027 per line with a per-line spread of 0.058, so about 4,000 lines
-give a z near 3 if the gain held at our times, and near 1.5 if it halved
-(lines in one game move together, so treat these as optimistic). ROI on a
-pilot this size has a 95% range of roughly +/-10 points: it can catch a
-broken pipeline or a vanished edge, not prove a small one.
+Historical odds establish source coverage, not valid model performance.
+This sample lacks decision-time injury reports, projected rosters and frozen
+model artifacts. Do not substitute final participants or later information.
+Evaluation withholds performance metrics until a valid replay is possible.
 """
 from __future__ import annotations
 
@@ -68,7 +64,7 @@ def main() -> None:
     ap.add_argument("--which", choices=["last", "all"], default="last")
     ap.add_argument("--budget", type=int, default=0, help="hard cap on credits this fetch may spend")
     ap.add_argument("--floor", type=int, default=4000,
-                    help="stop if the account would drop below this (default: a busy month of live runs, ~3,500)")
+                    help="minimum account reserve for live operations (default: 4,000 credits)")
     ap.add_argument("--no-featured", action="store_true", help="skip moneylines and totals (saves 20 per snapshot)")
     ap.add_argument("--store", default=None, help="where raw responses are kept (default data/raw/oddsapi_history)")
     a = ap.parse_args()
