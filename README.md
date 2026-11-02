@@ -26,7 +26,8 @@ hoopsedge build                    # rebuild processed tables + features from da
 export ODDS_API_KEY=...            # optional: all US books + player props (the-odds-api.com)
 
 hoopsedge update                   # pull current-season box scores + closing lines, rebuild features
-hoopsedge slate --date 2026-11-02  # projections, fair lines, picks, parlays -> reports/slates/<date>/
+hoopsedge slate --date 2026-11-02  # projections, fair lines, picks, parlays, sim packs -> reports/slates/<date>/
+hoopsedge publish --date 2026-11-02  # send it to the app (GitHub Actions does this twice a day)
 hoopsedge settle                   # next day: grade everything that was priced
 hoopsedge perf                     # how logged edges have actually done, by market and edge size
 hoopsedge bet ryan "MIN -10.5" -110 50   # record a bet someone placed
@@ -41,6 +42,64 @@ hoopsedge backtest 2023 2024 2025 2026 2027
 hoopsedge report                            # reports/backtest_summary.json + blend_weights.json
 pytest
 ```
+
+## The app
+
+**https://hoopsedge.vercel.app**, invite-only, for you and your group.
+
+| Page | What it does |
+|---|---|
+| Board | Tonight's games on an LED board: the model's spread, total and win chance in amber, the book's line in white, who's out |
+| Game | Fair lines for every player and stat; a slip that prices any same-game parlay from 4,000 simulated games (correlation kept, legs blended with market prices where there are any), EV against your book's price, Kelly stake from your bankroll, one tap to log it |
+| Picks | Straight bets that clear the 2% edge floor (most nights: none), the model's parlays, and every priced line with model / market / blended chances |
+| Bets | Your record, profit, ROI and closing-line value; the group leaderboard |
+| You | Bankroll and Kelly fraction, groups and their invite links |
+
+Getting people in: accounts are created only with a code. A group's invite
+link (`/join?code=...`, under You) creates the account and puts it in that
+group. The very first account uses a one-off sign-up code from
+`private.signup_codes`, then starts a group. No emails are sent; accounts are
+created confirmed by the `signup` Edge Function.
+
+```
+GitHub Actions (daily.yml, 10:41 and 17:17 ET)
+  hoopsedge update -> settle-remote -> slate -> publish
+        |  OIDC token (audience hoopsedge-ingest), no stored secret
+        v
+Supabase Edge Function `ingest` --service role--> Postgres (RLS)
+                                                    ^
+Next.js on Vercel (web/) --user session, RLS--------+
+  browser: decodes the game's sim pack and prices parlays locally
+```
+
+### How it stays private
+
+* Every table has row-level security. Model output is readable only by members
+  of at least one group; bets only by their owner and the owner's group; nobody
+  but the pipeline can write model output or settle a bet.
+* The service role never leaves Supabase: it lives inside the `ingest` and
+  `signup` Edge Functions. `ingest` accepts GitHub's OIDC tokens only from
+  `daily.yml` on `main` of this repository (pinned by repository id), or a
+  short-lived token whose SHA-256 is in `private.ingest_tokens`.
+* The Supabase URL and publishable key in `web/lib/env.ts` are public by design.
+* `create_group` and `join_group` are SECURITY DEFINER on purpose (they write the
+  membership row a user can't write directly) and validate the caller first.
+
+### Running it yourself
+
+```bash
+cd web && npm install
+npm run demo        # the app on fixtures, no sign-in (http://localhost:3000)
+npm test            # odds math + sim-pack pricing (checked against the Python numbers)
+
+# publish from your machine instead of GitHub Actions:
+hoopsedge ingest-token --label laptop     # writes ./.ingest_token, prints SQL to register its hash
+hoopsedge slate --date 2026-11-02 && hoopsedge publish --date 2026-11-02
+```
+
+Optional: add an `ODDS_API_KEY` repository secret and the daily run prices
+every US book's game lines and player props (The Odds API), which turns on
+prop picks and prop CLV.
 
 ## Data sources (all free unless noted)
 
@@ -121,16 +180,19 @@ src/hoopsedge/
   pricing/   odds.py (conversions, de-vig, blend, EV) bankroll.py (Kelly + caps)
   parlay/    legs.py builder.py
   backtest/  walkforward.py calibration.py metrics.py report.py
-  live/      slate.py tracker.py
-sql/supabase_schema.sql   multi-user schema with RLS for the app phase
-tests/                    pricing math, simulator invariants, parsers
+  live/      slate.py tracker.py simpack.py (joint draws for the app) remote.py (publish, settle)
+web/                      Next.js app (board, game workbench, picks, bets, groups)
+supabase/migrations/      schema, RLS, pipeline functions (applied to project lzjcijgbukodogmlszrc)
+supabase/functions/       ingest (pipeline writes) and signup (invite-only accounts)
+.github/workflows/        ci.yml (tests + web build), daily.yml (settle, price, publish)
+tests/                    pricing math, simulator invariants, parsers, sim packs, publish payload
 ```
 
-## Next steps toward the app
+## What's next
 
-1. Run `slate` + `settle` daily for 3-4 weeks to build the prop-market log; refit the prop blend weight.
-2. Stand up Supabase from `sql/supabase_schema.sql`; have the pipeline upsert slates/picks/parlays (service role).
-3. Next.js app: tonight's board, fair lines per player, SGP checker (paste your book's price, see EV), friends' bet log and CLV leaderboard.
-4. Model upgrades with the best expected payoff: lineup-level RAPM from play-by-play, late-scratch re-runs, starter/minutes news ingestion.
+1. Let the daily runs settle a few weeks of priced legs, then refit the blend weights on your own data.
+2. Add `ODDS_API_KEY` for player-prop prices (the biggest gap: props are where the model is best calibrated).
+3. Model upgrades with the best expected payoff: lineup-level RAPM from play-by-play, late-scratch re-runs,
+   starter and minutes news ingestion.
 
 Bet responsibly: the stake caps are deliberate. Even a real edge loses for weeks at a time.
