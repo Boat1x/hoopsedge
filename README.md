@@ -171,6 +171,27 @@ weeks of `slate` + `settle` you can fit the prop blend weight on your own data
 Lineup assumption: the backtest knows who dressed (as you would at tip after
 inactives are announced). It does not know starters or minutes.
 
+An independent look-ahead review (Nov 2, 2026) found no same-day leakage:
+features, ratings, the minutes model and the simulator calibration use only
+earlier games (checked by scrambling every box score on and after a date and
+recomputing). It raised these caveats, with measured sizes:
+
+* The minutes model reads the game's closing spread (blowout risk), so the
+  opening-line test sees the close through that one feature. Swapping in the
+  opening spread moves projected margins 0.03 points on average, against the
+  line move, so if anything it understates spread CLV.
+* The no-lineup-news subset is chosen with tip-time information (a questionable
+  player who ends up playing stays in). In the 75 games where no rotation player
+  had missed a game the previous week, which is knowable at the open, the edge
+  holds but on a small sample: closing win chance of the model's side +4.8 points
+  for spreads (95% CI 2.6 to 7.5), +1.7 for totals (0.2 to 3.3).
+* Per-season blend weights are leave-one-season-out, so most seasons are scored
+  with weights that partly saw later seasons, and `blend_weights.json` is fit on
+  all scored seasons. The weights are 0.00 to 0.18 either way and move log loss
+  by about 0.0002.
+* All-Star weekend exhibitions (16 games) were in the data and fed the fits.
+  They're filtered out now; the numbers above predate that fix.
+
 ## Layout
 
 ```

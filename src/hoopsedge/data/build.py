@@ -61,6 +61,10 @@ def _read_all(kind: str, pattern: str, seasons: list[int] | None = None) -> pd.D
     return pd.concat(frames, ignore_index=True)
 
 
+# ESPN team ids 1-30 are the NBA franchises; anything else is an exhibition side.
+FRANCHISE_IDS = frozenset(str(i) for i in range(1, 31))
+
+
 def build_games(seasons: list[int] | None = None) -> pd.DataFrame:
     s = _read_all("schedules", "nba_schedule_{y}.parquet", seasons)
     s = s[s["season_type"].isin(SEASON_TYPES.keys())].copy()
@@ -80,7 +84,11 @@ def build_games(seasons: list[int] | None = None) -> pd.DataFrame:
         "completed": s["status_type_completed"].fillna(False).astype(bool),
         "periods": pd.to_numeric(s["status_period"], errors="coerce"),
     })
-    # All-star / exhibition rows sometimes leak in with non-NBA team ids.
+    # All-Star weekend (rising stars, the All-Star game and its mini-tournaments)
+    # and unresolved bracket placeholders come through as "regular" games
+    # between non-franchise team ids. Keep only games between the 30 franchises.
+    franchise = g["home_id"].isin(FRANCHISE_IDS) & g["away_id"].isin(FRANCHISE_IDS)
+    g = g[franchise]
     g = g.drop_duplicates("game_id").sort_values(["date", "start_utc", "game_id"]).reset_index(drop=True)
     g["ot_periods"] = (g["periods"].fillna(4) - 4).clip(lower=0).astype(int)
     g.loc[~g["completed"], "ot_periods"] = 0

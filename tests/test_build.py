@@ -47,3 +47,18 @@ def test_name_normalization_matches_feeds():
     assert norm_name("Nikola Jokić") == norm_name("Nikola Jokic")
     assert norm_name("Jaren Jackson Jr.") == norm_name("Jaren Jackson")
     assert norm_name("De'Aaron Fox") == norm_name("DeAaron Fox")
+
+
+def test_exhibition_games_are_dropped(tmp_path, monkeypatch):
+    import pandas as pd
+    from hoopsedge.data import build
+
+    rows = []
+    for gid, h, a in (("1", 13, 2), ("2", 32, 31), ("3", 130579, 130580)):
+        rows.append({"game_id": gid, "season": 2025, "season_type": 2, "game_date": "2025-02-16",
+                     "start_date": "2025-02-16T20:00Z", "home_id": h, "away_id": a, "home_abbreviation": "H",
+                     "away_abbreviation": "A", "home_score": 100, "away_score": 90, "neutral_site": False,
+                     "status_type_completed": True, "status_period": 4})
+    monkeypatch.setattr(build, "_read_all", lambda *a, **k: pd.DataFrame(rows))
+    g = build.build_games([2025])
+    assert g["game_id"].tolist() == ["1"]
