@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { logBet } from "@/app/actions";
-import { Led } from "@/components/Led";
 import { useSlip } from "@/components/SlipProvider";
-import { VenueLinks } from "@/components/VenueLinks";
-import { american, line as fmtLine, money, pct, signedPct } from "@/lib/format";
+import { TicketAnalysis } from "@/components/TicketAnalysis";
+import { american, line as fmtLine, pct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { quoteTime } from "@/lib/market";
-import { americanToDecimal, decimalToAmerican, parseOdds, stakeFraction } from "@/lib/odds";
-import { priceSlip, ticketEV, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
+import { decimalToAmerican } from "@/lib/odds";
+import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
 const NO_TEAMS = { home: "Home", away: "Away" };
 
@@ -76,8 +74,10 @@ export default function GlobalSlip() {
     const el = panel.current;
     if (!el) return;
     const measure = () => {
-      const bottom = parseFloat(getComputedStyle(el).bottom) || 0;
-      document.documentElement.style.setProperty("--slip-clearance", `${Math.ceil(el.getBoundingClientRect().height + bottom + 24)}px`);
+      const style = getComputedStyle(el);
+      const bottom = parseFloat(style.bottom) || 0;
+      const clearance = style.position === "fixed" && !el.classList.contains("open") ? el.getBoundingClientRect().height + bottom + 24 : 0;
+      document.documentElement.style.setProperty("--slip-clearance", `${Math.ceil(clearance)}px`);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -89,11 +89,39 @@ export default function GlobalSlip() {
       document.documentElement.style.removeProperty("--slip-clearance");
     };
   }, [visible]);
-  const [ticketText, setTicketText] = useState("");
-  const [stakeText, setStakeText] = useState("");
-  const [groupId, setGroupId] = useState(s.groups[0]?.id ?? "");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1099px)");
+    const update = () => setNarrow(query.matches);
+    update(); query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!s.open || !narrow || !panel.current) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const main = panel.current.parentElement?.querySelector("main");
+    const wasInert = main?.inert ?? false;
+    if (main) main.inert = true;
+    panel.current.querySelector<HTMLElement>("button")?.focus();
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); s.setOpen(false); }
+      if (e.key !== "Tab") return;
+      const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary, [tabindex="0"]') ?? [])
+        .filter(el => el.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", keys);
+    return () => {
+      document.body.style.overflow = overflow;
+      if (main) main.inert = wasInert;
+      document.removeEventListener("keydown", keys);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [s.open, narrow, s.setOpen]);
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
@@ -117,53 +145,19 @@ export default function GlobalSlip() {
       };
     }
     try {
-      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights) };
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, { modelOnly: true }) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
   }, [legs, s.packs, s.picks, s.errors, s.weights, s.started]);
 
   const v = priced?.ok ? priced.v : null;
-  const single = legs.length === 1;
-  const ticketPrice = single ? parseOdds(legs[0].priceText) : (parseOdds(ticketText) ?? v?.bookParlay ?? null);
-  // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
-  const fair = v?.fairDecimal != null ? decimalToAmerican(v.fairDecimal) : NaN;
-  const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = single && v && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
-  // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
-  const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
-  // the worst price that still clears the floor
-  const takeAt = v && v.pPay > 0 ? decimalToAmerican((1 + s.minEdge) / v.pPay) : NaN;
-  const floorPct = `${Math.round(s.minEdge * 100)}%`;
-  const frac = 0; // No stake advice without validated decision-time calibration.
-  const suggested = Math.floor(frac * s.bankroll);
+  const fair = v && v.pModel > 0 && v.pModel < 1 ? decimalToAmerican(1 / v.pModel) : NaN;
   const games = useMemo(() => {
     const order: string[] = [];
     for (const l of legs) if (!order.includes(l.game_id)) order.push(l.game_id);
     return order;
   }, [legs]);
-
-  function submit() {
-    setMsg(null);
-    const stake = Number(stakeText.replace(/[$,\s]/g, ""));
-    if (!v) return setMsg({ ok: false, text: "The complete ticket must load before logging." });
-    if (ticketPrice == null) return setMsg({ ok: false, text: "Enter the price your book is giving you first." });
-    if (!(stake > 0)) return setMsg({ ok: false, text: "Enter how much you're staking." });
-    startTransition(async () => {
-      const res = await logBet({
-        slate_date: s.date,
-        legs: legs.map(({ priceText, pickId, teams, ...l }) => ({ ...l, price: parseOdds(priceText) })),
-        price: Math.round(ticketPrice),
-        stake,
-        group_id: groupId || null,
-        p_fair: v?.pHit ?? null,
-        pick_id: single ? legs[0].pickId : null,
-        description: slipDescription(legs),
-      });
-      setMsg(res.ok ? { ok: true, text: res.message ?? "Logged." } : { ok: false, text: res.error });
-      if (res.ok) setStakeText("");
-    });
-  }
 
   if (legs.length === 0 && !s.open) return null;
 
@@ -171,11 +165,11 @@ export default function GlobalSlip() {
     legs.length === 0
       ? "Slip is empty"
       : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${
-          v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : priced && !priced.ok ? " · can't price" : ""
+          v ? ` · model ${pct(v.pModel, 1)} · fair ${american(fair)}` : priced && !priced.ok ? " · can't price" : ""
         }`;
 
   return (
-    <aside ref={panel} className={`gslip${s.open ? " open" : ""}`} aria-label="Bet slip">
+    <aside ref={panel} className={`gslip${s.open ? " open" : ""}`} role={narrow && s.open ? "dialog" : undefined} aria-modal={narrow && s.open ? true : undefined} aria-label="Ticket slip">
       <button type="button" className="gslip-bar" aria-expanded={s.open} onClick={() => s.setOpen(!s.open)}>
         <span className="gslip-title">Slip</span>
         <span className="gslip-sum">{summary}</span>
@@ -187,8 +181,7 @@ export default function GlobalSlip() {
         <div className="gslip-body">
           {legs.length === 0 ? (
             <p className="note">
-              Tap Over, Under or a side anywhere in the app to add it here. Legs from the same game are priced together
-              from that game&rsquo;s simulations; legs from different games multiply.
+              Tap Over, Under or a side anywhere in the app to add it here. Legs from the same game use joint simulated outcomes; across-game probabilities assume independence. Individual book prices never establish a full-ticket price.
             </p>
           ) : (
             <>
@@ -252,7 +245,7 @@ export default function GlobalSlip() {
                                 {flipLabel(l, teams)}
                               </button>
                               <label>
-                                <span className="visually-hidden">Book price for this leg</span>
+                                <span className="visually-hidden">Reference price for this leg (unverified)</span>
                                 <input
                                   className="mini-odds"
                                   inputMode="text"
@@ -272,7 +265,7 @@ export default function GlobalSlip() {
                               )}
                               {v && Number.isFinite(v.legFair[i]) && (
                                 <span>
-                                  wins {pct(v.legFair[i], 1)}
+                                  model wins {pct(v.legFair[i], 1)}
                                   {Math.abs(v.legFair[i] / Math.max(1e-9, 1 - v.legPush[i]) - v.legModel[i]) >= 0.02 && (
                                     <span className="hint"> (model {pct(v.legModel[i], 1)})</span>
                                   )}
@@ -287,94 +280,10 @@ export default function GlobalSlip() {
                 );
               })}
 
-              <div className="board price-panel" aria-live="polite">
-                {priced && !priced.ok ? (
-                  <span className="k">{priced.error}</span>
-                ) : v ? (
-                  <>
-                    <div className="big">
-                      <span className="k">
-                        Fair price
-                        <br />
-                        hits {pct(v.pHit, 1)}
-                      </span>
-                      <Led>{american(fair)}</Led>
-                    </div>
-                    <div className="line">
-                      <span>Model alone, before the market</span>
-                      <b>{pct(v.pModel, 1)}</b>
-                    </div>
-                    {v.pPush > 0.005 && (
-                      <div className="line">
-                        <span>No loss, but a leg voids or pushes</span>
-                        <b>{pct(v.pPush, 1)}</b>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <span className="k">Loading simulated games…</span>
-                )}
-              </div>
+              {priced && !priced.ok ? <p className="note" role="status">{priced.error}</p>
+                : v ? <><TicketAnalysis price={v} /><Provenance s={s} /></>
+                : <p className="note" role="status">Loading simulated games…</p>}
 
-              {v && (
-                <div className="ev-box">
-                  <label className="field">
-                    {single ? "Your book's price" : "Your book's parlay price"}
-                    <input
-                      inputMode="text"
-                      placeholder={single ? "-110" : v.bookParlay != null ? american(v.bookParlay) : "+250"}
-                      value={single ? legs[0].priceText : ticketText}
-                      onChange={(e) => (single ? s.update(0, { priceText: e.target.value }) : setTicketText(e.target.value))}
-                    />
-                    {!single && v.bookParlay == null && v.sameGameGroups === 0 && (
-                      <span className="hint">
-                        Individual leg prices do not establish a ticket quote. Type
-                        the parlay price your book shows.
-                      </span>
-                    )}
-                    {!single && v.sameGameGroups > 0 && (
-                      <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
-                    )}
-                  </label>
-                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at your entered price. ` : single ? "Enter a single-leg price for an illustrative comparison. " : "A verified full-ticket sportsbook quote is required for executable EV. Typed prices are for logging only. "}
-                    Live calibration is unvalidated. No recommended stake.</p>
-                  {!v.settlementKnown && <p className="warn">A leg may push or void. Payout and EV require the book&rsquo;s settlement rules or remaining-ticket quotes.</p>}
-                  {v.games.length > 1 && <p className="hint">Across-game estimate assumes conditional independence. Possible joint chance allowing unknown shared dependence: {v.dependenceBounds.map((p) => pct(p, 1)).join(" to ")}. These are mathematical bounds, not a confidence interval.</p>}
-                  <Provenance s={s} />
-
-                  <VenueLinks legs={legs} bookLinks={s.bookLinks} />
-
-                  <div style={{ display: "grid", gridTemplateColumns: s.groups.length > 1 ? "1fr 1fr" : "1fr", gap: 10 }}>
-                    <label className="field">
-                      Stake ($)
-                      <input
-                        inputMode="decimal"
-                        placeholder={suggested >= 1 ? String(suggested) : "Your stake"}
-                        value={stakeText}
-                        onChange={(e) => setStakeText(e.target.value)}
-                      />
-                    </label>
-                    {s.groups.length > 1 && (
-                      <label className="field">
-                        Share with
-                        <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                          {s.groups.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.name}
-                            </option>
-                          ))}
-                          <option value="">Just me</option>
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                  <button type="button" className="btn" disabled={pending} onClick={submit}>
-                    {pending ? "Logging…" : "Log this bet"}
-                  </button>
-                  <p className="hint">Logging keeps score after you place it; it settles the morning after the games.</p>
-                  {msg && <p className={msg.ok ? "ok" : "error"}>{msg.text}</p>}
-                </div>
-              )}
             </>
           )}
         </div>

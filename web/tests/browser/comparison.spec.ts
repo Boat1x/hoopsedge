@@ -126,22 +126,49 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
         player: "Alexandria Montgomery-Wellington III", athlete_id: old.athlete_id, book: "FanDuel", book_key: "fanduel",
         price: 105, priceText: "+105", quoted_at: "2026-11-02T22:03:00Z", source_run: RUN });
       // Let real offline simulation/pick loading settle; it must not restore the old venue.
-      await expect(page.locator('.gslip-sum')).toContainText("hits");
+      await expect(page.locator('.gslip-sum')).toContainText("model");
       expect((await saved()).legs[0].book).toBe("FanDuel");
       await page.locator('.gslip-bar').click();
       await expect(page.locator('.gslip-bar')).toHaveAttribute("aria-expanded", "true");
-      await reachable(rows.last().getByRole("link"));
+      const modal = width / zoom < 1100;
+      if (modal) {
+        await expect(page.getByRole('dialog', { name: 'Ticket slip' })).toHaveAttribute('aria-modal', 'true');
+        expect(await page.locator('main').evaluate(el => el.inert)).toBe(true);
+      } else await reachable(rows.last().getByRole("link"));
       await noOverflow(page);
+      await reachable(page.locator('.gslip-head button'));
       await visual(page, "slip-open.png");
       const slipBody = page.locator('.gslip-body');
       expect(await slipBody.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Slip must not need sideways scrolling').toBe(true);
       for (const control of await slipBody.locator('button, input, a, select').all()) await reachable(control);
-      // The page's final controls must also scroll completely above the open slip.
-      await reachable(page.locator('main button').last());
+      // Preserve and exercise the ticket modes added on main during this repair.
+      await slipBody.getByRole('button', { name: 'Hypothetical evaluation', exact: true }).click();
+      await slipBody.getByLabel('Bookmaker', { exact: true }).fill('Fixture book');
+      await slipBody.getByLabel('Full-ticket price').fill('+500');
+      await slipBody.getByLabel('Stake ($)', { exact: true }).fill('10');
+      await expect(slipBody.getByText('User-entered—not independently verified.')).toBeVisible();
+      await slipBody.locator('summary').click();
+      for (const control of await slipBody.locator('button, input, a, select').all()) await reachable(control);
+      await slipBody.getByRole('button', { name: 'Verified quote', exact: true }).click();
+      await expect(slipBody.getByText('Execution status: unverified', { exact: true })).toBeVisible();
+      await reachable(slipBody.getByRole('button', { name: 'Check verified quote', exact: true }));
+      expect(await slipBody.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'All ticket modes fit horizontally').toBe(true);
+      if (modal) {
+        await page.locator('.gslip-bar').focus();
+        await page.keyboard.press('Shift+Tab');
+        expect(await page.locator('.gslip').evaluate(el => el.contains(document.activeElement))).toBe(true);
+        await page.keyboard.press('Escape');
+        expect(await page.locator('main').evaluate(el => el.inert)).toBe(false);
+      } else {
+        // In the desktop side column the page remains independently usable.
+        await reachable(page.locator('main button').last());
+        await page.locator('.gslip-bar').click();
+      }
+      await expect(page.locator('.gslip-bar')).toHaveAttribute('aria-expanded', 'false');
       const slip = await page.locator('.gslip').boundingBox();
       const nav = await page.locator('.tabbar').boundingBox();
       if (slip && nav?.height) expect(slip.y + slip.height).toBeLessThanOrEqual(nav.y + 1);
-      await page.locator('.gslip-bar').click();
+      await reachable(page.locator('main button').last());
       await reachable(rows.nth(1).getByRole("link"));
       await visual(page, "slip-closed.png");
       for (const index of [2, 3, 4]) await expect(rows.nth(index).getByRole("button")).toBeDisabled();

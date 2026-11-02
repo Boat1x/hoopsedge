@@ -11,6 +11,7 @@ import { legFromPick, matchPick, refreshLegQuote, thingKey, type SlipLeg, type T
 import { eligibleOffer } from "@/lib/market";
 import { clockSkew, emptyRun, forRun, packFitsRun, withError, withLoaded, type RunData } from "@/lib/slipData";
 import type { BookLinks, Pick } from "@/lib/types";
+import type { TicketMode } from "@/lib/ticketAnalysis";
 
 const STORE = "hoopsedge:slip:v2";
 export const MAX_LEGS = 10;
@@ -40,6 +41,8 @@ interface SlipState extends SlipSettings {
   legs: SlipLeg[];
   open: boolean;
   setOpen: (o: boolean) => void;
+  mode: TicketMode;
+  setMode: (mode: TicketMode) => void;
   /** add a leg, or take it off when the same one is tapped again; another line or side of the same thing replaces it */
   toggle: (leg: Leg, teams: Teams, pick?: Pick | null) => void;
   /** Add or replace an exact current offer; never toggle it off or place a wager. */
@@ -98,6 +101,7 @@ function load(date: string): SlipLeg[] {
 export function SlipProvider({ settings, children }: { settings: SlipSettings; children: React.ReactNode }) {
   const [legs, setLegs] = useState<SlipLeg[]>([]);
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<TicketMode>("explore");
   // Simulations, prices and errors belong to the run they were loaded for. When a newer run
   // appears (a server action re-renders the layout with a new prices_at), everything loaded
   // under the old one is dropped and reloaded, and fetches still running for it are ignored.
@@ -285,6 +289,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       legs,
       open,
       setOpen,
+      mode, setMode,
       toggle,
       addQuote,
       remove: (i) => setLegs((cur) => cur.filter((_, j) => j !== i)),
@@ -304,7 +309,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       started,
       now,
     }),
-    [settings, legs, open, toggle, addQuote, update, packs, picks, errors, started, now],
+    [settings, legs, open, mode, toggle, addQuote, update, packs, picks, errors, started, now],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

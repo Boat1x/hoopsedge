@@ -33,8 +33,11 @@ viewport clip is incorrect after scrolling at native browser zoom.
 Each matrix case covers collapsed and three expanded markets, full-name stat
 searches, counts, no results, show-more, offer selection, book switching,
 preserved exact quote metadata, asynchronous price loading, slip open/closed,
-and every slip control. Hit testing verifies that controls can be scrolled into
-view without obstruction, including the last action on the page. Document
+and every slip control across Explore, Hypothetical evaluation and Verified
+quote. The desktop slip uses the side column added on main; the mobile slip
+preserves its full-screen dialog, focus trap and Escape behavior. Hit testing
+verifies that all slip controls are reachable, the desktop page remains usable
+with the slip open, and the last page action clears the collapsed mobile slip. Document
 width and scroller bounds are checked independently of screenshots. A separate
 clock-advancement case verifies quote expiry and the two-minute pregame gate.
 

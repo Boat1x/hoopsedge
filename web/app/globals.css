@@ -847,6 +847,7 @@ label.field {
 
 input[type="text"],
 input[type="search"],
+input:not([type]),
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -1649,3 +1650,39 @@ main.with-slip {
 .turn.assistant .bubble { white-space: normal; }
 .bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
 .bubble ul, .bubble ol { padding-left: 1.4rem; }
+/* Ticket analysis and responsive slip layout. Comparison styles are scoped to its module. */
+.app-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.app-content > main { min-width: 0; padding-top: 28px; padding-bottom: max(100px, var(--slip-clearance, 0px)); }
+.table-wrap { max-width: 100%; min-width: 0; }
+.gslip-body, .slip-leg, .ev-box { min-width: 0; }
+.gslip-body { overflow-x: auto; }
+.ticket-analysis { display: grid; gap: 16px; margin-top: 24px; }
+.ticket-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.ticket-modes .chip { min-height: 44px; padding: 10px 14px; white-space: normal; }
+.ticket-analysis h3, .ticket-analysis p { margin: 0; }
+.ticket-analysis .ticket-modes { margin: 0; }
+.validation-status, .price-source { padding: 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; line-height: 1.6; }
+.ticket-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ticket-facts { margin: 0; display: grid; gap: 12px; }
+.ticket-facts > div { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.ticket-facts dt { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.ticket-facts dd { margin: 0; font-weight: 650; font-size: 20px; overflow-wrap: anywhere; }
+.manual-log { border-top: 1px solid var(--line); padding-top: 16px; }
+.manual-log summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.manual-log[open] > :not(summary) { margin-top: 12px; }
+.gslip .field input, .gslip .field select { width: 100%; max-width: 100%; min-width: 0; }
+.gslip-game h3, .gslip-sum, .quote-source { overflow-wrap: anywhere; }
+.gslip-body .field, .gslip-body input, .gslip-body select { min-width: 0; }
+@media (min-width: 1100px) {
+  .app-content:has(.gslip) { max-width: 1440px; grid-template-columns: minmax(0, 1fr) 360px; }
+  .app-content .gslip { position: sticky; align-self: start; top: 20px; right: auto; bottom: auto; width: 100%; max-width: none; margin-top: 28px; max-height: calc(100dvh - 40px); }
+}
+@media (max-width: 1099px) {
+  .gslip.open { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; z-index: 60; }
+  .gslip.open .gslip-bar { border-radius: 0; padding-top: max(12px, env(safe-area-inset-top)); }
+  .gslip.open .gslip-body { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 720px) {
+  .app-content > main { padding-top: 20px; padding-bottom: max(var(--slip-clearance, 0px), calc(var(--tabbar-h) + 116px + env(safe-area-inset-bottom, 0px))); }
+
+}
