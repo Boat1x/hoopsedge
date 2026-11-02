@@ -86,8 +86,8 @@ export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Re
       </div>
       <p className="hint">
         Links open in a new tab, signed in as you, and you confirm the bet there. &ldquo;Add at DraftKings&rdquo; puts
-        that leg in DraftKings&rsquo; bet slip; add each leg to build the parlay. Check the price against the fair price
-        before you confirm.
+        that leg in DraftKings&rsquo; bet slip; add each leg to build the parlay. Prices move, so check the book&rsquo;s
+        price against the one above before you confirm.
       </p>
     </div>
   );

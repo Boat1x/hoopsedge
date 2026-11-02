@@ -14,6 +14,8 @@ export interface SlipLeg extends Leg {
   pickId: number | null;
   /** team abbreviations for labels, so the slip can describe legs from any game */
   teams?: Teams;
+  /** the book whose price is in priceText; null once the price is typed in by hand */
+  book?: string | null;
 }
 
 export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
@@ -29,6 +31,7 @@ export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
     priceText: american(p.price),
     pickId: p.id,
     teams,
+    book: p.book,
   };
 }
 
@@ -59,11 +62,18 @@ export interface SlipPrice {
   legPush: number[];
   /** every leg wins: blended marginals, the simulation's correlation within each game */
   pHit: number;
-  /** no leg loses but one is void or pushes (paid as a reduced parlay; treated as a push here) */
+  /** no leg loses but one is void or pushes (the leg drops out and the parlay pays the rest) */
   pPush: number;
+  /**
+   * Expected payout per unit of the ticket's decimal price: P(every leg wins)
+   * plus what void/pushed legs pay back. EV at a decimal price d is d x pPay - 1,
+   * and the fair decimal price is 1 / pPay.
+   */
+  pPay: number;
   /** the model alone, no market */
   pModel: number;
-  /** product of the leg prices: what a book pays for legs from different games */
+  /** product of the leg prices when every leg is priced at the same book and the legs are
+   * from different games: what that book pays for the parlay. Null otherwise. */
   bookParlay: number | null;
   sameGameGroups: number;
 }
@@ -78,7 +88,6 @@ export function priceSlip(
   packs: Map<string, SimPack>,
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
-  skip?: Set<string>,
 ): SlipPrice {
   const byGame = new Map<string, number[]>();
   legs.forEach((l, i) => byGame.set(l.game_id, [...(byGame.get(l.game_id) ?? []), i]));
@@ -89,8 +98,8 @@ export function priceSlip(
   let pHit = 1;
   let pNoLoss = 1;
   let pModel = 1;
+  let pPay = 1;
   for (const [gid, idx] of byGame) {
-    if (skip?.has(gid)) continue;
     const pack = packs.get(gid);
     if (!pack) throw new Error("Still loading the simulations for one of the games.");
     const gl = idx.map((i) => legs[i]);
@@ -99,7 +108,11 @@ export function priceSlip(
       const own = parseOdds(l.priceText);
       return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
     });
-    const v = priceParlay(pack, gl, hints, weights);
+    const decs = gl.map((l) => {
+      const a = parseOdds(l.priceText);
+      return a == null ? null : americanToDecimal(a);
+    });
+    const v = priceParlay(pack, gl, hints, weights, decs);
     games.push({ game_id: gid, idx, v });
     idx.forEach((i, k) => {
       legFair[i] = v.legs[k].pFair;
@@ -109,9 +122,11 @@ export function priceSlip(
     pHit *= v.pHit;
     pNoLoss *= v.pHit + v.pPush;
     pModel *= v.pJointModel;
+    pPay *= v.pHit + v.pushPay;
   }
   let dec = 1;
-  let allPriced = legs.length > 0 && !skip?.size;
+  const books = new Set(legs.map((l) => l.book ?? null));
+  let allPriced = legs.length > 0 && books.size === 1 && !books.has(null);
   for (const l of legs) {
     const a = parseOdds(l.priceText);
     if (a == null) {
@@ -128,6 +143,7 @@ export function priceSlip(
     legPush,
     pHit,
     pPush: Math.max(0, pNoLoss - pHit),
+    pPay,
     pModel,
     bookParlay: allPriced && legs.length > 1 && sameGameGroups === 0 ? Math.round(decimalToAmerican(dec)) : null,
     sameGameGroups,

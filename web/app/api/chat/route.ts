@@ -6,7 +6,7 @@ import type { SlipLeg } from "@/lib/slip";
 // The parlay chat. Claude answers with numbers from the app's own tools only
 // (the slate's priced legs and the games' simulations). Needs ANTHROPIC_API_KEY.
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   const slip = Array.isArray(body.slip) ? body.slip.slice(0, 10) : [];
   try {
     const out = await runChat(
-      { date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip },
+      { date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip, pricesAt: slate.meta?.prices_at ?? slate.run_at },
       history,
     );
     return Response.json(out);

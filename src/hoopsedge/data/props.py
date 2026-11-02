@@ -66,6 +66,19 @@ _ATHLETE = re.compile(r"athletes/(\d+)")
 # providers in ESPN's feed that are prediction services, not books you can bet at
 NON_BOOKS = ("betegy",)
 
+# A main line where the model and the no-vig price disagree by more than this is
+# almost always a feed error: another market under the wrong label (a 36.5
+# "assists" line that is really points + rebounds + assists), or a placeholder
+# opening line at even money. 2,778 of 867,358 historical opening lines; they
+# looked like huge edges and nearly all "won". The backtest drops them and the
+# live slate skips them. It uses only what's known before the game.
+ABSURD_GAP = 0.4
+
+
+def looks_wrong(p_model: float, p_market: float | None) -> bool:
+    """True when a prop line is too far from the model to be the market it claims to be."""
+    return p_market is not None and np.isfinite(p_market) and abs(p_model - p_market) > ABSURD_GAP
+
 
 def canonical_books(df: pd.DataFrame) -> pd.DataFrame:
     """Drop non-books, strip state suffixes ("Caesars Sportsbook (New Jersey)"), and

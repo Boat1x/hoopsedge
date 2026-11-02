@@ -1,9 +1,13 @@
 import type { SlipLeg } from "./slip";
 
-// Where a slip can be placed. No venue lets an outside app place a bet for you,
-// so each entry opens the venue's NBA board in a new tab, where the bettor
-// confirms. (DraftKings game lines get direct bet-slip links from ESPN's feed;
-// see VenueLinks.) `props`: whether to show the venue for a slip with player
+// Where a slip can be placed. Each entry opens the venue's NBA board in a new
+// tab, where the bettor confirms. (DraftKings game lines get direct bet-slip
+// links from ESPN's feed; see VenueLinks.) Sportsbooks such as DraftKings and
+// FanDuel offer no public API for placing a customer's bets. Exchanges are
+// different: Kalshi and Polymarket US document order APIs that trade with the
+// account holder's own API keys, so a future integration could place orders
+// there, subject to which NBA markets they list and the user's eligibility.
+// That isn't built. `props`: whether to show the venue for a slip with player
 // props. Polymarket's US exchange is polymarket.us (polymarket.com blocks US
 // users); Kalshi and Novig face state challenges, so availability varies.
 export interface Venue {

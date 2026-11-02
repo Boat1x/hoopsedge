@@ -19,6 +19,8 @@ export interface SlipSettings {
   bankroll: number;
   kellyMult: number;
   groups: { id: string; name: string }[];
+  /** when the slate's book prices were captured (ISO) */
+  pricesAt: string | null;
 }
 
 interface SlipState extends SlipSettings {
@@ -115,7 +117,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         const p = matchPick(picks.get(l.game_id), l);
         if (!p) return l;
         changed = true;
-        return { ...l, price: p.price, priceText: american(p.price), pickId: p.id };
+        return { ...l, price: p.price, priceText: american(p.price), pickId: p.id, book: p.book };
       });
       return changed ? next : cur;
     });
@@ -132,6 +134,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         price: p?.price ?? null,
         priceText: p ? american(p.price) : "",
         pickId: p?.id ?? null,
+        book: p?.book ?? null,
       };
       if (existing && sameLeg(existing, leg)) return cur.filter((l) => l !== existing);
       if (existing) return cur.map((l) => (l === existing ? next : l));
@@ -151,6 +154,11 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
           merged.price = p?.price ?? null;
           merged.priceText = p ? american(p.price) : "";
           merged.pickId = p?.id ?? null;
+          merged.book = p?.book ?? null;
+        } else if ("priceText" in patch) {
+          // a typed price may be from any book: keep the book only if it still matches its price
+          const p = matchPick(picks.get(l.game_id), merged);
+          merged.book = p && american(p.price) === merged.priceText.trim() ? p.book : null;
         }
         return merged;
       }),

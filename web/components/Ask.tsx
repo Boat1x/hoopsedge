@@ -3,18 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useMaybeSlip } from "@/components/SlipProvider";
+import type { BuiltParlay } from "@/lib/assistant/tools";
 import { american, pct, signedPct } from "@/lib/format";
 import type { SlipLeg } from "@/lib/slip";
 
-interface Built {
-  rank: number;
-  legs: string[];
-  same_game: boolean;
-  hit_chance: number;
-  fair_price: number;
-  book_price_estimate: number;
-  ev_per_dollar: number;
-  slip_legs: SlipLeg[];
+interface BuildResult {
+  parlays: BuiltParlay[];
+  near_misses: BuiltParlay[];
+  note: string;
 }
 
 interface Turn {
@@ -68,7 +64,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   const [kind, setKind] = useState<(typeof KINDS)[number]["key"]>("all");
   const [sameGame, setSameGame] = useState<"any" | "only" | "never">("any");
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ parlays: Built[]; note: string } | null>(null);
+  const [out, setOut] = useState<BuildResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   async function build() {
@@ -92,7 +88,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? `Failed (${r.status})`);
-      setOut(j);
+      setOut({ parlays: j.parlays ?? [], near_misses: j.near_misses ?? [], note: j.note ?? "" });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -105,8 +101,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       <div className="section-head">
         <h2 id="build-h">Build parlays</h2>
         <p>
-          Searches tonight&rsquo;s priced legs for the combinations with the best expected return at the book&rsquo;s
-          prices, pricing same-game legs together from the simulations.
+          Searches tonight&rsquo;s priced legs for the combinations with the best expected return, pricing same-game
+          legs together from the simulations. Every parlay is at one book, and only ones that clear the edge floor are
+          recommended.
         </p>
       </div>
       <div className="build-form">
@@ -131,44 +128,66 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       {out && (
         <div className="built">
           {out.parlays.length === 0 ? (
-            <p className="note">Nothing fits those settings tonight. Try a wider price range or more kinds of bets.</p>
+            <p className="note">
+              Nothing that fits those settings clears the edge floor tonight. Try a wider price range, fewer legs or more
+              kinds of bets.
+            </p>
           ) : (
-            out.parlays.map((p) => (
-              <article className="built-card" key={p.rank}>
-                <ol>
-                  {p.legs.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ol>
-                <div className="built-nums">
-                  <span>
-                    hits <b>{pct(p.hit_chance, 1)}</b>
-                  </span>
-                  <span>
-                    fair <b>{american(p.fair_price)}</b>
-                  </span>
-                  <span>
-                    {p.same_game ? "book about" : "book"} <b>{american(p.book_price_estimate)}</b>
-                  </span>
-                  <span className={p.ev_per_dollar > 0 ? "pos" : "neg"}>EV {signedPct(p.ev_per_dollar)}</span>
-                </div>
-                {p.same_game && (
-                  <p className="hint">
-                    Same game: the book sets its own price. Take it only at {american(p.fair_price)} or better.
-                  </p>
-                )}
-                {canLoad && (
-                  <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
-                    Put in slip
-                  </button>
-                )}
-              </article>
-            ))
+            out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
+          )}
+          {out.near_misses.length > 0 && (
+            <>
+              <h3 className="built-sub">Closest that don&rsquo;t clear the floor (not recommended)</h3>
+              {out.near_misses.map((p) => (
+                <BuiltCard key={`m${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
+              ))}
+            </>
           )}
           <p className="hint">{out.note}</p>
         </div>
       )}
     </section>
+  );
+}
+
+function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
+  return (
+    <article className={`built-card${p.recommended ? "" : " miss"}`}>
+      <span className="hint">
+        {p.legs.length} legs at {p.book}
+        {p.same_game ? ", same game" : ""}
+      </span>
+      <ol>
+        {p.legs.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ol>
+      <div className="built-nums">
+        <span>
+          hits <b>{pct(p.hit_chance, 1)}</b>
+        </span>
+        <span>
+          fair <b>{american(p.fair_price)}</b>
+        </span>
+        <span>
+          {p.price_is_estimate ? "book about" : "book pays"} <b>{american(p.book_price)}</b>
+        </span>
+        <span className={p.ev_per_dollar > 0 ? "pos" : "neg"}>EV {signedPct(p.ev_per_dollar)}</span>
+      </div>
+      {p.price_is_estimate ? (
+        <p className="hint">
+          {p.book} sets its own same-game price, so the EV is an estimate. Take it only at{" "}
+          {american(p.clears_floor_at_or_better)} or better.
+        </p>
+      ) : !p.recommended ? (
+        <p className="hint">Not recommended: needs {american(p.clears_floor_at_or_better)} or better to clear the floor.</p>
+      ) : null}
+      {canLoad && (
+        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
+          Put in slip
+        </button>
+      )}
+    </article>
   );
 }
 

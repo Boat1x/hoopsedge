@@ -32,7 +32,17 @@ PROP_MARKETS = {
     "player_double_double": "dd", "player_triple_double": "td",
 }
 ALT_PROP_MARKETS = {f"{k}_alternate": v for k, v in PROP_MARKETS.items() if v not in ("dd", "td", "sb")}
-GAME_MARKETS = ["h2h", "spreads", "totals"]
+# What the live slate asks for. Credits are charged per market (requested for the
+# featured call, returned for event calls) and per region, so only markets the
+# model uses: moneylines and totals (no spreads), and the prop stats with a
+# nonzero model weight in reports/props_weights.json. One region (us).
+GAME_MARKETS = ["h2h", "totals"]
+LIVE_PROP_MARKETS = ["player_points", "player_rebounds", "player_assists", "player_steals", "player_turnovers"]
+BOOK_NAMES = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "williamhill_us": "Caesars",
+              "espnbet": "ESPN BET", "betrivers": "BetRivers", "fanatics": "Fanatics", "bovada": "Bovada",
+              "betonlineag": "BetOnline", "mybookieag": "MyBookie", "lowvig": "LowVig", "ballybet": "Bally Bet",
+              "hardrockbet": "Hard Rock Bet", "novig": "Novig", "prophetx": "ProphetX", "kalshi": "Kalshi",
+              "polymarket_us": "Polymarket"}
 
 
 def norm_name(s: str) -> str:
@@ -52,7 +62,7 @@ class Quota:
 
 
 class OddsAPI:
-    def __init__(self, api_key: str | None = None, regions: str = "us,us2", cache_dir: Path | None = None,
+    def __init__(self, api_key: str | None = None, regions: str = "us", cache_dir: Path | None = None,
                  cache_ttl_s: int = 300):
         self.key = api_key or ODDS_API_KEY
         if not self.key:

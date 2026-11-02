@@ -106,6 +106,8 @@ def build_cross_game(picks: list[Pick], policy: StakePolicy, max_legs: int = 3, 
             games = [p.leg.game_id for p in combo]
             if len(set(games)) < k:
                 continue  # one leg per game; same-game combos go through build_sgp
+            if len({p.leg.book for p in combo}) > 1:
+                continue  # a parlay pays one book's prices: legs shopped at different books aren't one ticket
             p_hit = float(np.prod([p.p_fair for p in combo]))       # independent games
             dec = float(np.prod([p.leg.decimal for p in combo]))
             ev = p_hit * dec - 1.0

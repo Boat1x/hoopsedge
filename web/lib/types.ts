@@ -32,6 +32,11 @@ export interface Slate {
     odds_sources?: string[];
     data_stale_days?: number;
     book_links?: Record<string, BookLinks>;
+    /** when the book prices were captured (ISO) */
+    prices_at?: string;
+    n_games_priced?: number;
+    /** games already underway at pricing time, left off the slate */
+    n_games_started?: number;
   };
 }
 

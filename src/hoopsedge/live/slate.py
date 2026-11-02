@@ -26,6 +26,7 @@ from ..backtest.calibration import load_params
 from ..config import ODDS_API_KEY, PATHS
 from ..data import espn
 from ..data.espn import parse_odds_payload
+from ..data.props import looks_wrong
 from ..model.features import minutes_frame, player_features, team_absences
 from ..model.minutes import fit_minutes
 from ..model.project import game_input
@@ -230,14 +231,17 @@ def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
     return out
 
 
-def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) -> tuple[list[tuple[Leg, float | None]], int | None]:
-    from ..data.oddsapi import GAME_MARKETS, PROP_MARKETS, OddsAPI, flatten, norm_name
+def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
+                       ) -> tuple[list[tuple[Leg, float | None]], int | None, int | None]:
+    from ..data.oddsapi import BOOK_NAMES, GAME_MARKETS, LIVE_PROP_MARKETS, PROP_MARKETS, OddsAPI, flatten, norm_name
 
     api = OddsAPI()
+    used_at_start: int | None = None
     name_to_game = {}
     for g in games_today.itertuples(index=False):
         name_to_game[(g.home_name, g.away_name)] = g.game_id
     evs = api.events()
+    used_at_start = api.quota.used
     ev_map = {}
     for ev in evs:
         gid = name_to_game.get((ev.get("home_team"), ev.get("away_team")))
@@ -245,10 +249,14 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) ->
             ev_map[ev["id"]] = gid
     frames = [flatten(api.game_odds(GAME_MARKETS))]
     for ev_id in ev_map:
-        frames.append(flatten(api.event_odds(ev_id, list(PROP_MARKETS) + ["team_totals"])))
+        frames.append(flatten(api.event_odds(ev_id, LIVE_PROP_MARKETS)))
     df = pd.concat(frames, ignore_index=True)
     df = df[df["event_id"].isin(ev_map)].copy()
     df["game_id"] = df["event_id"].map(ev_map)
+    df["book"] = df["book"].map(lambda b: BOOK_NAMES.get(str(b), str(b).replace("_", " ").title()))
+    # a market the book hasn't touched in 12 hours is a stale quote
+    upd = pd.to_datetime(df["last_update"], utc=True, errors="coerce")
+    df = df[upd.isna() | (upd > pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=12))]
     out: list[tuple[Leg, float | None]] = []
 
     def add_pair(gid, market, a, b, sel_a, sel_b, line_a, line_b, stat=None, pid=None, pname=None):
@@ -291,7 +299,10 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) ->
                 for pt in set(o["point"]) & set(u["point"]):
                     add_pair(gid, "player", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under",
                              float(pt), float(pt), stat, pid, pname)
-    return out, api.quota.remaining
+    credits = None
+    if api.quota.used is not None and used_at_start is not None:
+        credits = int(api.quota.used - used_at_start)
+    return out, api.quota.remaining, credits
 
 
 def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> list[tuple[Leg, float | None]]:
@@ -305,6 +316,9 @@ def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> li
         return []
     if raw.empty:
         return []
+    # a line ESPN hasn't seen move in a day is stale (and never price one stamped after tip)
+    upd = pd.to_datetime(raw["updated"], utc=True, errors="coerce")
+    raw = raw[upd.isna() | (upd > pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=24))]
     paired = main_lines(pair_over_under(raw, "close"))
     out: list[tuple[Leg, float | None]] = []
     for r in paired.itertuples(index=False):
@@ -381,7 +395,13 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     today = todays_games(d)
     if today.empty:
         raise RuntimeError(f"No NBA games on {d.date()}")
-    today = today[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"]) | True]
+    # Every game is simulated (the board shows them all), but only games that
+    # haven't started get priced: a started game's book prices are in-game and
+    # the simulation is pregame. Two minutes of slack for a clock that runs fast.
+    priced_at = pd.Timestamp.now(tz="UTC")
+    starts = pd.to_datetime(today["start_utc"], utc=True)
+    open_ids = set(today.loc[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"])
+                             & (starts > priced_at + pd.Timedelta(minutes=2)), "game_id"])
     latest = pg.loc[pg["status"] == "played", "date"].max()
     stale_days = int((d - latest).days)
 
@@ -463,16 +483,18 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
 
     # ---- odds -> legs
     legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines_espn) if len(lines_espn) else []
-    prop_legs = _legs_from_espn_props(list(sims), sims) if use_espn_props else []
+    prop_legs = _legs_from_espn_props([g for g in sims if g in open_ids], sims) if use_espn_props else []
     legs.extend(prop_legs)
-    quota = None
+    quota, api_credits = None, None
     want_api = bool(ODDS_API_KEY) if use_odds_api is None else use_odds_api
     if want_api:
-        api_legs, quota = _legs_from_oddsapi(today, sims)
+        api_legs, quota, api_credits = _legs_from_oddsapi(today[today["game_id"].isin(open_ids)], sims)
         legs.extend(api_legs)
+    legs = [(leg, p) for leg, p in legs if leg.game_id in open_ids]
     cons = consensus_by_key(legs)
     weights = _blend_weights()
     picks: list[Pick] = []
+    n_wrong = 0
     for leg in best_offers(legs):
         res = sims.get(leg.game_id)
         if res is None:
@@ -481,7 +503,12 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             pk = price_leg(leg, res, cons.get(leg.key()), model_weight(weights, leg), policy)
         except KeyError:
             continue
+        if leg.market == "player" and looks_wrong(pk.p_model, pk.p_market):
+            n_wrong += 1  # a feed error, not an edge (see props.ABSURD_GAP)
+            continue
         picks.append(pk)
+    if n_wrong:
+        print(f"  skipped {n_wrong} prop lines too far from the model to be what they say they are")
     straight = [p for p in picks if p.ev >= policy.min_edge]
     straight.sort(key=lambda p: -p.ev)
     stakes = policy.scale_to_daily_cap(np.array([p.stake for p in straight])) if straight else np.array([])
@@ -504,7 +531,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     meta = {"date": str(d.date()), "n_games": len(projections), "n_sims": n_sims, "data_through": str(latest.date()),
             "data_stale_days": stale_days,
             "odds_sources": ["espn"] + (["espn props"] if prop_legs else []) + (["the-odds-api"] if want_api else []),
-            "n_prop_lines": len(prop_legs) // 2,
+            "n_prop_lines": len(prop_legs) // 2, "n_prop_lines_skipped": n_wrong,
+            "prices_at": priced_at.isoformat(), "n_games_priced": len(open_ids & set(sims)),
+            "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}

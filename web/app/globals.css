@@ -1407,6 +1407,17 @@ main.with-slip {
   border-radius: var(--r-md);
 }
 
+.built-card.miss {
+  background: transparent;
+  border-style: dashed;
+}
+
+.built-sub {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--ink-3);
+}
+
 .built-card ol {
   margin: 0;
   padding-left: 1.2rem;

@@ -17,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           bankroll: viewer.profile.bankroll,
           kellyMult: viewer.profile.kelly_mult,
           groups: viewer.groups.map((g) => ({ id: g.id, name: g.name })),
+          pricesAt: slate.meta?.prices_at ?? slate.run_at ?? null,
         }
       : null;
   const page = (

@@ -34,4 +34,4 @@ web/*.tsbuildinfo
 # publishing credentials for `hoopsedge publish` outside GitHub Actions
 .ingest_token
 reports/slates/*/sims/
-reports/props_report.log
+reports/*.log

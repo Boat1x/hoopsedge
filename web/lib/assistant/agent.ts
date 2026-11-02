@@ -2,12 +2,14 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { american } from "../format";
 import type { SlipLeg } from "../slip";
 import { TRACK_RECORD } from "./trackRecord";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState, type ToolEnv } from "./tools";
 
 export const CHAT_MODEL = "claude-sonnet-5-5";
 const MAX_STEPS = 8;
+const MAX_TOKENS = 8000;
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -19,7 +21,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "find_lines",
     description:
-      "Search the slate's priced bets. Each row has a pick_id, the book and its price, the model's chance, the no-vig market chance, the blended chance the app uses, the fair price and the expected return at the book's price. With no filters it returns the best expected returns on the slate. Player props exist only where the book posted a line.",
+      "Search the slate's priced bets. Each row has a pick_id, the book and its price, the model's chance, the no-vig market chance, the blended chance the app uses, the fair price and the expected return at the book's price. With no filters it returns the best expected returns on the slate. Player props exist only where a book posted a line.",
     input_schema: {
       type: "object",
       properties: {
@@ -39,7 +41,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "price_parlay",
     description:
-      "Price a bet or parlay exactly: legs from the same game are priced together from that game's simulated games (correlation kept), legs from different games multiply. Returns each leg's chance, the parlay's hit chance, fair price, correlation lift for same-game groups, and the expected return at the book's price when known. Prefer legs given by pick_id from find_lines; for a line the book doesn't post, give game_id, market, selection, line and (for props) stat and athlete_id.",
+      "Price a bet or parlay exactly: legs from the same game are priced together from that game's simulated games (correlation kept), legs from different games multiply. Returns each leg's chance and book, the parlay's hit chance, fair price, the worst price that still clears the floor, correlation lift for same-game groups, and the expected return at the book's price when one book prices every leg (or the user gave the parlay price). Prefer legs given by pick_id from find_lines; for a line the book doesn't post, give game_id, market, selection, line and (for props) stat and athlete_id.",
     input_schema: {
       type: "object",
       properties: {
@@ -73,7 +75,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "build_parlays",
     description:
-      "Search the slate for the parlays with the best expected return at the book's prices, under the user's constraints. Returns ranked parlays with legs, hit chance, fair price, the multiplied book price and expected return.",
+      "Search the slate for the parlays with the best expected return, under the user's constraints. Every parlay is at one book. `parlays` holds only those that clear the floor; `near_misses` (when there are too few) are the closest that don't and are not recommended. Each has legs, hit chance, fair price, the book price (an estimate for same-game parlays), the worst price that still clears the floor, and expected return.",
     input_schema: {
       type: "object",
       properties: {
@@ -82,7 +84,11 @@ const TOOLS: Anthropic.Tool[] = [
         games: { type: "array", items: { type: "string" }, description: "Only these game_ids." },
         markets: { type: "array", items: { type: "string", enum: ["total", "moneyline", "team_total", "player"] } },
         stats: { type: "array", items: { type: "string" }, description: "Only these player stats." },
-        same_game: { type: "string", enum: ["any", "only", "never"] },
+        same_game: {
+          type: "string",
+          enum: ["any", "only", "never"],
+          description: "only: every leg in one game. never: no two legs in the same game. any: either.",
+        },
         odds_min: { type: "integer", description: "Lowest parlay price wanted, American odds, e.g. 200." },
         odds_max: { type: "integer", description: "Highest parlay price wanted, American odds, e.g. 600." },
         count: { type: "integer", minimum: 1, maximum: 10 },
@@ -103,17 +109,24 @@ const TOOLS: Anthropic.Tool[] = [
 ];
 
 function system(env: ToolEnv): string {
-  return `You are the betting analyst inside hoopsedge, a private NBA model app for a small group of friends. Tonight's slate is ${env.date}. The app's minimum edge for a recommendation is ${(env.minEdge * 100).toFixed(0)}%.
+  const floor = `${(env.minEdge * 100).toFixed(0)}%`;
+  const asOf = env.pricesAt
+    ? ` Book prices on the slate were captured at ${new Date(env.pricesAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET; they move, so the user should confirm the price at the book.`
+    : "";
+  return `You are the betting analyst inside hoopsedge, a private NBA model app for a small group of friends. Tonight's slate is ${env.date}. The app's minimum edge for a recommendation is ${floor}.${asOf}
 
 Rules:
 - Every number you give (chances, prices, expected returns, correlation, stakes) must come from a tool result in this conversation. Never estimate, round up, or fill in a number yourself. If a tool can't price something, say so plainly.
 - To judge a bet or parlay, call price_parlay (or my_slip for "my slip"). To find bets, call find_lines. To make parlays, call build_parlays and adjust its constraints to the request.
-- Report the hit chance, the fair price, the book price and the expected return, and say whether it clears the ${(env.minEdge * 100).toFixed(0)}% floor. For same-game parlays, say the user must compare the fair price with the same-game price their book shows.
+- Report the hit chance, the fair price, the book price and the expected return, and say whether it clears the ${floor} floor.
+- Recommend only what clears the floor. build_parlays puts those in \`parlays\`; \`near_misses\` don't clear it, so if you mention one, say it isn't recommended. If nothing clears, say so instead of dressing up a near miss.
+- A parlay is one ticket at one book. Never combine legs from different books at their multiplied prices; when price_parlay says the legs are at different books, ask for the parlay price at the user's book.
+- Same-game parlays: the book sets its own price, so the expected return shown is an estimate. Give clears_floor_at_or_better and tell the user to take it only at that price or better at their book.
 - Be straight about uncertainty: the blended chance mixes the model with the market using weights earned in backtests; most lines are close to fair; every extra leg multiplies the book's margin. Don't call anything a lock or a sure thing.
-- For "is the model any good" questions, use track_record and include its caveats.
+- For "is the model any good" questions, use track_record and include its caveats, especially that recent DraftKings results can't be told apart from break-even.
 - Keep answers short: a sentence or two, then the legs as a short list. American odds like +250 or -110. No tables.
 - Stakes: if asked, mention the app's Kelly stake in the slip and that parlays are capped at 0.5% of bankroll. Never encourage chasing losses or betting more than planned.
-- You can't place bets. The user places them at their book; the slip has links to the books.
+- You can't place bets. The slip links to the books (DraftKings game lines open straight into its bet slip) and the user confirms there.
 - The group doesn't bet point spreads. Never suggest or build spread bets; if asked about one, say the app doesn't price spreads and offer the moneyline or total instead.`;
 }
 
@@ -138,17 +151,20 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
   for (let step = 0; step < MAX_STEPS; step++) {
     const res = await client.messages.create({
       model: CHAT_MODEL,
-      max_tokens: 2000,
+      max_tokens: MAX_TOKENS,
       system: system(env),
       tools: TOOLS,
       messages,
     });
-    if (res.stop_reason !== "tool_use") {
-      const reply = res.content
+    const why: string = res.stop_reason ?? "";
+    if (why !== "tool_use") {
+      let reply = res.content
         .filter((b): b is Anthropic.TextBlock => b.type === "text")
         .map((b) => b.text)
         .join("\n")
         .trim();
+      if (why === "max_tokens") reply = `${reply ? `${reply}\n\n` : ""}(That answer ran long and was cut off. Ask about fewer bets at a time.)`;
+      if (why === "refusal") reply = "I can't help with that one.";
       return { reply: reply || "I couldn't put an answer together. Try asking another way.", proposals, tools: used };
     }
     messages.push({ role: "assistant", content: res.content });
@@ -159,8 +175,9 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
       try {
         const out = await runTool(st, block.name, block.input as Record<string, unknown>);
         if (block.name === "build_parlays") {
+          // only parlays that clear the floor get a "put in slip" button
           for (const p of (out as Awaited<ReturnType<typeof buildParlays>>).parlays) {
-            proposals.push({ label: `#${p.rank}: ${p.legs.length} legs, fair ${p.fair_price > 0 ? "+" : ""}${p.fair_price}`, legs: p.slip_legs });
+            proposals.push({ label: `#${p.rank}: ${p.legs.length} legs at ${p.book}, fair ${american(p.fair_price)}`, legs: p.slip_legs });
           }
         }
         if (block.name === "price_parlay") {

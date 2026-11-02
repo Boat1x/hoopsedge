@@ -35,6 +35,7 @@ export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLe
     priceText: l.price != null ? american(l.price) : "",
     pickId: null,
     teams: teams[l.game_id],
+    book: l.book ?? null,
   }));
   const loaded = slipLegs.length === slip.legs.length && slipLegs.every((l) => slip.has(l as Leg));
   return (

@@ -8,7 +8,7 @@ import { useSlip } from "@/components/SlipProvider";
 import { VenueLinks } from "@/components/VenueLinks";
 import { american, line as fmtLine, money, pct, signedPct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
-import { americanToDecimal, expectedValue, fairAmerican, parseOdds, stakeFraction } from "@/lib/odds";
+import { americanToDecimal, decimalToAmerican, parseOdds, stakeFraction } from "@/lib/odds";
 import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
 const NO_TEAMS = { home: "Home", away: "Away" };
@@ -38,6 +38,13 @@ export function slipDescription(legs: SlipLeg[]): string {
   return legs.map((l) => legLabel(l, l.teams ?? NO_TEAMS)).join(" + ");
 }
 
+function etTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : `${d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET`;
+}
+
 export default function GlobalSlip() {
   const s = useSlip();
   const { legs } = s;
@@ -49,12 +56,18 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
-    const failed = new Set(legs.map((l) => l.game_id).filter((g) => s.errors.has(g)));
-    if (failed.size === new Set(legs.map((l) => l.game_id)).size) {
-      return { ok: false, error: s.errors.get([...failed][0]) ?? "Couldn't load the simulations." };
+    // One unpriceable leg makes the whole ticket unpriceable: a price that left
+    // a leg out would overstate the ticket's chance and its stake.
+    const failed = legs.find((l) => s.errors.has(l.game_id));
+    if (failed) {
+      const t = failed.teams ?? NO_TEAMS;
+      return {
+        ok: false,
+        error: `${t.away} at ${t.home} has no simulations yet, so this ticket can't be priced. Remove that game's legs to price the rest.`,
+      };
     }
     try {
-      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, failed) };
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -63,10 +76,16 @@ export default function GlobalSlip() {
   const v = priced?.ok ? priced.v : null;
   const single = legs.length === 1;
   const ticketPrice = single ? parseOdds(legs[0].priceText) : (parseOdds(ticketText) ?? v?.bookParlay ?? null);
-  const fair = v ? fairAmerican(v.pHit, v.pPush) : NaN;
+  // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
+  const fair = v && v.pPay > 0 ? decimalToAmerican(1 / v.pPay) : NaN;
   const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = v && Number.isFinite(dec) ? expectedValue(v.pHit, dec, v.pPush) : null;
-  const frac = v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, v.pPush, s.kellyMult, legs.length > 1) : 0;
+  const ev = v && Number.isFinite(dec) ? dec * v.pPay - 1 : null;
+  // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
+  const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
+  // the worst price that still clears the floor
+  const takeAt = v && v.pPay > 0 ? decimalToAmerican((1 + s.minEdge) / v.pPay) : NaN;
+  const floorPct = `${Math.round(s.minEdge * 100)}%`;
+  const frac = v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, pushEq, s.kellyMult, legs.length > 1) : 0;
   const suggested = Math.floor(frac * s.bankroll);
   const games = useMemo(() => {
     const order: string[] = [];
@@ -97,12 +116,11 @@ export default function GlobalSlip() {
 
   if (legs.length === 0 && !s.open) return null;
 
-  const leftOut = new Set(legs.map((l) => l.game_id).filter((g) => s.errors.has(g))).size;
   const summary =
     legs.length === 0
       ? "Slip is empty"
-      : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : ""}${
-          leftOut ? ` · ${leftOut} ${leftOut === 1 ? "game" : "games"} left out` : ""
+      : `${legs.length} ${legs.length === 1 ? "leg" : "legs"}${
+          v ? ` · hits ${pct(v.pHit, 1)} · fair ${american(fair)}` : priced && !priced.ok ? " · can't price" : ""
         }`;
 
   return (
@@ -127,6 +145,7 @@ export default function GlobalSlip() {
                 <span className="hint">
                   {games.length === 1 ? "One game" : `${games.length} games`}
                   {v && v.sameGameGroups > 0 ? ", same-game legs priced together" : ""}
+                  {s.pricesAt ? `. Book prices as of ${etTime(s.pricesAt)}; check them at the book.` : ""}
                 </span>
                 <button type="button" className="remove" onClick={s.clear}>
                   Clear all
@@ -149,7 +168,7 @@ export default function GlobalSlip() {
                         </span>
                       )}
                     </h3>
-                    {failed && <p className="error">{failed} The price below leaves this game out.</p>}
+                    {failed && <p className="error">{failed}</p>}
                     <ul className="slip-legs">
                       {idx.map((i) => {
                         const l = legs[i];
@@ -192,6 +211,7 @@ export default function GlobalSlip() {
                                   onChange={(e) => s.update(i, { priceText: e.target.value })}
                                 />
                               </label>
+                              {l.book && l.priceText && <span className="hint">{l.book}</span>}
                               {v && Number.isFinite(v.legFair[i]) && (
                                 <span>
                                   wins {pct(v.legFair[i], 1)}
@@ -249,7 +269,16 @@ export default function GlobalSlip() {
                       onChange={(e) => (single ? s.update(0, { priceText: e.target.value }) : setTicketText(e.target.value))}
                     />
                     {!single && v.bookParlay != null && !ticketText && (
-                      <span className="hint">Using {american(v.bookParlay)}: the leg prices multiplied, which is how books pay parlays across games.</span>
+                      <span className="hint">
+                        Using {american(v.bookParlay)}: {legs[0].book}&rsquo;s leg prices multiplied, which is how a book
+                        pays a parlay across games. Type the price your book shows if it differs.
+                      </span>
+                    )}
+                    {!single && v.bookParlay == null && v.sameGameGroups === 0 && (
+                      <span className="hint">
+                        The legs aren&rsquo;t all priced at one book, so there&rsquo;s no single price to assume. Type
+                        the parlay price your book shows.
+                      </span>
                     )}
                     {!single && v.sameGameGroups > 0 && (
                       <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
@@ -266,11 +295,13 @@ export default function GlobalSlip() {
                           ? suggested >= 1
                             ? `Kelly says ${money(suggested)} (${pct(frac, 1)} of your ${money(s.bankroll)}).`
                             : "Too thin to stake at your bankroll."
-                          : `Needs ${american(fair)} or better.`}
+                          : `Needs ${american(takeAt)} or better to clear the ${floorPct} floor.`}
                       </span>
                     </div>
                   ) : (
-                    <p className="hint">Worth taking at {american(fair)} or better.</p>
+                    <p className="hint">
+                      Clears the {floorPct} floor at {american(takeAt)} or better (fair is {american(fair)}).
+                    </p>
                   )}
 
                   <VenueLinks legs={legs} bookLinks={s.bookLinks} />

@@ -170,6 +170,14 @@ export interface ParlayPrice {
   /** blended marginals with the model's correlation kept (the pipeline's SGP rule) */
   pHit: number;
   pPush: number;
+  /**
+   * What void or pushed legs pay back, per unit of the ticket's decimal price:
+   * the mean over draws where no leg loses and some leg pushes of
+   * 1 / (product of the pushed legs' decimal prices). A pushed leg drops out of
+   * the parlay and its price comes out of the payout, the way books and the
+   * settlement code pay it. Expected payout = ticket decimal x (pHit + pushPay).
+   */
+  pushPay: number;
 }
 
 export interface MarketHint {
@@ -179,29 +187,46 @@ export interface MarketHint {
   price?: number | null;
 }
 
+/** Decimal price assumed for a leg with no known price when a push takes it out of a parlay (-110). */
+export const DEFAULT_LEG_DECIMAL = 1 + 100 / 110;
+
 export function priceParlay(
   pack: SimPack,
   legs: Leg[],
   hints: MarketHint[],
   weights: Record<string, number> | null | undefined,
+  legDecimals?: (number | null | undefined)[],
 ): ParlayPrice {
   const n = pack.n;
   const outs = legs.map((l) => legOutcomes(pack, l));
+  const dec = legs.map((_, k) => {
+    const d = legDecimals?.[k];
+    return d != null && Number.isFinite(d) && d > 1 ? d : DEFAULT_LEG_DECIMAL;
+  });
   let all = 0;
   let pushOnly = 0;
+  let pushPaySum = 0;
   for (let i = 0; i < n; i++) {
     let win = true;
     let lost = false;
-    for (const o of outs) {
-      if (o[i] === -1) {
+    let pushedDec = 1;
+    for (let k = 0; k < outs.length; k++) {
+      const o = outs[k][i];
+      if (o === -1) {
         lost = true;
         break;
       }
-      if (o[i] !== 1) win = false;
+      if (o !== 1) {
+        win = false;
+        pushedDec *= dec[k];
+      }
     }
     if (lost) continue;
     if (win) all++;
-    else pushOnly++;
+    else {
+      pushOnly++;
+      pushPaySum += 1 / pushedDec;
+    }
   }
   const legPrices: LegPrice[] = outs.map((o, k) => {
     let w = 0;
@@ -242,6 +267,7 @@ export function priceParlay(
     lift,
     pHit,
     pPush: pushOnly / n,
+    pushPay: pushPaySum / n,
   };
 }
 

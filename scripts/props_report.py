@@ -111,6 +111,17 @@ def main() -> None:
     bets_all = E.bets_at_price(f, wts, by_stat=False)
     show("flat bets at the opening price, walk-forward blend, quiet games (honest)", bets_q)
     show("same, all games (optimistic)", bets_all)
+    # where the headline comes from: the same bets split by season and by book
+    th = (0.0, 0.02)
+    by_season = pd.concat([E.bets_at_price(g, wts, thresholds=th, by_stat=False).assign(season=s)
+                           for s, g in fq.groupby("season")], ignore_index=True)
+    by_book = pd.concat([E.bets_at_price(g, wts, thresholds=th, by_stat=False).assign(book=b)
+                         for b, g in fq.groupby("book")], ignore_index=True)
+    dk_recent = E.bets_at_price(fq[(fq["book"] == "DraftKings") & (fq["season"] >= 2026)], wts, thresholds=th,
+                                by_stat=False)
+    show("quiet-game bets by season", by_season)
+    show("quiet-game bets by book", by_book)
+    show("DraftKings, 2025-26 and 2026-27 (the live book, recent seasons)", dk_recent)
 
     # Live weights. The live feed is DraftKings, the sharpest book here, so the
     # weights are fit on DraftKings quiet games alone and shrunk toward zero by
@@ -148,6 +159,8 @@ def main() -> None:
         "information_quiet": df_records(info_q), "information_all": df_records(info_all),
         "information_by_book": df_records(info_book), "information_by_season": df_records(info_season),
         "bias": df_records(bias), "bets_quiet": df_records(bets_q), "bets_all": df_records(bets_all),
+        "bets_quiet_by_season": df_records(by_season), "bets_quiet_by_book": df_records(by_book),
+        "bets_draftkings_recent": df_records(dk_recent),
         "season_weights": {f"{k[0]}:{k[1]}": v for k, v in wts.items()}, "information_draftkings": df_records(info_dk),
         "live_weights": weights, "zero_weight_reasons": why,
     }

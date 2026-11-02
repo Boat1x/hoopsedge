@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..data.props import load_props, main_lines, pair_over_under
+from ..data.props import ABSURD_GAP, load_props, main_lines, pair_over_under
 from ..pricing.odds import logit, sigmoid
 from .metrics import _clip, best_blend_weight, log_loss, logistic_fit
 
@@ -74,6 +74,8 @@ def prop_frame(players: pd.DataFrame, props: pd.DataFrame | None = None, which: 
     # condition the model on no push, like the market's two-way price
     f["p_model"] = f["p_over_model"] / (1 - f["p_push_model"]).clip(lower=1e-6)
     f["p_mkt"] = f["p_over_mkt"]
+    # feed errors (another market under this label, placeholder lines): see props.ABSURD_GAP
+    f = f[(f["p_model"] - f["p_mkt"]).abs() <= ABSURD_GAP]
     return f.reset_index(drop=True)
 
 
@@ -167,9 +169,14 @@ def _side_table(f: pd.DataFrame, p_col: str) -> pd.DataFrame:
     return t
 
 
-def _boot(x: np.ndarray, rng, n_boot: int) -> tuple[float, float]:
-    b = [x[rng.integers(0, len(x), len(x))].mean() for _ in range(n_boot)]
-    return float(np.percentile(b, 2.5)), float(np.percentile(b, 97.5))
+def _boot(b: pd.DataFrame, rng, n_boot: int, cluster: str = "game_id") -> tuple[float, float]:
+    """95% range of ROI, resampling whole games: props on the same game (and
+    the same player) win and lose together, so single-bet resampling is too narrow."""
+    g = b.groupby(cluster)["pnl"].agg(["sum", "size"])
+    s, n = g["sum"].to_numpy(), g["size"].to_numpy()
+    idx = rng.integers(0, len(g), (n_boot, len(g)))
+    roi = s[idx].sum(axis=1) / n[idx].sum(axis=1)
+    return float(np.percentile(roi, 2.5)), float(np.percentile(roi, 97.5))
 
 
 def bets_at_price(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.02, 0.04, 0.06, 0.10),
@@ -191,7 +198,7 @@ def bets_at_price(f: pd.DataFrame, wts: dict[tuple, float], thresholds=(0.0, 0.0
             b = grp[grp["ev"] >= th]
             if len(b) < 50:
                 continue
-            lo, hi = _boot(b["pnl"].to_numpy(), rng, n_boot)
+            lo, hi = _boot(b, rng, n_boot)
             rows.append({"stat": key, "min_ev": th, "bets": len(b), "roi": float(b["pnl"].mean()), "roi_lo": lo,
                          "roi_hi": hi, "win_rate": float(b.loc[~b["push"], "win"].mean()),
                          "avg_ev": float(b["ev"].mean()), "over_share": float((b["side"] == "over").mean())})

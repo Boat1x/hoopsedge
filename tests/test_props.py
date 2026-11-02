@@ -96,3 +96,30 @@ def test_live_prop_legs(monkeypatch):
     assert o.player_name == "Ann" and o.book == "DraftKings" and abs(po + pu - 1) < 1e-12 and po > 0.5
     assert slate.model_weight({"player": 0.3, "player_pts": 0.12}, o) == 0.12
     assert slate.model_weight({"player": 0.3}, o) == 0.3
+
+
+def test_cross_game_parlays_use_one_book():
+    from hoopsedge.parlay.builder import Pick, build_cross_game
+    from hoopsedge.parlay.legs import Leg
+    from hoopsedge.pricing.bankroll import StakePolicy
+
+    def pk(gid, book):
+        leg = Leg(gid, "total", "over", 220.5, 120.0, book=book)
+        return Pick(leg=leg, p_model=0.55, p_market=0.5, p_fair=0.52, p_push=0.0, ev=0.144, fair_price=-108.0, stake=0.01)
+
+    mixed = build_cross_game([pk("g1", "DraftKings"), pk("g2", "FanDuel")], StakePolicy())
+    assert mixed == []  # best prices at two books aren't one ticket
+    same = build_cross_game([pk("g1", "DraftKings"), pk("g2", "DraftKings")], StakePolicy())
+    assert len(same) == 1 and same[0].decimal == pytest_approx(2.2 * 2.2)
+
+
+def test_feed_errors_are_flagged():
+    assert P.looks_wrong(0.0, 0.52)          # a 26.5 "rebounds" line priced like a coin flip
+    assert P.looks_wrong(0.97, 0.5)
+    assert not P.looks_wrong(0.38, 0.52)     # a real disagreement stays
+    assert not P.looks_wrong(0.1, None)      # no market price: nothing to compare
+
+
+def pytest_approx(x):
+    import pytest
+    return pytest.approx(x)

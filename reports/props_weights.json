@@ -1,15 +1,15 @@
 {
   "player_ast": 0.2,
   "player_blk": 0.0,
-  "player_fg3m": 0.14,
+  "player_fg3m": 0.0,
   "player_pa": 0.0,
   "player_pr": 0.0,
   "player_pra": 0.04,
-  "player_pts": 0.15,
+  "player_pts": 0.16,
   "player_ra": 0.0,
-  "player_reb": 0.37,
+  "player_reb": 0.4,
   "player_sb": 0.03,
-  "player_stl": 0.3,
-  "player_tov": 0.29,
-  "player": 0.19
+  "player_stl": 0.29,
+  "player_tov": 0.31,
+  "player": 0.18
 }
