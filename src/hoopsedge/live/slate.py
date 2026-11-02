@@ -1,0 +1,387 @@
+"""Daily slate: project tonight's games, price every market, build picks and parlays.
+
+    hoopsedge slate --date 2026-11-02
+
+Inputs:
+  * processed history (run `hoopsedge update` first to pull the latest box scores)
+  * ESPN scoreboard (tonight's games) and ESPN injury feed (who is out)
+  * ESPN core odds (one US book's spread / total / moneyline, free)
+  * The Odds API (optional, ODDS_API_KEY): every US book's game lines + player props
+
+Outputs (reports/slates/<date>/): projections.csv, props_fair.csv, picks.csv,
+parlays.json, sgp.json, slate.json
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..backtest.calibration import load_params
+from ..config import ODDS_API_KEY, PATHS
+from ..data import espn
+from ..data.espn import parse_odds_payload
+from ..model.features import minutes_frame, player_features, team_absences
+from ..model.minutes import fit_minutes
+from ..model.project import game_input
+from ..model.ratings import RatingsConfig, build_efficiency_design, component_rows, fit_all
+from ..model.sim import SimResult, simulate
+from ..parlay.builder import DEFAULT_MODEL_WEIGHT, Pick, build_cross_game, build_sgp, price_leg
+from ..parlay.legs import Leg
+from ..pricing.bankroll import StakePolicy
+from ..pricing.odds import american_to_prob, devig_two_way
+
+OUT_STATUSES = {"out", "suspension", "doubtful", "inactive", "not with team"}
+FLAG_STATUSES = {"questionable", "day-to-day", "game time decision", "gtd"}
+PROP_STATS_FAIR = ["pts", "reb", "ast", "fg3m", "pra", "pr", "pa", "ra", "stl", "blk", "tov"]
+
+
+# --------------------------------------------------------------------------- #
+# Inputs
+# --------------------------------------------------------------------------- #
+
+def todays_games(date: pd.Timestamp) -> pd.DataFrame:
+    sb = espn.scoreboard(date.strftime("%Y%m%d"))
+    rows = []
+    for e in sb.get("events", []):
+        c = e["competitions"][0]
+        teams = {t["homeAway"]: t for t in c["competitors"]}
+        rows.append({"game_id": str(e["id"]), "date": date.normalize(), "start_utc": pd.Timestamp(e["date"]),
+                     "status": e["status"]["type"]["name"],
+                     "home_id": str(teams["home"]["team"]["id"]), "away_id": str(teams["away"]["team"]["id"]),
+                     "home_abbr": teams["home"]["team"]["abbreviation"], "away_abbr": teams["away"]["team"]["abbreviation"],
+                     "home_name": teams["home"]["team"]["displayName"], "away_name": teams["away"]["team"]["displayName"],
+                     "neutral": bool(c.get("neutralSite", False))})
+    return pd.DataFrame(rows)
+
+
+def injury_table() -> pd.DataFrame:
+    inj = espn.injuries()
+    rows = []
+    for team in inj.get("injuries", []):
+        for it in team.get("injuries", []):
+            ath = it.get("athlete", {}) or {}
+            aid = None
+            for ln in ath.get("links", []) or []:
+                m = re.search(r"/id/(\d+)", ln.get("href", ""))
+                if m:
+                    aid = m.group(1)
+                    break
+            rows.append({"team_name": team.get("displayName"), "athlete_id": aid, "name": ath.get("displayName"),
+                         "status": str(it.get("status", "")).strip(), "comment": it.get("shortComment", ""),
+                         "updated": it.get("date")})
+    return pd.DataFrame(rows)
+
+
+def projected_rows(games_today: pd.DataFrame, pg: pd.DataFrame, inj: pd.DataFrame, season: int,
+                   lookback_games: int = 10) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Expected actives for each team tonight + a table of who was removed/flagged."""
+    dressed = pg[pg["status"].isin(["played", "dnp_cd"])].sort_values("date")
+    last_team = dressed.groupby("athlete_id").tail(1).set_index("athlete_id")["team_id"]
+    status = {}
+    if len(inj):
+        for r in inj.itertuples(index=False):
+            if r.athlete_id:
+                status[str(r.athlete_id)] = (r.status, r.comment)
+    rows, notes = [], []
+    for g in games_today.itertuples(index=False):
+        for team, opp, home in ((g.home_id, g.away_id, True), (g.away_id, g.home_id, False)):
+            tgames = dressed[dressed["team_id"] == team]["game_id"].drop_duplicates().tolist()[-lookback_games:]
+            cand = dressed[dressed["game_id"].isin(tgames) & (dressed["team_id"] == team)]
+            cand = cand.sort_values("date").groupby("athlete_id").tail(1)
+            for c in cand.itertuples(index=False):
+                if last_team.get(c.athlete_id) != team:
+                    continue
+                st, comment = status.get(str(c.athlete_id), ("", ""))
+                s = st.lower()
+                if any(x in s for x in OUT_STATUSES):
+                    notes.append({"game_id": g.game_id, "team_id": team, "athlete_id": c.athlete_id,
+                                  "name": c.name, "status": st, "comment": comment, "action": "excluded"})
+                    continue
+                if any(x in s for x in FLAG_STATUSES):
+                    notes.append({"game_id": g.game_id, "team_id": team, "athlete_id": c.athlete_id,
+                                  "name": c.name, "status": st, "comment": comment, "action": "included, re-run after news"})
+                rows.append({"game_id": g.game_id, "athlete_id": c.athlete_id, "name": c.name, "pos": c.pos,
+                             "team_id": team, "opp_id": opp, "home": home, "starter": False, "did_not_play": False,
+                             "reason": "", "minutes": 0.0, "status": "projected", "date": g.date,
+                             "season": season, "season_type": "regular"})
+    proj = pd.DataFrame(rows)
+    for col in pg.columns:
+        if col not in proj:
+            proj[col] = 0.0
+    return proj[pg.columns], pd.DataFrame(notes)
+
+
+def espn_game_lines(game_ids: list[str]) -> pd.DataFrame:
+    rows = []
+    for gid in game_ids:
+        try:
+            rows.extend(parse_odds_payload(gid, espn.event_odds(gid)))
+        except Exception as exc:  # odds are optional for projections
+            print(f"  ESPN odds unavailable for {gid}: {exc}")
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    return df[df["phase"] == "final"].copy()
+
+
+# --------------------------------------------------------------------------- #
+# Market legs
+# --------------------------------------------------------------------------- #
+
+def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
+    out = []
+    for r in lines.itertuples(index=False):
+        book = r.provider
+        if pd.notna(r.home_spread) and pd.notna(r.home_spread_price) and pd.notna(r.away_spread_price):
+            ph, pa = devig_two_way(american_to_prob(r.home_spread_price), american_to_prob(r.away_spread_price))
+            out.append((Leg(r.game_id, "spread", "home", float(r.home_spread), float(r.home_spread_price), book=book), float(ph[0])))
+            out.append((Leg(r.game_id, "spread", "away", -float(r.home_spread), float(r.away_spread_price), book=book), float(pa[0])))
+        if pd.notna(r.total) and pd.notna(r.over_price) and pd.notna(r.under_price):
+            po, pu = devig_two_way(american_to_prob(r.over_price), american_to_prob(r.under_price))
+            out.append((Leg(r.game_id, "total", "over", float(r.total), float(r.over_price), book=book), float(po[0])))
+            out.append((Leg(r.game_id, "total", "under", float(r.total), float(r.under_price), book=book), float(pu[0])))
+        if pd.notna(r.home_ml) and pd.notna(r.away_ml):
+            ph, pa = devig_two_way(american_to_prob(r.home_ml), american_to_prob(r.away_ml))
+            out.append((Leg(r.game_id, "moneyline", "home", None, float(r.home_ml), book=book), float(ph[0])))
+            out.append((Leg(r.game_id, "moneyline", "away", None, float(r.away_ml), book=book), float(pa[0])))
+    return out
+
+
+def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) -> tuple[list[tuple[Leg, float | None]], int | None]:
+    from ..data.oddsapi import GAME_MARKETS, PROP_MARKETS, OddsAPI, flatten, norm_name
+
+    api = OddsAPI()
+    name_to_game = {}
+    for g in games_today.itertuples(index=False):
+        name_to_game[(g.home_name, g.away_name)] = g.game_id
+    evs = api.events()
+    ev_map = {}
+    for ev in evs:
+        gid = name_to_game.get((ev.get("home_team"), ev.get("away_team")))
+        if gid:
+            ev_map[ev["id"]] = gid
+    frames = [flatten(api.game_odds(GAME_MARKETS))]
+    for ev_id in ev_map:
+        frames.append(flatten(api.event_odds(ev_id, list(PROP_MARKETS) + ["team_totals"])))
+    df = pd.concat(frames, ignore_index=True)
+    df = df[df["event_id"].isin(ev_map)].copy()
+    df["game_id"] = df["event_id"].map(ev_map)
+    out: list[tuple[Leg, float | None]] = []
+
+    def add_pair(gid, market, a, b, sel_a, sel_b, line_a, line_b, stat=None, pid=None, pname=None):
+        pa, pb = devig_two_way(american_to_prob(a.price), american_to_prob(b.price))
+        out.append((Leg(gid, market, sel_a, line_a, float(a.price), stat=stat, player_id=pid, player_name=pname, book=a.book), float(pa[0])))
+        out.append((Leg(gid, market, sel_b, line_b, float(b.price), stat=stat, player_id=pid, player_name=pname, book=b.book), float(pb[0])))
+
+    for (gid, book, market), d in df.groupby(["game_id", "book", "market"]):
+        g = games_today.set_index("game_id").loc[gid]
+        res = sims.get(gid)
+        if market in ("spreads", "h2h"):
+            h = d[d["outcome"] == g["home_name"]]
+            a = d[d["outcome"] == g["away_name"]]
+            if len(h) and len(a):
+                h, a = h.iloc[0], a.iloc[0]
+                if market == "spreads":
+                    add_pair(gid, "spread", h, a, "home", "away", float(h.point), float(a.point))
+                else:
+                    add_pair(gid, "moneyline", h, a, "home", "away", None, None)
+        elif market == "totals":
+            o, u = d[d["outcome"] == "Over"], d[d["outcome"] == "Under"]
+            for pt in set(o["point"]) & set(u["point"]):
+                add_pair(gid, "total", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under", float(pt), float(pt))
+        elif market == "team_totals":
+            for team_name, side in ((g["home_name"], "home"), (g["away_name"], "away")):
+                dd = d[d["player"] == team_name] if d["player"].notna().any() else d
+                o, u = dd[dd["outcome"] == "Over"], dd[dd["outcome"] == "Under"]
+                for pt in set(o["point"]) & set(u["point"]):
+                    add_pair(gid, "team_total", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0],
+                             f"{side}_over", f"{side}_under", float(pt), float(pt))
+        elif market in PROP_MARKETS and res is not None:
+            stat = PROP_MARKETS[market]
+            idx = {norm_name(n): pid for n, pid in zip(res.player_names, res.player_ids)}
+            for pname, dp in d.groupby("player"):
+                pid = idx.get(norm_name(pname))
+                if pid is None:
+                    continue
+                if stat in ("dd", "td"):
+                    y, n = dp[dp["outcome"] == "Yes"], dp[dp["outcome"] == "No"]
+                    if len(y) and len(n):
+                        add_pair(gid, "player", y.iloc[0], n.iloc[0], "yes", "no", 0.5, 0.5, stat, pid, pname)
+                    continue
+                o, u = dp[dp["outcome"] == "Over"], dp[dp["outcome"] == "Under"]
+                for pt in set(o["point"]) & set(u["point"]):
+                    add_pair(gid, "player", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under",
+                             float(pt), float(pt), stat, pid, pname)
+    return out, api.quota.remaining
+
+
+def consensus_by_key(legs: list[tuple[Leg, float | None]]) -> dict[tuple, float]:
+    acc: dict[tuple, list[float]] = {}
+    for leg, p in legs:
+        if p is not None and np.isfinite(p):
+            acc.setdefault(leg.key(), []).append(p)
+    from ..pricing.odds import consensus_prob
+    return {k: consensus_prob(np.array(v)) for k, v in acc.items()}
+
+
+def best_offers(legs: list[tuple[Leg, float | None]]) -> list[Leg]:
+    best: dict[tuple, Leg] = {}
+    for leg, _ in legs:
+        k = leg.key()
+        if k not in best or leg.decimal > best[k].decimal:
+            best[k] = leg
+    return list(best.values())
+
+
+# --------------------------------------------------------------------------- #
+# Slate
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class SlateResult:
+    date: pd.Timestamp
+    projections: pd.DataFrame
+    props_fair: pd.DataFrame
+    picks: pd.DataFrame
+    parlays: list[dict]
+    sgps: list[dict]
+    notes: pd.DataFrame
+    meta: dict
+
+
+def _blend_weights() -> dict[str, float]:
+    p = PATHS.reports / "blend_weights.json"
+    w = dict(DEFAULT_MODEL_WEIGHT)
+    if p.exists():
+        w.update(json.loads(p.read_text()))
+    return w
+
+
+def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy | None = None,
+              use_odds_api: bool | None = None) -> SlateResult:
+    policy = policy or StakePolicy()
+    d = pd.Timestamp(date).normalize()
+    P = PATHS.processed
+    games = pd.read_parquet(P / "games.parquet")
+    pg = pd.read_parquet(P / "player_games.parquet")
+    tg = pd.read_parquet(P / "team_games.parquet")
+    season = int(games.loc[games["date"] <= d, "season"].max())
+
+    today = todays_games(d)
+    if today.empty:
+        raise RuntimeError(f"No NBA games on {d.date()}")
+    today = today[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"]) | True]
+    latest = pg.loc[pg["status"] == "played", "date"].max()
+    stale_days = int((d - latest).days)
+
+    inj = injury_table()
+    proj, notes = projected_rows(today, pg, inj, season)
+    pg_ext = pd.concat([pg[pg["date"] < d], proj], ignore_index=True)
+    g_ext = pd.concat([games[games["date"] < d],
+                       today.assign(season=season, season_type="regular", home_score=np.nan, away_score=np.nan,
+                                    completed=False, periods=np.nan, ot_periods=0, margin=np.nan,
+                                    total_pts=np.nan)[games.columns.intersection(today.columns.union(
+                                        ["season", "season_type", "home_score", "away_score", "completed",
+                                         "periods", "ot_periods", "margin", "total_pts"]))]],
+                      ignore_index=True)
+    pf = player_features(pg_ext)
+    ab = team_absences(pf)
+    lines_espn = espn_game_lines(today["game_id"].tolist())
+    spread_now = (lines_espn.groupby("game_id")["home_spread"].median().rename("home_spread").reset_index()
+                  if len(lines_espn) else pd.DataFrame(columns=["game_id", "home_spread"]))
+    closing = pd.read_parquet(P / "closing.parquet")
+    mf = minutes_frame(pf, ab, g_ext, pd.concat([closing[["game_id", "home_spread"]], spread_now]))
+
+    pf_hist = pf[pf["status"] != "projected"]
+    des = build_efficiency_design(tg[tg["date"] < d], pf_hist, g_ext)
+    crows = component_rows(tg[tg["date"] < d], pf_hist, des)
+    R = fit_all(des, crows, d, RatingsConfig(), season)
+    mm = fit_minutes(mf[mf["status"] != "projected"], g_ext, d)
+    params, adj = load_params()
+
+    rng = np.random.default_rng(seed)
+    sims: dict[str, SimResult] = {}
+    proj_rows, fair_rows = [], []
+    by = {k: v for k, v in mf[mf["status"] == "projected"].groupby(["game_id", "team_id"])}
+    for g in today.itertuples(index=False):
+        gs = pd.Series(g._asdict())
+        hr, ar = by.get((g.game_id, g.home_id)), by.get((g.game_id, g.away_id))
+        if hr is None or ar is None:
+            continue
+        gi, mh, ma = game_input(R, mm, gs, hr, ar, float(hr["team_b2b"].iloc[0] or 0),
+                                float(ar["team_b2b"].iloc[0] or 0), n_sims, rng, adj=adj)
+        res = simulate(gi, params, n_sims, rng)
+        sims[g.game_id] = res
+        m, t = res.margin, res.total
+        proj_rows.append({"game_id": g.game_id, "matchup": f"{g.away_abbr} @ {g.home_abbr}",
+                          "proj_home": round(float(res.pts[:, 0].mean()), 1), "proj_away": round(float(res.pts[:, 1].mean()), 1),
+                          "fair_home_spread": round(float(-m.mean()) * 2) / 2, "proj_total": round(float(t.mean()), 1),
+                          "p_home_win": round(float((m > 0).mean()), 3), "p_ot": round(float((res.ot > 0).mean()), 3)})
+        for j, pid in enumerate(res.player_ids):
+            row = {"game_id": g.game_id, "player": res.player_names[j], "athlete_id": pid,
+                   "team": g.home_abbr if res.player_team[j] == 0 else g.away_abbr,
+                   "min": round(float(res.minutes[:, j].mean()), 1)}
+            for s in PROP_STATS_FAIR:
+                x = res.player_stat(s)[:, j]
+                med = float(np.median(x))
+                # the half-point line closest to a 50/50 split is the model's fair line
+                cands = [c for c in (med - 0.5, med + 0.5) if c > 0] or [0.5]
+                line = min(cands, key=lambda c: abs((x > c).mean() - 0.5))
+                row[f"{s}_mean"] = round(float(x.mean()), 2)
+                row[f"{s}_fair_line"] = line
+                row[f"{s}_p_over"] = round(float((x > line).mean()), 3)
+            fair_rows.append(row)
+
+    # ---- odds -> legs
+    legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines_espn) if len(lines_espn) else []
+    quota = None
+    want_api = bool(ODDS_API_KEY) if use_odds_api is None else use_odds_api
+    if want_api:
+        api_legs, quota = _legs_from_oddsapi(today, sims)
+        legs.extend(api_legs)
+    cons = consensus_by_key(legs)
+    weights = _blend_weights()
+    picks: list[Pick] = []
+    for leg in best_offers(legs):
+        res = sims.get(leg.game_id)
+        if res is None:
+            continue
+        try:
+            pk = price_leg(leg, res, cons.get(leg.key()), weights.get(leg.market, 0.3), policy)
+        except KeyError:
+            continue
+        picks.append(pk)
+    straight = [p for p in picks if p.ev >= policy.min_edge]
+    straight.sort(key=lambda p: -p.ev)
+    stakes = policy.scale_to_daily_cap(np.array([p.stake for p in straight])) if straight else np.array([])
+    for p, s in zip(straight, stakes):
+        p.stake = float(s)
+    parlays = build_cross_game(picks, policy)[:10]
+    sgps = build_sgp(picks)[:15]
+
+    out_dir = PATHS.reports / "slates" / str(d.date())
+    out_dir.mkdir(parents=True, exist_ok=True)
+    projections = pd.DataFrame(proj_rows)
+    props_fair = pd.DataFrame(fair_rows)
+    picks_df = pd.DataFrame([p.as_dict() for p in straight])
+    all_priced = pd.DataFrame([p.as_dict() for p in picks])
+    projections.to_csv(out_dir / "projections.csv", index=False)
+    props_fair.to_csv(out_dir / "props_fair.csv", index=False)
+    picks_df.to_csv(out_dir / "picks.csv", index=False)
+    all_priced.to_csv(out_dir / "all_priced.csv", index=False)
+    (out_dir / "parlays.json").write_text(json.dumps([p.as_dict() for p in parlays], indent=2))
+    (out_dir / "sgp.json").write_text(json.dumps([p.as_dict() for p in sgps], indent=2))
+    notes.to_csv(out_dir / "injury_notes.csv", index=False)
+    meta = {"date": str(d.date()), "n_games": len(projections), "n_sims": n_sims, "data_through": str(latest.date()),
+            "data_stale_days": stale_days, "odds_sources": ["espn"] + (["the-odds-api"] if want_api else []),
+            "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
+            "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
+    (out_dir / "slate.json").write_text(json.dumps(meta, indent=2))
+    return SlateResult(date=d, projections=projections, props_fair=props_fair, picks=picks_df,
+                       parlays=[p.as_dict() for p in parlays], sgps=[p.as_dict() for p in sgps], notes=notes, meta=meta)

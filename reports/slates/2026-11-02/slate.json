@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-02",
+  "n_games": 15,
+  "n_sims": 20000,
+  "data_through": "2026-11-01",
+  "data_stale_days": 1,
+  "odds_sources": [
+    "espn"
+  ],
+  "odds_api_remaining": null,
+  "blend_weights": {
+    "spread": 0.07,
+    "total": 0.05,
+    "moneyline": 0.14,
+    "team_total": 0.05,
+    "player": 0.35
+  },
+  "n_priced_legs": 90,
+  "n_picks": 0,
+  "min_edge": 0.02,
+  "kelly_mult": 0.25
+}

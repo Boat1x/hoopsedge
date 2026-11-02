@@ -1,0 +1,36 @@
+{
+  "calib_seasons": [
+    2022
+  ],
+  "alpha": {
+    "fg2m": 515.4966913061716,
+    "fg3m": 166.50466654757136,
+    "ftm": 21.034347664223095,
+    "oreb": 72.17361856878561,
+    "dreb": 408.9385200313746,
+    "ast": 169.8599731404009,
+    "stl": 195.1067010526668,
+    "blk": 71.79613177257227,
+    "tov": 10000.0
+  },
+  "pace_sd": 3.9838888383961772,
+  "pace_bias": -0.20920537971195655,
+  "tie_inflation": 0.13,
+  "margin_stretch": 1.0374427435942202,
+  "total_stretch": 0.8041444271085931,
+  "total_bias_per100": 0.8166803562577485,
+  "ot_target": 0.0445619335347432,
+  "n_games": 1324,
+  "tie_inflation_note": "interpolated between grid points 0.0 (2.6% OT) and 0.2 (5.7% OT) to hit the 4.5% target",
+  "kappa": {
+    "fg2m": 1.2,
+    "fg3m": 1.25,
+    "ftm": 1.3,
+    "oreb": 1.05,
+    "dreb": 1.1,
+    "ast": 1.2,
+    "stl": 1.25,
+    "blk": 1.1,
+    "tov": 1.25
+  }
+}

@@ -1,0 +1,32 @@
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+dist/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# data: raw downloads and rebuildable tables stay out of git;
+# the simulator calibration is small and needed to run the slate
+data/raw/
+data/processed/*
+!data/processed/sim_params.json
+!data/processed/sim_cov.npy
+!data/processed/sim_alpha.json
+data/hoopsedge.sqlite
+
+# generated reports
+reports/backtest/
+reports/dashboard_data/
+reports_calib.log
+
+# web
+web/node_modules/
+web/.next/
+web/.vercel/
+web/out/
+web/*.tsbuildinfo

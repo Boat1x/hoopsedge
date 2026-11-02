@@ -1,0 +1,446 @@
+<meta name="dash-one-writer">
+<style>
+  .he { font-family: var(--font-anthropic-sans); color: var(--color-fg); display: grid; gap: var(--cds-gap-xl); padding-block: var(--cds-pad-sm) var(--cds-pad-xl); }
+  .he section { display: grid; gap: var(--cds-gap-md); min-width: 0; }
+  .he h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .he h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .he h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .he p { margin: 0; line-height: 1.55; max-width: 72ch; }
+  .he .take { font-size: var(--cds-font-size-body); max-width: 70ch; }
+  .he .muted, .he .note { color: var(--color-fg-muted); }
+  .he .note { font-size: var(--cds-font-size-caption); }
+  .he .eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-fg-muted); }
+  .he .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--cds-gap-md); }
+  .he .kpi, .he .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+  .he .kpi { padding: var(--cds-pad-md) var(--cds-pad-lg); display: grid; gap: var(--cds-gap-xs); align-content: start; }
+  .he .kpi .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .he .kpi .lbl, .he .kpi .vs { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .he .card { padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-sm); min-width: 0; align-content: start; }
+  .he .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--cds-gap-md); }
+  .he .grid2 > * { min-width: 0; }
+  .he .tablewrap { overflow-x: auto; }
+  .he table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .he th, .he td { padding: var(--cds-pad-xs) var(--cds-pad-sm); text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .he th:first-child, .he td:first-child { text-align: left; }
+  .he th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+  .he tbody tr:last-child td { border-bottom: none; }
+  .he td.wrap { white-space: normal; min-width: 12rem; text-align: left; }
+  .he td.good { color: var(--color-ok); }
+  .he td.bad { color: var(--color-bad); }
+  .he .chart { position: relative; width: 100%; min-width: 0; }
+  .he .chart svg text { fill: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .he .legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .he .legend .sw { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; margin-right: var(--cds-gap-xs); vertical-align: -1px; background: var(--cds-chart-muted); }
+  .he .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg); max-width: 16rem; z-index: 5; }
+  .he ul.method { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--cds-gap-xs); color: var(--color-fg-muted); line-height: 1.5; max-width: 76ch; }
+  .he [data-dash-source-state=empty] { color: transparent; }
+  .he [data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+</style>
+
+<div class="he">
+
+  <section id="verdict">
+    <div class="eyebrow">NBA walk-forward backtest, scored against closing lines</div>
+    <h1>hoopsedge backtest</h1>
+    <p class="take verdict-no">Not at the closing line. The consensus close is about as accurate as the model, and mixing the model in adds nothing measurable out of sample. That is the expected result against the sharpest number in sports betting. The places a model can still earn its keep are opening lines and player props, both tested below.</p>
+    <p class="take verdict-yes" hidden>Mixing the model into the closing line improves predictions out of sample for <b data-draw="yes-markets" data-source="information">—</b>. In the other markets the close is as good or better, so the model only nudges it there.</p>
+    <div class="kpis">
+      <div class="kpi">
+        <div class="lbl">Games scored out of sample</div>
+        <div class="big" data-draw="v" data-source="headline" data-field="games" data-row="0">—</div>
+        <div class="vs">Seasons <span data-draw="v" data-source="headline" data-field="seasons" data-row="0">—</span></div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Margin error, points (RMSE)</div>
+        <div class="big" data-draw="v" data-source="headline" data-field="margin_rmse_model" data-row="0">—</div>
+        <div class="vs">Closing line <span data-draw="v" data-source="headline" data-field="margin_rmse_market" data-row="0">—</span></div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Total error, points (RMSE)</div>
+        <div class="big" data-draw="v" data-source="headline" data-field="total_rmse_model" data-row="0">—</div>
+        <div class="vs">Closing line <span data-draw="v" data-source="headline" data-field="total_rmse_market" data-row="0">—</span></div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Player minutes error (MAE)</div>
+        <div class="big" data-draw="v" data-source="headline" data-field="minutes_mae" data-row="0">—</div>
+        <div class="vs">Recent-average baseline <span data-draw="v" data-source="headline" data-field="minutes_mae_recent_avg" data-row="0">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="information">
+    <h2>Information beyond the close</h2>
+    <p class="muted">Each result is regressed on the de-vigged closing probability and the model's probability. A model z-score above <b data-draw="z-thr">—</b> would mean the model knows something the market didn't price. The blend weight is how much of the model to mix into the market, fitted with each season left out so no season is scored with a weight learned on itself.</p>
+    <div class="card">
+      <h3>Log loss by market (lower is better)</h3>
+      <div class="tablewrap">
+        <table data-source="information" data-row-key="market">
+          <thead><tr>
+            <th data-field="market">Market</th><th data-field="n">Games</th>
+            <th data-field="logloss_market">Close</th><th data-field="logloss_model">Model</th>
+            <th data-field="logloss_blend">Blend</th><th data-field="delta_blend_vs_market">Blend minus close</th>
+            <th data-field="delta_lo">95% CI low</th><th data-field="delta_hi">95% CI high</th>
+            <th data-field="z_model">Model z</th><th data-field="blend_weight">Blend weight</th>
+          </tr></thead>
+          <tbody data-draw="t-info"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Calibration: predicted vs actual win rate</h3>
+      <p class="note">Each point is a bucket of games. On the dashed line, a call of 60% wins 60% of the time.</p>
+      <div class="legend"><span><i class="sw" data-sw="0"></i>Model</span><span><i class="sw" data-sw="2"></i>Closing line</span><span><i class="sw" data-sw="1"></i>Blend</span></div>
+      <div class="chart" data-draw="c-rel" data-source="reliability"></div>
+    </div>
+    <div class="card">
+      <h3>Accuracy by season</h3>
+      <div class="tablewrap">
+        <table data-source="accuracy" data-row-key="season">
+          <thead><tr>
+            <th data-field="season">Season</th><th data-field="games">Games</th>
+            <th data-field="margin_rmse_model">Margin RMSE · model</th><th data-field="margin_rmse_market">Margin RMSE · close</th>
+            <th data-field="total_rmse_model">Total RMSE · model</th><th data-field="total_rmse_market">Total RMSE · close</th>
+            <th data-field="corr_margin_vs_market">Correlation with close</th>
+            <th data-field="ot_rate_model">Overtime · model</th><th data-field="ot_rate_actual">Overtime · actual</th>
+          </tr></thead>
+          <tbody data-draw="t-acc"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="betting">
+    <h2>What betting it would have returned</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>Flat bets into the closing number</h3>
+        <p class="note">The hardest version of the test: there is no line movement left to capture. Uses the leave-one-season-out blend and the consensus closing price of each side.</p>
+        <div class="tablewrap">
+          <table data-source="bets_close" data-row-key="key">
+            <thead><tr>
+              <th data-field="market">Market</th><th data-field="min_ev">Min EV</th><th data-field="bets">Bets</th>
+              <th data-field="win_rate">Win rate</th><th data-field="roi">ROI</th><th data-field="roi_lo">95% CI low</th><th data-field="roi_hi">95% CI high</th>
+            </tr></thead>
+            <tbody data-draw="t-bets"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Closing-line value from betting the open</h3>
+        <p>On games where no rotation player went missing or came back, when the model liked a side of the opening spread by <b data-draw="clv-thr">—</b> or more, the line moved its way <b data-draw="v" data-source="clv_open" data-field="moved_toward" data-where="key=no_news|spread|0.04" data-unit="%">—</b> of the time and against it <b data-draw="v" data-source="clv_open" data-field="moved_against" data-where="key=no_news|spread|0.04" data-unit="%">—</b>.</p>
+        <p class="note">Each bet is placed at the opening line and valued at the close. A random bet gains nothing and is worth minus the vig. "No lineup news" keeps only games where nobody from either rotation went missing or came back since the last game, so the model isn't credited for injury news the open didn't have.</p>
+        <div class="tablewrap">
+          <table data-source="clv_open" data-row-key="key">
+            <thead><tr>
+              <th data-field="subset">Games</th><th data-field="market">Market</th><th data-field="min_ev">Min EV at open</th><th data-field="bets">Bets</th>
+              <th data-field="prob_gain">Win-prob gain by close</th><th data-field="prob_gain_lo">95% CI low</th><th data-field="prob_gain_hi">95% CI high</th>
+              <th data-field="ev_at_close">Value at close</th><th data-field="moved_toward">Moved toward</th><th data-field="moved_against">Moved against</th>
+            </tr></thead>
+            <tbody data-draw="t-clv"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="props">
+    <h2>Player props</h2>
+    <p class="muted">There is no free history of sportsbook prop prices, so props are tested on accuracy and on whether the simulated distributions are calibrated, which is what pricing a prop or a same-game parlay depends on.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Projection error vs a last-10-games average</h3>
+        <div class="tablewrap">
+          <table data-source="props_accuracy" data-row-key="stat">
+            <thead><tr><th data-field="stat">Stat</th><th data-field="n">Player-games</th><th data-field="mae_model">MAE · model</th><th data-field="mae_l10">MAE · last 10</th><th data-field="bias">Model bias</th></tr></thead>
+            <tbody data-draw="t-pacc"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>How often the real stat line fell inside the model's intervals</h3>
+        <p class="note">Dashed lines are the targets: the middle-half interval should hold the real line <b data-draw="cov-t50">—</b> of the time and the wide interval <b data-draw="cov-t80">—</b>.</p>
+        <div class="legend"><span><i class="sw" data-sw="0"></i>Middle-half interval</span><span><i class="sw" data-sw="1"></i>Wide interval</span></div>
+        <div class="chart" data-draw="c-pit" data-source="props_pit"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Calibration of P(over) at a last-10-games line</h3>
+      <p class="note">Every player-game, priced at his last-10 average rounded to the half point. When the model says an over is 30% likely, it should hit about that often. This checks the shape of the distributions, not an edge over sportsbooks, whose lines are sharper than a recent average.</p>
+      <div class="legend"><span><i class="sw" data-sw="0"></i>Points</span><span><i class="sw" data-sw="1"></i>Rebounds</span><span><i class="sw" data-sw="2"></i>Assists</span><span><i class="sw" data-sw="3"></i>Threes</span><span><i class="sw" data-sw="4"></i>Pts+Reb+Ast</span></div>
+      <div class="chart" data-draw="c-prel" data-source="props_reliability"></div>
+    </div>
+  </section>
+
+  <section id="sgp">
+    <h2>Same-game parlay correlations</h2>
+    <p class="muted">A same-game parlay is only as good as its joint probability. For each pairing, the simulator's joint probability is set against how often both legs actually hit, and against what you'd get by multiplying the legs as if they were unrelated. Player legs use each team's top projected scorer at his last-10 line.</p>
+    <div class="card">
+      <div class="legend"><span><i class="sw" data-sw="fg"></i>Actually hit</span><span><i class="sw" data-sw="0"></i>Model joint</span><span><i class="sw" data-sw="3"></i>Multiplied as unrelated</span></div>
+      <div class="chart" data-draw="c-sgp" data-source="sgp"></div>
+      <div class="tablewrap">
+        <table data-source="sgp" data-row-key="pair">
+          <thead><tr><th data-field="pair">Pairing</th><th data-field="n">Games</th><th data-field="pred_joint">Model joint</th><th data-field="actual_joint">Actual joint</th><th data-field="independence_joint">If unrelated</th><th data-field="model_lift">Model lift</th><th data-field="actual_lift">Actual lift</th></tr></thead>
+          <tbody data-draw="t-sgp"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tonight">
+    <div class="eyebrow">Live slate</div>
+    <h2>Tonight vs DraftKings</h2>
+    <p class="muted">Projections from the full simulation of each game with tonight's injury report, against DraftKings lines via ESPN. Box scores through <b data-draw="v" data-source="slate_meta" data-field="data_through" data-row="0">—</b>, <b data-draw="v" data-source="slate_meta" data-field="n_sims" data-row="0">—</b> simulations per game. A bet needs at least <b data-draw="v" data-source="slate_meta" data-field="min_edge" data-row="0" data-unit="%">—</b> EV after mixing the model with the market; the best edge in each game is shown even when it falls short. An Odds API key adds every US book and player props.</p>
+    <div class="card">
+      <div class="tablewrap">
+        <table data-source="slate" data-row-key="game_id">
+          <thead><tr>
+            <th data-field="matchup">Game</th><th data-field="proj_away">Away pts</th><th data-field="proj_home">Home pts</th>
+            <th data-field="fair_home_spread">Model spread</th><th data-field="book_home_spread">DK spread</th>
+            <th data-field="proj_total">Model total</th><th data-field="book_total">DK total</th>
+            <th data-field="p_home_win">P(home win)</th><th data-field="best_bet">Best edge</th><th data-field="best_ev">EV</th>
+          </tr></thead>
+          <tbody data-draw="t-slate"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="method">
+    <h2>How it was tested</h2>
+    <ul class="method">
+      <li>Every game is predicted with ratings and models fitted only on earlier games, refit daily (the minutes model monthly).</li>
+      <li>The model knows who dressed for each game, as you would at tip once inactives are posted, but not starters or minutes.</li>
+      <li>The season before the test window set the simulator's noise, overtime rate and usage split, and is never scored.</li>
+      <li>Closing lines are the consensus of every book ESPN recorded for the game, de-vigged with the power method, with stale or in-game feeds dropped.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  // fixed references named in the copy
+  const CONST = { 'z-thr': '2', 'clv-thr': '4%', 'cov-t50': '50%', 'cov-t80': '80%' };
+  const fmt = {
+    int: v => v == null ? '—' : Number(v).toLocaleString(),
+    f: (d) => v => v == null ? '—' : Number(v).toFixed(d),
+    s: (d) => v => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d),
+    pu: (d) => v => v == null ? '—' : Number(v).toFixed(d) + '%',
+    ppu: (d) => v => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%',
+    pts: v => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' pts',
+    label: s => ({ spread: 'Spread', total: 'Total', moneyline: 'Moneyline', no_news: 'No lineup news', all: 'All games' }[s] || s),
+    pair: s => s.replace(/^star_/, 'Star ').replace(/_/g, ' ').replace('+', ' + ').replace(/pts over/g, 'points over')
+      .replace(/ast over/g, 'assists over').replace(/reb over/g, 'rebounds over'),
+    stat: s => ({ pts: 'Points', reb: 'Rebounds', ast: 'Assists', fg3m: 'Threes', stl: 'Steals', blk: 'Blocks', tov: 'Turnovers', pra: 'Pts+Reb+Ast' }[s] || s),
+  };
+  const tipFor = (box) => {
+    let t = box.querySelector(':scope > .tip');
+    if (!t) { t = document.createElement('div'); t.className = 'tip'; t.hidden = true; box.appendChild(t); }
+    return (evt, text) => {
+      if (!text) { t.hidden = true; return; }
+      t.textContent = text; t.hidden = false;
+      const r = box.getBoundingClientRect();
+      let x = evt.clientX - r.left + 12, y = evt.clientY - r.top + 12;
+      if (x + t.offsetWidth > r.width) x = Math.max(0, r.width - t.offsetWidth - 4);
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+    };
+  };
+  const axisStyle = g => g.attr('font-size', null).attr('font-family', null)
+    .call(a => a.selectAll('path').attr('stroke', 'var(--cds-chart-axis)'))
+    .call(a => a.selectAll('line').attr('stroke', 'var(--cds-chart-grid)'));
+  window.HE = { fmt, tipFor, axisStyle };
+
+  // swatches and verdict: class/style/hidden only, outside drawings
+  dash.onData(() => {
+    document.querySelectorAll('.he .sw[data-sw]').forEach(el => {
+      const k = el.getAttribute('data-sw');
+      el.style.background = k === 'fg' ? 'var(--color-fg)' : dash.colors[Number(k)];
+    });
+    const info = dash.data('information');
+    const strong = info.status === 'ok' ? info.data.filter(r => r.z_model >= 2 && r.delta_hi < 0) : [];
+    document.querySelectorAll('.he .verdict-yes').forEach(el => { el.hidden = strong.length === 0; });
+    document.querySelectorAll('.he .verdict-no').forEach(el => { el.hidden = strong.length > 0; });
+  });
+
+  Object.keys(CONST).forEach(name => dash.draw(name, el => { el.textContent = CONST[name]; }));
+
+  dash.draw('yes-markets', el => {
+    const info = dash.data('information');
+    if (info.status !== 'ok') { el.textContent = '—'; return; }
+    const m = info.data.filter(r => r.z_model >= 2 && r.delta_hi < 0).map(r => fmt.label(r.market).toLowerCase());
+    el.textContent = m.length ? m.join(' and ') : '—';
+  });
+
+  // one value: data-source, data-field, data-row | data-where, optional data-unit
+  dash.draw('v', el => {
+    const d = dash.data(el.getAttribute('data-source'));
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    let row = null;
+    if (el.hasAttribute('data-row')) row = d.data[Number(el.getAttribute('data-row'))];
+    else if (el.hasAttribute('data-where')) {
+      const conds = el.getAttribute('data-where').split('&').map(p => p.split('=').map(decodeURIComponent));
+      row = d.data.find(r => conds.every(([k, v]) => String(r[k]) === v));
+    }
+    const v = row ? row[el.getAttribute('data-field')] : null;
+    if (v == null) { el.textContent = '—'; return; }
+    const unit = el.getAttribute('data-unit') || '';
+    el.textContent = (typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(v)) + unit;
+  });
+
+  // tables: tbody drawings; columns follow the header's data-field order
+  const table = (name, src, spec) => dash.draw(name, tbody => {
+    const d = dash.data(src);
+    tbody.replaceChildren();
+    if (d.status !== 'ok') return;
+    const fields = [...tbody.closest('table').querySelectorAll('thead th')].map(th => th.getAttribute('data-field'));
+    d.data.forEach(row => {
+      const tr = tbody.insertRow();
+      fields.forEach(f => {
+        const td = tr.insertCell();
+        const out = spec[f] ? spec[f](row[f], row) : (row[f] == null ? '—' : String(row[f]));
+        if (out && typeof out === 'object') { td.textContent = out.text; if (out.cls) td.className = out.cls; }
+        else td.textContent = out;
+      });
+    });
+  });
+  const tone = (good) => (v) => ({ text: fmt.ppu(1)(v), cls: v == null ? '' : (good(v) ? 'good' : 'bad') });
+
+  table('t-info', 'information', { market: fmt.label, n: fmt.int, logloss_market: fmt.f(4), logloss_model: fmt.f(4), logloss_blend: fmt.f(4),
+    delta_blend_vs_market: fmt.s(4), delta_lo: fmt.s(4), delta_hi: fmt.s(4), z_model: fmt.f(1), blend_weight: fmt.f(2) });
+  table('t-acc', 'accuracy', { games: fmt.int, margin_rmse_model: fmt.f(2), margin_rmse_market: fmt.f(2), total_rmse_model: fmt.f(2),
+    total_rmse_market: fmt.f(2), corr_margin_vs_market: fmt.f(3), ot_rate_model: fmt.pu(1), ot_rate_actual: fmt.pu(1) });
+  table('t-bets', 'bets_close', { market: fmt.label, min_ev: fmt.pu(0), bets: fmt.int, win_rate: fmt.pu(1),
+    roi: tone(v => v > 0), roi_lo: fmt.ppu(1), roi_hi: fmt.ppu(1) });
+  table('t-clv', 'clv_open', { subset: fmt.label, market: fmt.label, min_ev: fmt.pu(0), bets: fmt.int, prob_gain: fmt.pts,
+    prob_gain_lo: fmt.pts, prob_gain_hi: fmt.pts, ev_at_close: tone(v => v > 0), moved_toward: fmt.pu(0), moved_against: fmt.pu(0) });
+  table('t-pacc', 'props_accuracy', { stat: fmt.stat, n: fmt.int, mae_model: fmt.f(2), mae_l10: fmt.f(2), bias: fmt.s(2) });
+  table('t-sgp', 'sgp', { pair: fmt.pair, n: fmt.int, pred_joint: fmt.pu(1), actual_joint: fmt.pu(1), independence_joint: fmt.pu(1),
+    model_lift: v => v == null ? '—' : '×' + Number(v).toFixed(2), actual_lift: v => v == null ? '—' : '×' + Number(v).toFixed(2) });
+  table('t-slate', 'slate', { proj_away: fmt.f(1), proj_home: fmt.f(1), fair_home_spread: fmt.s(1), book_home_spread: fmt.s(1),
+    proj_total: fmt.f(1), book_total: fmt.f(1), p_home_win: fmt.pu(0),
+    best_bet: v => ({ text: v || '—', cls: 'wrap' }), best_ev: tone(v => v >= 2) });
+})();
+</script>
+
+<script>
+dash.draw('c-rel', el => {
+  const { fmt, tipFor, axisStyle } = window.HE;
+  const d = dash.data('reliability');
+  el.replaceChildren();
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const tip = tipFor(el);
+  const series = [['model', 'Model', dash.colors[0]], ['market', 'Closing line', dash.colors[2]], ['blend', 'Blend', dash.colors[1]]];
+  const markets = ['spread', 'total', 'moneyline'];
+  const W = el.clientWidth || 640;
+  const cols = W < 600 ? 1 : 3;
+  const cw = W / cols, ch = Math.min(260, Math.max(200, cw * 0.8));
+  const rows = Math.ceil(markets.length / cols);
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${rows * (ch + 16)}`);
+  markets.forEach((mk, i) => {
+    const gx = (i % cols) * cw, gy = Math.floor(i / cols) * (ch + 16);
+    const m = { l: 44, r: 14, t: 22, b: 28 };
+    const g = svg.append('g').attr('transform', `translate(${gx},${gy})`);
+    const pts = d.data.filter(r => r.market === mk && r.n >= 25);
+    const lo = Math.min(0.2, d3.min(pts, r => Math.min(r.predicted, r.observed)) ?? 0.2);
+    const hi = Math.max(0.8, d3.max(pts, r => Math.max(r.predicted, r.observed)) ?? 0.8);
+    const x = d3.scaleLinear([lo, hi], [m.l, cw - m.r]);
+    const y = d3.scaleLinear([lo, hi], [ch - m.b, m.t]);
+    g.append('text').attr('x', m.l).attr('y', 13).style('fill', 'var(--color-fg)').text(fmt.label(mk));
+    g.append('g').attr('transform', `translate(0,${ch - m.b})`).call(d3.axisBottom(x).ticks(4).tickFormat(d3.format('.0%'))).call(axisStyle);
+    g.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('.0%'))).call(axisStyle);
+    g.append('line').attr('x1', x(lo)).attr('y1', y(lo)).attr('x2', x(hi)).attr('y2', y(hi))
+      .attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '3 3').attr('fill', 'none');
+    series.forEach(([key, name, c]) => {
+      const s = pts.filter(r => r.source === key).sort((a, b) => a.predicted - b.predicted);
+      g.append('path').datum(s).attr('fill', 'none').attr('stroke', c).attr('stroke-width', 2)
+        .attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round')
+        .attr('d', d3.line().x(r => x(r.predicted)).y(r => y(r.observed)));
+      g.selectAll(null).data(s).join('circle').attr('cx', r => x(r.predicted)).attr('cy', r => y(r.observed)).attr('r', 3.5).attr('fill', c)
+        .on('mousemove', (e, r) => tip(e, `${fmt.label(mk)} · ${name}: called ${d3.format('.0%')(r.predicted)}, won ${d3.format('.0%')(r.observed)} of ${r.n.toLocaleString()} games`))
+        .on('mouseleave', e => tip(e, null));
+    });
+  });
+});
+</script>
+
+<script>
+dash.draw('c-pit', el => {
+  const { fmt, tipFor, axisStyle } = window.HE;
+  const d = dash.data('props_pit');
+  el.replaceChildren();
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const tip = tipFor(el);
+  const W = el.clientWidth || 420, H = 240, m = { l: 42, r: 10, t: 10, b: 28 };
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+  const stats = d.data.map(r => r.stat);
+  const x0 = d3.scaleBand(stats, [m.l, W - m.r]).padding(0.25);
+  const keys = [['cov50', 50, dash.colors[0], 'middle-half'], ['cov80', 80, dash.colors[1], 'wide']];
+  const x1 = d3.scaleBand(keys.map(k => k[0]), [0, x0.bandwidth()]).padding(0.12);
+  const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
+  const short = { pts: 'PTS', reb: 'REB', ast: 'AST', fg3m: '3PM', stl: 'STL', blk: 'BLK', tov: 'TOV', pra: 'PRA' };
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x0).tickFormat(s => short[s] || s)).call(axisStyle);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(v => v + '%')).call(axisStyle);
+  keys.forEach(([, t, c]) => svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(t)).attr('y2', y(t))
+    .attr('stroke', c).attr('stroke-dasharray', '4 3').attr('fill', 'none'));
+  d.data.forEach(r => keys.forEach(([k, t, c, name]) => {
+    svg.append('rect').attr('x', x0(r.stat) + x1(k)).attr('width', x1.bandwidth()).attr('y', y(r[k])).attr('height', y(0) - y(r[k]))
+      .attr('rx', 2).attr('fill', c)
+      .on('mousemove', e => tip(e, `${fmt.stat(r.stat)}: the ${name} interval held the real line ${fmt.pu(1)(r[k])} of the time (target ${t}%)`))
+      .on('mouseleave', e => tip(e, null));
+  }));
+});
+</script>
+
+<script>
+dash.draw('c-prel', el => {
+  const { fmt, tipFor, axisStyle } = window.HE;
+  const d = dash.data('props_reliability');
+  el.replaceChildren();
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const tip = tipFor(el);
+  const stats = ['pts', 'reb', 'ast', 'fg3m', 'pra'];
+  const W = el.clientWidth || 640, H = Math.min(340, Math.max(240, W * 0.5)), m = { l: 44, r: 14, t: 12, b: 30 };
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+  const x = d3.scaleLinear([0, 1], [m.l, W - m.r]), y = d3.scaleLinear([0, 1], [H - m.b, m.t]);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.0%'))).call(axisStyle);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.0%'))).call(axisStyle);
+  svg.append('line').attr('x1', x(0)).attr('y1', y(0)).attr('x2', x(1)).attr('y2', y(1)).attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '3 3').attr('fill', 'none');
+  svg.append('text').attr('x', W - m.r).attr('y', H - m.b - 8).attr('text-anchor', 'end').text('Model P(over)');
+  svg.append('text').attr('x', m.l + 8).attr('y', m.t + 10).text('Actual over rate');
+  stats.forEach((st, i) => {
+    const s = d.data.filter(r => r.stat === st && r.n >= 100).sort((a, b) => a.predicted - b.predicted);
+    svg.append('path').datum(s).attr('fill', 'none').attr('stroke', dash.colors[i]).attr('stroke-width', 2)
+      .attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').attr('d', d3.line().x(r => x(r.predicted)).y(r => y(r.observed)));
+    svg.selectAll(null).data(s).join('circle').attr('cx', r => x(r.predicted)).attr('cy', r => y(r.observed)).attr('r', 3).attr('fill', dash.colors[i])
+      .on('mousemove', (e, r) => tip(e, `${fmt.stat(st)}: model ${d3.format('.0%')(r.predicted)}, actual ${d3.format('.0%')(r.observed)} (${r.n.toLocaleString()} player-games)`))
+      .on('mouseleave', e => tip(e, null));
+  });
+});
+</script>
+
+<script>
+dash.draw('c-sgp', el => {
+  const { fmt, tipFor, axisStyle } = window.HE;
+  const d = dash.data('sgp');
+  el.replaceChildren();
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const tip = tipFor(el);
+  const keys = [['actual_joint', 'Actually hit', 'var(--color-fg)'], ['pred_joint', 'Model joint', dash.colors[0]], ['independence_joint', 'Multiplied as unrelated', dash.colors[3]]];
+  const W = el.clientWidth || 640, narrow = W < 600, rowH = narrow ? 46 : 32;
+  const m = { l: narrow ? 8 : 260, r: 16, t: 8, b: 26 };
+  const rows = d.data;
+  const H = m.t + m.b + rows.length * rowH;
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+  const all = rows.flatMap(r => keys.map(k => r[k[0]]));
+  const x = d3.scaleLinear([Math.max(0, Math.floor((d3.min(all) - 3) / 5) * 5), Math.ceil((d3.max(all) + 3) / 5) * 5], [m.l, W - m.r]);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat(v => v + '%')).call(axisStyle);
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + (narrow ? 32 : rowH / 2);
+    svg.append('text').attr('x', narrow ? m.l : m.l - 12).attr('y', narrow ? cy - 14 : cy + 4).attr('text-anchor', narrow ? 'start' : 'end')
+      .style('fill', 'var(--color-fg)').text(fmt.pair(r.pair));
+    svg.append('line').attr('x1', x(d3.min(keys, k => r[k[0]]))).attr('x2', x(d3.max(keys, k => r[k[0]]))).attr('y1', cy).attr('y2', cy)
+      .attr('stroke', 'var(--cds-chart-grid)').attr('stroke-width', 2);
+    keys.forEach(([k, n, c]) => svg.append('circle').attr('cx', x(r[k])).attr('cy', cy).attr('r', 5.5).attr('fill', c)
+      .on('mousemove', e => tip(e, `${fmt.pair(r.pair)} · ${n}: ${fmt.pu(1)(r[k])}`)).on('mouseleave', e => tip(e, null)));
+  });
+});
+</script>

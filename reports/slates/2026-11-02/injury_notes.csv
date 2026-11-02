@@ -1,0 +1,75 @@
+game_id,team_id,athlete_id,name,status,comment,action
+401909907,5,4065778,Max Strus,Out,"Strus (foot) practiced and participated in 5-on-5 with the San Diego Clippers on Saturday, Los Angeles Clippers sideline reporter/host Ohm Youngmisuk reports.",excluded
+401909907,5,4683747,Jaylon Tyson,Out,Tyson (ankle) has been ruled out for Monday's game against Oklahoma City.,excluded
+401909907,5,4576087,Peyton Watson,Day-To-Day,Watson (hamstring) is questionable to play in Monday's game against Oklahoma City.,"included, re-run after news"
+401909907,25,5159925,Nikola Topic,Out,Topic (back) will remain on the inactive list for Wednesday's game in Dallas.,excluded
+401909907,25,4683692,Cason Wallace,Out,"Wallace underwent surgery Friday to repair a torn labrum in his left shoulder and will be re-evaluated before the end of the regular season, Clemente Almanza of USA Today reports.",excluded
+401909907,25,4593803,Jalen Williams,Out,"Williams (leg) underwent successful surgery Wednesday to ""address a fractured left fibula and reconstruction of ankle ligaments following a fracture and dislocation."" He will be re-evaluated before the end of the regular season, Tim MacMahon of ESPN.com reports.",excluded
+401909907,25,4433255,Chet Holmgren,Out,"Holmgren underwent a biological treatment Friday to address a small patellar tendon tear and will miss at least 8-10 weeks, Nick Crain of Slam reports.",excluded
+401909907,25,2991350,Alex Caruso,Out,"Caruso (ankle) is expected to miss time due to an ankle sprain, Clemente Almanza of USA Today reports.",excluded
+401909908,30,4066218,Grant Williams,Out,Williams (hamstring) is listed as out for Monday's game against the Pistons.,excluded
+401909908,30,5061575,Kon Knueppel,Out,Knueppel (hamstring) is listed as out for Monday's game versus the Pistons.,excluded
+401909908,8,6440,Tobias Harris,Out,Harris (calf) is listed as out for Saturday's game against Minnesota.,excluded
+401909908,8,4433621,Jalen Duren,Out,"Duren will be re-evaluated in two weeks due to a right hamstring strain, Eric Vincent of ClutchPoints.com reports.",excluded
+401909908,8,4395702,Isaiah Joe,Out,Joe (hip) is questionable for Friday's game against the Hornets.,excluded
+401909909,11,4433076,Ben Sheppard,Out,"Head coach Rick Carlise confirmed Sheppard will miss ""months"" after undergoing surgery to repair a torn meniscus in his left knee, Tony East of Forbes.com reports.",excluded
+401909909,11,4396993,Tyrese Haliburton,Out,"Haliburton (hamstring) will miss at least the next two weeks of action, Shams Charania of ESPN reports.",excluded
+401909909,11,4278355,Obi Toppin,Day-To-Day,"Toppin (back) is out for Sunday's game against the Nets, Alex Golden of SI.com reports.","included, re-run after news"
+401909909,11,4017837,Ivica Zubac,Out,Zubac (ankle) will remain on the inactive list for Sunday's game against the Nets.,excluded
+401909909,1,4712863,Mouhamed Gueye,Out,"Gueye underwent surgery Tuesday to repair a fractured left foot that he suffered during a workout last week, Brad Rowland of the Locked On Podcast Network reports.",excluded
+401909909,1,3146557,Jock Landale,Out,Landale (hip) has been ruled out for Monday's game against Indiana.,excluded
+401909909,1,4701230,Jalen Johnson,Day-To-Day,Johnson (ankle) is questionable to play Monday against the Pacers.,"included, re-run after news"
+401909909,1,5149077,Kingston Flemings,Suspension,"Flemings (suspension) won't play in Monday's game against Indiana, Andrew Schlecht of The Athletic reports.",excluded
+401909910,18,4871141,Ariel Hukporti,Out,"Hukporti has sustained a season-ending ruptured right Achilles tendon, per Shams Charania of ESPN.",excluded
+401909910,18,4277869,Jose Alvarado,Out,Alvarado (ankle) is questionable for Monday's game against the Nets.,excluded
+401909910,17,5175643,Egor Demin,Out,"The Nets exercised Demin's third-year team option for the 2027-28 season, Sharif Phillips-Keaton of USA Today reports Thursday.",excluded
+401909910,17,5101761,Mikel Brown Jr.,Day-To-Day,Brown (rest) is out for Sunday's game in Indiana.,"included, re-run after news"
+401909911,19,5214637,Noah Penda,Out,"Penda was diagnosed with a partially torn right hamstring Saturday, Jason Beede of the Orlando Sentinel reports.",excluded
+401909911,19,4432573,Paolo Banchero,Out,"Banchero is expected to be sidelined for the next four-to-six weeks due to a right high-ankle sprain, Shams Charania of ESPN reports.",excluded
+401909911,19,4432165,Jalen Suggs,Out,"Suggs has been diagnosed with a mild bone bruise in his right knee and will be re-evaluated in two weeks, Shams Charania of ESPN reports.",excluded
+401909911,27,4606840,Jamir Watkins,Out,The Wizards announced Thursday that Watkins has undergone surgery for a torn ACL.,excluded
+401909911,27,4432907,Justin Champagnie,Out,"Champagnie (foot) is expected to miss several months, per Josh Robbins of The Athletic.",excluded
+401909911,27,5160992,Alex Sarr,Day-To-Day,Sarr (knee) is questionable to play in Monday's game against the Magic.,"included, re-run after news"
+401909911,27,2581184,Anthony Gill,Day-To-Day,Gill (back) is questionable to suit up in Monday's contest against Orlando.,"included, re-run after news"
+401909912,20,4870562,Dominick Barlow,Out,"Barlow will miss at least the next two weeks of action due to a lumbar spine bone stress response, Adam Aaronson of PhillyVoice.com reports.",excluded
+401909912,20,3059318,Joel Embiid,Day-To-Day,Embiid (foot) is questionable to suit up for Monday's game against the Bulls.,"included, re-run after news"
+401909912,4,4848625,Dailyn Swain,Day-To-Day,Swain (back) has been ruled out for Friday's game against Boston.,"included, re-run after news"
+401909912,4,5105555,Tobe Awaka,Day-To-Day,Awaka (ankle) is probable for Monday's game against Philadelphia.,"included, re-run after news"
+401909912,4,4397189,Jalen Smith,Day-To-Day,Smith (finger) is listed as probable for Monday's game against Philadelphia.,"included, re-run after news"
+401909913,6,5279129,Sergio de Larrea,Out,"Head coach Dusty May said Friday that de Larrea (knee) will be re-evaluated next week, Noah Weber of TheSmokingCuban.com reports.",excluded
+401909913,6,6442,Kyrie Irving,Day-To-Day,Irving (knee) is questionable to play Monday against the Kings.,"included, re-run after news"
+401909913,23,4898371,Maxime Raynaud,Out,"Raynaud (knee) is progressing in his rehabilitation and will be re-evaluated in approximately two weeks, Brenden Nunes of KHTK Sactown Sports 1140 reports.",excluded
+401909913,23,4433188,Devin Carter,Out,"Carter has been diagnosed with mononucleosis and is without a timetable for a return, Gary Washburn of The Boston Globe reports.",excluded
+401909913,23,4433174,Dylan Cardwell,Out,Cardwell (calf) is questionable to suit up for Monday's game against the Mavericks.,excluded
+401909913,23,4594327,Keegan Murray,Out,"Murray (ankle) will be re-evaluated in 10-to-14 days, NBA reporter Marc Stein reports.",excluded
+401909913,23,3064440,Zach LaVine,Day-To-Day,LaVine (elbow) is questionable to play in Monday's game against Dallas.,"included, re-run after news"
+401909914,29,4593016,Quinten Post,Day-To-Day,Post (ankle) is questionable to suit up for Monday's game against New Orleans.,"included, re-run after news"
+401909914,29,4431785,Scotty Pippen Jr.,Day-To-Day,Pippen (back) is listed as doubtful for Monday's game against the Pelicans.,"included, re-run after news"
+401909914,3,4433268,Trey Alexander,Out,Alexander won't play Wednesday against the Grizzlies due to a left knee bone bruise.,excluded
+401909914,3,5061589,Yves Missi,Out,Missi (knee) won't play in Saturday's game against Atlanta.,excluded
+401909914,3,4277956,Jordan Poole,Out,Poole (ankle) has been ruled out for Monday's game against the Grizzlies.,excluded
+401909914,3,4397688,Trey Murphy III,Day-To-Day,Murphy (knee) is listed as probable for Monday's game against the Grizzlies.,"included, re-run after news"
+401909915,16,4594268,Anthony Edwards,Out,"Edwards underwent a successful arthroscopic procedure on his right knee Thursday, the Timberwolves announced.",excluded
+401909916,10,2991235,Steven Adams,Out,"Head coach Ime Udoka said Monday that Adams could be out ""a week or two"" due to his right soleus strain, Lachard Binkley of SI.com reports.",excluded
+401909916,10,4711272,Reed Sheppard,Day-To-Day,Sheppard (back) is questionable for Monday's game against the Celtics.,"included, re-run after news"
+401909916,10,3102529,Clint Capela,Day-To-Day,Capela (ankle) is questionable to play in Monday's game against the Celtics.,"included, re-run after news"
+401909916,2,4351852,Mitchell Robinson,Day-To-Day,Robinson (rest) has been ruled out for Sunday's game against the Magic.,"included, re-run after news"
+401909917,26,4277961,Jaren Jackson Jr.,Out,"Jackson has been diagnosed with a torn MCL in his right knee and will be sidelined for 6-to-8 weeks, per Shams Charania of ESPN.",excluded
+401909918,7,4592427,Spencer Jones,Out,Jones (hamstring) is listed as out for Monday's game against the Trail Blazers.,excluded
+401909918,7,4432181,Julian Strawther,Out,"Strawther (knee) was diagnosed with a left knee sprain Friday and will be re-evaluated in six weeks, Vinny Benedetto of The Denver Gazette reports.",excluded
+401909918,7,4065813,Alpha Diallo,Out,Diallo (wrist) is listed as questionable for Monday's game versus Portland.,excluded
+401909918,22,4914336,Shaedon Sharpe,Out,"Sharpe suffered a torn meniscus in his knee and is expected to miss six months, per Shams Charania of ESPN.",excluded
+401909918,22,4279888,Ja Morant,Out,"Morant has been diagnosed with a Grade 2 left hamstring strain and is expected to miss four weeks, Portland announced Friday.",excluded
+401909919,9,3102531,Kristaps Porzingis,Out,"The Warriors are exploring potential trades involving Porzingis (personal), who remains away from the team indefinitely while dealing with ongoing health concerns, Anthony Slater of ESPN.com reports.",excluded
+401909919,9,3975,Stephen Curry,Out,"Curry (rest) won't play Sunday against the Clippers, Brett Siegel of ClutchPoints.com reports.",excluded
+401909919,9,6589,Draymond Green,Out,Green (back) is out for Sunday's game against the Clippers.,excluded
+401909919,9,4997536,Gui Santos,Day-To-Day,"Santos did not play in the second half of Sunday's 124-112 win over the Clippers due to a knee injury and will not play against the Suns on Monday, Danny Emerman of SFStandard.com reports.","included, re-run after news"
+401909919,21,4701232,Mark Williams,Out,"Williams underwent surgery Thursday to repair a torn labrum in his left shoulder and will miss an extended period of time, Shams Charania of ESPN reports.",excluded
+401909920,12,4396818,Jordan Miller,Out,"Miller underwent surgery Wednesday to repair a torn left rotator cuff and will be re-evaluated in six months, per Law Murray of The Athletic.",excluded
+401909920,12,3936099,Derrick Jones Jr.,Day-To-Day,"Jones (right knee) has been ruled out for the rest of Sunday's game against the Clippers, Ohm Youngmisuk of ESPN.com reports.","included, re-run after news"
+401909920,28,3913176,Brandon Ingram,Out,Los Angeles assigned Ingram (Achilles) to the G League's San Diego Clippers on Saturday.,excluded
+401909920,28,6450,Kawhi Leonard,Out,"Leonard (knee) is expected to be sidelined for at least three to four weeks, Chris Haynes of NBA TV reports.",excluded
+401909920,28,3134908,Jakob Poeltl,Day-To-Day,"Poeltl (shoulder) won't play in Sunday's game against the Lakers, Vivek Jacob of the Raptors' official site reports.","included, re-run after news"
+401909921,13,5060631,Adou Thiero,Out,Thiero (knee) has been ruled out for Sunday's game against the Raptors.,excluded
+401909921,13,4433137,Ziaire Williams,Out,Williams (foot) is out for Sunday's game against the Raptors.,excluded
+401909921,14,2528210,Tim Hardaway Jr.,Day-To-Day,Hardaway (personal) is listed as questionable for Monday's game against the Lakers.,"included, re-run after news"
