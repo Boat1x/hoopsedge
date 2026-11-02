@@ -230,9 +230,7 @@ function PropsTable({
       <p className="note">
         {posted > 0 ? (
           <>
-            Lines are {bookName}&rsquo;s where it posts one, with its prices; elsewhere the model&rsquo;s fair line. Over is
-            the chance of the over after blending the model with the book. Edge is the expected return of the better side at
-            the book&rsquo;s price.
+            Lines use available sportsbook quotes; each side can come from a different venue. Compare sportsbooks above for exact prices and timestamps. Unquoted lines are model estimates. Edge is estimated return, not a recommendation.
           </>
         ) : (
           <>

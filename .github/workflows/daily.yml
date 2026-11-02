@@ -180,7 +180,6 @@ jobs:
           name: slate-${{ env.SLATE_DATE }}-${{ github.run_id }}
           path: |
             reports/slates/${{ env.SLATE_DATE }}
-            !reports/slates/${{ env.SLATE_DATE }}/sims
           if-no-files-found: ignore
           retention-days: 30
 

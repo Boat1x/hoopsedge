@@ -1,4 +1,5 @@
 import "server-only";
+import { gunzipSync } from "node:zlib";
 
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -52,12 +53,22 @@ function fail(what: string, error: { message?: string } | null): never {
   throw new Error(`Couldn't load ${what}${error?.message ? `: ${error.message}` : ""}.`);
 }
 
+function hydrateSlate(value: unknown): Slate | null {
+  if (!value) return null;
+  const slate = value as Slate;
+  if (slate.meta?.market_details_gzip) {
+    slate.meta.market_details = JSON.parse(gunzipSync(Buffer.from(slate.meta.market_details_gzip, "base64"), { maxOutputLength: 64*1024*1024 }).toString("utf8"));
+    delete slate.meta.market_details_gzip;
+  }
+  return slate;
+}
+
 export const getLatestSlate = cache(async (): Promise<Slate | null> => {
   if (DEMO) return demo.slate();
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").order("slate_date", { ascending: false }).limit(1).maybeSingle();
   if (error) fail("the slate", error);
-  return (data as unknown as Slate) ?? null;
+  return hydrateSlate(data);
 });
 
 export const getSlate = cache(async (date: string): Promise<Slate | null> => {
@@ -65,7 +76,7 @@ export const getSlate = cache(async (date: string): Promise<Slate | null> => {
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
   if (error) fail("the slate", error);
-  return (data as unknown as Slate) ?? null;
+  return hydrateSlate(data);
 });
 
 export const getGames = cache(async (date: string): Promise<Game[]> => {
@@ -143,7 +154,8 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (afterRun !== slate?.meta?.prices_at) throw new Error("Prices changed while loading. Refresh before pricing this ticket.");
   return out.map(numericPick).map((p) => {
     const extra = slate?.meta?.market_details?.[marketKey(p)];
-    return { ...p, extra, source_run: afterRun ?? null, is_pick: p.is_pick && extra?.recommendation_eligible === true && freshQuote(p.quoted_at) };
+    const quoted_at = extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.quoted_at ?? p.quoted_at ?? null;
+    return { ...p, extra, quoted_at, source_run: afterRun ?? null, is_pick: p.is_pick && extra?.recommendation_eligible === true && freshQuote(quoted_at) };
   }).filter((p) => !q.onlyPicks || p.is_pick);
 }
 

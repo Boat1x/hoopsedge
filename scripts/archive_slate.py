@@ -18,7 +18,7 @@ repo = os.environ["GITHUB_REPOSITORY"]
 buffer = io.BytesIO()
 with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
     for f in sorted(root.rglob("*")):
-        if f.is_file() and "sims" not in f.parts:
+        if f.is_file():
             archive.add(f, arcname=f.relative_to(root))
 blob = buffer.getvalue()
 if len(blob) > 30_000_000:
