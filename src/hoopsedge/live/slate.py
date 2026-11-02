@@ -218,10 +218,7 @@ def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
     out = []
     for r in lines.itertuples(index=False):
         book = r.provider
-        if pd.notna(r.home_spread) and pd.notna(r.home_spread_price) and pd.notna(r.away_spread_price):
-            ph, pa = devig_two_way(american_to_prob(r.home_spread_price), american_to_prob(r.away_spread_price))
-            out.append((Leg(r.game_id, "spread", "home", float(r.home_spread), float(r.home_spread_price), book=book), float(ph[0])))
-            out.append((Leg(r.game_id, "spread", "away", -float(r.home_spread), float(r.away_spread_price), book=book), float(pa[0])))
+        # spreads aren't priced: the group doesn't bet them (the simulated margin still drives moneylines)
         if pd.notna(r.total) and pd.notna(r.over_price) and pd.notna(r.under_price):
             po, pu = devig_two_way(american_to_prob(r.over_price), american_to_prob(r.under_price))
             out.append((Leg(r.game_id, "total", "over", float(r.total), float(r.over_price), book=book), float(po[0])))
@@ -262,15 +259,11 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) ->
     for (gid, book, market), d in df.groupby(["game_id", "book", "market"]):
         g = games_today.set_index("game_id").loc[gid]
         res = sims.get(gid)
-        if market in ("spreads", "h2h"):
+        if market == "h2h":  # spreads aren't priced (the group doesn't bet them)
             h = d[d["outcome"] == g["home_name"]]
             a = d[d["outcome"] == g["away_name"]]
             if len(h) and len(a):
-                h, a = h.iloc[0], a.iloc[0]
-                if market == "spreads":
-                    add_pair(gid, "spread", h, a, "home", "away", float(h.point), float(a.point))
-                else:
-                    add_pair(gid, "moneyline", h, a, "home", "away", None, None)
+                add_pair(gid, "moneyline", h.iloc[0], a.iloc[0], "home", "away", None, None)
         elif market == "totals":
             o, u = d[d["outcome"] == "Over"], d[d["outcome"] == "Under"]
             for pt in set(o["point"]) & set(u["point"]):

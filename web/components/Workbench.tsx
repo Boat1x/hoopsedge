@@ -82,16 +82,6 @@ function QuickLines({
 }) {
   const g = game.game_id;
   const rows: { label: string; legs: { text: string; leg: Leg }[] }[] = [];
-  if (game.book_home_spread != null) {
-    const s = game.book_home_spread;
-    rows.push({
-      label: "Spread",
-      legs: [
-        { text: `${game.away_abbr} ${fmtLine(-s, true)}`, leg: { game_id: g, market: "spread", selection: "away", line: -s } },
-        { text: `${game.home_abbr} ${fmtLine(s, true)}`, leg: { game_id: g, market: "spread", selection: "home", line: s } },
-      ],
-    });
-  }
   if (game.book_total != null) {
     const t = game.book_total;
     rows.push({
@@ -126,7 +116,7 @@ function QuickLines({
     <section className="quick-lines" aria-labelledby="ql-h">
       <h2 id="ql-h">Game lines</h2>
       <p className="note">
-        Spread and total start at {game.book ?? "the book"}&rsquo;s numbers; team totals start at the model&rsquo;s
+        The total starts at {game.book ?? "the book"}&rsquo;s number; team totals start at the model&rsquo;s
         projection. Adjust any line in the slip.
       </p>
       {rows.map((r) => (

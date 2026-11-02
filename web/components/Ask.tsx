@@ -34,7 +34,7 @@ const ODDS = [
 const KINDS = [
   { key: "all", label: "Everything", markets: undefined },
   { key: "props", label: "Player props", markets: ["player"] },
-  { key: "games", label: "Game lines", markets: ["spread", "total", "moneyline"] },
+  { key: "games", label: "Game lines", markets: ["total", "moneyline", "team_total"] },
 ] as const;
 
 const SUGGESTIONS = [

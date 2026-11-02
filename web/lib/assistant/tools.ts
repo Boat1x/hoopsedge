@@ -82,13 +82,11 @@ export async function listGames(st: ToolState) {
       tip_et: tipTime(g.start_utc),
       model: {
         home_win_chance: g.p_home_win == null ? null : r3(g.p_home_win),
-        home_spread_fair: g.fair_home_spread,
         total_projection: g.proj_total,
         score: `${g.away_abbr} ${g.proj_away} - ${g.home_abbr} ${g.proj_home}`,
       },
       book: {
         name: g.book,
-        home_spread: g.book_home_spread,
         total: g.book_total,
         home_moneyline: g.book_home_ml,
         away_moneyline: g.book_away_ml,
@@ -337,7 +335,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   let pool = await getTopPicks(st.env.date, q.markets?.length ? q.markets : null, 300);
   if (q.games?.length) pool = pool.filter((p) => q.games!.includes(p.game_id));
   if (q.stats?.length) pool = pool.filter((p) => p.market !== "player" || q.stats!.includes(p.stat ?? ""));
-  pool = pool.filter((p) => p.ev > -0.03 && p.p_fair > 0.2).slice(0, 40);
+  pool = pool.filter((p) => p.market !== "spread" && p.ev > -0.03 && p.p_fair > 0.2).slice(0, 40);
   if (pool.length < kMin) {
     return { count: 0, note: "Not enough priced legs match those filters to build a parlay.", parlays: [] };
   }

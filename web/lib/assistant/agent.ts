@@ -13,7 +13,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "list_games",
     description:
-      "Tonight's slate: every game with its game_id, tip time (ET), the model's projection (home win chance, fair home spread, projected total) and the book's spread, total and moneylines.",
+      "Tonight's slate: every game with its game_id, tip time (ET), the model's projection (home win chance, projected score and total) and the book's total and moneylines.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -26,7 +26,7 @@ const TOOLS: Anthropic.Tool[] = [
         game_id: { type: "string", description: "Limit to one game." },
         team: { type: "string", description: "Team abbreviation or name, e.g. BOS or Celtics." },
         player: { type: "string", description: "Part of a player's name." },
-        market: { type: "string", enum: ["spread", "total", "moneyline", "team_total", "player"] },
+        market: { type: "string", enum: ["total", "moneyline", "team_total", "player"] },
         stat: {
           type: "string",
           description: "Player stat: pts, reb, ast, fg3m, pra, pr, pa, ra, stl, blk, tov.",
@@ -52,10 +52,10 @@ const TOOLS: Anthropic.Tool[] = [
             properties: {
               pick_id: { type: "integer" },
               game_id: { type: "string" },
-              market: { type: "string", enum: ["spread", "total", "moneyline", "team_total", "player"] },
+              market: { type: "string", enum: ["total", "moneyline", "team_total", "player"] },
               selection: {
                 type: "string",
-                description: "home/away (spread, moneyline), over/under (total, player), home_over/home_under/away_over/away_under (team_total)",
+                description: "home/away (moneyline), over/under (total, player), home_over/home_under/away_over/away_under (team_total)",
               },
               line: { type: "number" },
               stat: { type: "string" },
@@ -80,7 +80,7 @@ const TOOLS: Anthropic.Tool[] = [
         legs_min: { type: "integer", minimum: 2, maximum: 6 },
         legs_max: { type: "integer", minimum: 2, maximum: 6 },
         games: { type: "array", items: { type: "string" }, description: "Only these game_ids." },
-        markets: { type: "array", items: { type: "string", enum: ["spread", "total", "moneyline", "team_total", "player"] } },
+        markets: { type: "array", items: { type: "string", enum: ["total", "moneyline", "team_total", "player"] } },
         stats: { type: "array", items: { type: "string" }, description: "Only these player stats." },
         same_game: { type: "string", enum: ["any", "only", "never"] },
         odds_min: { type: "integer", description: "Lowest parlay price wanted, American odds, e.g. 200." },
@@ -113,7 +113,8 @@ Rules:
 - For "is the model any good" questions, use track_record and include its caveats.
 - Keep answers short: a sentence or two, then the legs as a short list. American odds like +250 or -110. No tables.
 - Stakes: if asked, mention the app's Kelly stake in the slip and that parlays are capped at 0.5% of bankroll. Never encourage chasing losses or betting more than planned.
-- You can't place bets. The user places them at their book; the slip has links to the books.`;
+- You can't place bets. The user places them at their book; the slip has links to the books.
+- The group doesn't bet point spreads. Never suggest or build spread bets; if asked about one, say the app doesn't price spreads and offer the moneyline or total instead.`;
 }
 
 export interface ChatTurn {

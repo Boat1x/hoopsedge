@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { Led } from "@/components/Led";
 import Workbench from "@/components/Workbench";
-import { favoriteLine, flaggedByGame, outsByGame } from "@/lib/board";
+import { flaggedByGame, outsByGame } from "@/lib/board";
 import { getGame, getLatestSlate, getPicksForGames, getProjections, getSlate, requireViewer } from "@/lib/data";
 import { american, line, pct, tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
@@ -71,14 +71,6 @@ export default async function GamePage({
           </div>
         </div>
         <div className="score-facts">
-          <div className="fact">
-            <span className="k">Model spread</span>
-            <Led className="v">{favoriteLine(game, game.fair_home_spread)}</Led>
-          </div>
-          <div className="fact">
-            <span className="k">{game.book ?? "Book"} spread</span>
-            <Led tone="white" className="v">{favoriteLine(game, game.book_home_spread)}</Led>
-          </div>
           <div className="fact">
             <span className="k">Model total</span>
             <Led className="v">{line(game.proj_total)}</Led>

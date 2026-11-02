@@ -13,7 +13,6 @@ export const metadata = { title: "Picks" };
 
 const FILTERS = [
   { key: "all", label: "All", markets: null },
-  { key: "spread", label: "Spreads", markets: ["spread"] },
   { key: "total", label: "Totals", markets: ["total", "team_total"] },
   { key: "moneyline", label: "Moneylines", markets: ["moneyline"] },
   { key: "player", label: "Player props", markets: ["player"] },
@@ -236,9 +235,10 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         <p className="note">
-          Model is the simulator alone. Market is the books&rsquo; consensus with the vig removed. Blended mixes them
-          with the weights the backtest earned (spreads lean almost entirely on the market), and EV is the blended
-          chance against this book&rsquo;s price.
+          Model is the simulator alone. Market is the book&rsquo;s price with the vig removed. Blended mixes them
+          with the weights the backtest earned (game lines lean almost entirely on the market; player props lean on
+          the model more where it has beaten the books), and EV is the blended chance against this book&rsquo;s price.
+          Point spreads aren&rsquo;t priced.
         </p>
       </section>
     </>

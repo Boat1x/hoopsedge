@@ -103,7 +103,7 @@ interface PickQuery {
 
 async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
-    let rows = demo.picks();
+    let rows = demo.picks().filter((p) => p.market !== "spread");
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
     if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
     if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));
@@ -114,7 +114,8 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   const cap = q.limit ?? Infinity;
   for (let from = 0; from < cap; from += PICK_PAGE) {
     const to = Math.min(from + PICK_PAGE, cap) - 1;
-    let req = sb.from("picks").select("*").eq("slate_date", date).eq("is_current", true);
+    // spreads are left out everywhere: the group doesn't bet them
+    let req = sb.from("picks").select("*").eq("slate_date", date).eq("is_current", true).neq("market", "spread");
     if (q.games) req = req.in("game_id", q.games);
     if (q.onlyPicks) req = req.eq("is_pick", true);
     if (q.markets) req = req.in("market", [...q.markets]);
@@ -143,7 +144,7 @@ export async function getTopPicks(date: string, markets: readonly string[] | nul
 }
 
 export async function getParlays(date: string): Promise<Parlay[]> {
-  if (DEMO) return demo.parlays();
+  if (DEMO) return demo.parlays().filter((p) => !p.legs.some((l) => l.market === "spread"));
   const sb = await supabaseServer();
   const { data } = await sb
     .from("parlays")
@@ -151,7 +152,8 @@ export async function getParlays(date: string): Promise<Parlay[]> {
     .eq("slate_date", date)
     .eq("is_current", true)
     .order("p_hit", { ascending: false });
-  return (data ?? []).map((p) => ({
+  const noSpread = (legs: unknown) => !(legs as { market?: string }[] | null)?.some((l) => l.market === "spread");
+  return (data ?? []).filter((p) => noSpread(p.legs)).map((p) => ({
     ...p,
     p_hit: Number(p.p_hit),
     correlation_lift: Number(p.correlation_lift),

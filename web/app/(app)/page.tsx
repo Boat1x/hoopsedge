@@ -4,7 +4,7 @@ import { NoGroup } from "@/components/NoGroup";
 import { AddPick } from "@/components/AddToSlip";
 import { Led } from "@/components/Led";
 
-import { favoriteLine, favoriteWin, hasStarted, outsByGame } from "@/lib/board";
+import { favoriteWin, hasStarted, outsByGame } from "@/lib/board";
 import { getGames, getLatestSlate, getStraightPicks, requireViewer } from "@/lib/data";
 import { american, line, pct, shortDay, signedPct, slateDay, tipTime } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
@@ -76,7 +76,6 @@ export default async function BoardPage() {
         <div className="board-head" aria-hidden="true">
           <span>Tip (ET)</span>
           <span>Game</span>
-          <span className="num">Spread</span>
           <span className="num">Total</span>
           <span className="num">Win</span>
           <span className="num">Projected</span>
@@ -97,10 +96,6 @@ export default async function BoardPage() {
                 <Led tone="white">{g.away_abbr}</Led>
                 <span className="at">at</span>
                 <Led tone="white">{g.home_abbr}</Led>
-              </span>
-              <span className="pair num c-spread">
-                <Led>{favoriteLine(g, g.fair_home_spread)}</Led>
-                <span className="book">book {favoriteLine(g, g.book_home_spread)}</span>
               </span>
               <span className="pair num c-total">
                 <Led>{line(g.proj_total)}</Led>
