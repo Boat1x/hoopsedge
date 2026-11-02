@@ -10,7 +10,9 @@ npm run test:browser
 
 `npm run test:browser:update` updates the 180 reviewed screenshots. Inspect the
 images before committing updated baselines; a passing geometry check alone is
-not visual approval. CI runs the same suite in four shards on `windows-latest`.
+not visual approval. CI runs the same suite in four single-worker shards on
+`windows-latest`. Native zoom must reach the exact expected CSS viewport before
+layout checks; hosted resize delivery is allowed 30 seconds.
 
 The suite uses the actual `/game/401909910?d=2026-11-02` route, layout,
 comparison, slip provider, and offline simulation-loading path. The banner

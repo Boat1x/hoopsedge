@@ -74,7 +74,11 @@ async function nativeZoom(page: Page, zoom: number, width: number) {
     return api.tabs.getZoom(tab.id);
   }, zoom);
   expect(factor).toBe(zoom);
-  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(Math.round(width / zoom));
+  // Hosted Windows can take >8 seconds to deliver the resize after native zoom.
+  // Still require the exact CSS viewport before any layout or pixel assertions.
+  await expect.poll(() => page.evaluate(() => innerWidth), {
+    timeout: process.env.CI ? 30_000 : 8_000,
+  }).toBe(Math.round(width / zoom));
 }
 
 for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["light", "dark"] as const) {
