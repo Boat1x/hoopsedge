@@ -42,7 +42,11 @@ jobs:
   browser:
     # Pixel baselines are generated on Windows with pinned Playwright Chromium.
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
@@ -55,11 +59,11 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install chromium
-      - run: npm run test:browser
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: comparison-browser-report
+          name: comparison-browser-report-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results

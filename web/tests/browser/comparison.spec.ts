@@ -4,6 +4,13 @@ import { resolve } from "node:path";
 const URL = "http://127.0.0.1:3100/game/401909910?d=2026-11-02";
 const NOW = "2026-11-02T22:05:00Z";
 const RUN = "2026-11-02T22:00:00Z";
+async function freezeFixtureClock(page: Page) {
+  // install() starts a running clock. Leave headroom for slow CI IPC before
+  // pauseAt(); asking it to pause at the install time can already be in the past.
+  // No application page has loaded yet, so advancing this blank page is harmless.
+  await page.clock.install({ time: new Date(Date.parse(NOW) - 60 * 60_000) });
+  await page.clock.pauseAt(new Date(NOW));
+}
 const test = base.extend({
   context: async ({ viewport, colorScheme }, use) => {
     const extension = resolve("tests/browser/zoom-extension");
@@ -84,8 +91,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
-      await page.clock.install({ time: new Date(NOW) });
-      await page.clock.pauseAt(new Date(NOW));
+      await freezeFixtureClock(page);
       // No test may contact a paid provider or production backend.
       await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
       await page.goto(URL);
@@ -198,8 +204,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
 }
 
 test("quote expiry and the production time gate stay active in the fixed-clock fixture", async ({ page }) => {
-  await page.clock.install({ time: new Date(NOW) });
-  await page.clock.pauseAt(new Date(NOW));
+  await freezeFixtureClock(page);
   await page.goto(URL);
   const first = page.locator('details').first();
   await first.locator('summary').click();
