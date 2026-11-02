@@ -20,6 +20,33 @@ on:
     - cron: "41 22 * * *"   #  6:41 PM EDT
     - cron: "41 23 * * *"   #  6:41 PM EST
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = settle, price and publish; dry-run = price only (nothing written; the slate is kept as an artifact); probe = check The Odds API"
+        type: choice
+        options: [full, dry-run, probe]
+        default: full
+      probe_cmd:
+        description: "probe: quota and events are free; sample prices one pregame game"
+        type: choice
+        options: [quota, events, sample]
+        default: quota
+      probe_markets:
+        description: "probe sample: markets"
+        type: string
+        default: player_points
+      probe_regions:
+        description: "probe sample: regions (ignored when bookmakers are given)"
+        type: string
+        default: us
+      probe_bookmakers:
+        description: "probe sample: bookmaker keys (10 count as one region)"
+        type: string
+        default: ""
+      probe_max_credits:
+        description: "probe sample: refuse if the worst case costs more"
+        type: string
+        default: "3"
   push:
     branches: [main]
     paths: [".github/workflows/daily.yml"]
@@ -53,9 +80,40 @@ jobs:
             *) echo "run=false" >> "$GITHUB_OUTPUT"; echo "due $eastern Eastern: not a run time today, skipping" ;;
           esac
 
+  probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      CMD: ${{ inputs.probe_cmd }}
+      MARKETS: ${{ inputs.probe_markets }}
+      REGIONS: ${{ inputs.probe_regions }}
+      BOOKS: ${{ inputs.probe_bookmakers }}
+      MAX_CREDITS: ${{ inputs.probe_max_credits }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "httpx>=0.27"
+      - name: Probe The Odds API
+        run: |
+          python scripts/odds_probe.py "$CMD" --markets "$MARKETS" --regions "$REGIONS" \
+            --bookmakers "$BOOKS" --max-credits "$MAX_CREDITS" --out odds_probe_out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: odds-probe-${{ github.run_id }}
+          path: odds_probe_out
+          if-no-files-found: ignore
+          retention-days: 30
+
   slate:
     needs: when
-    if: needs.when.outputs.run == 'true'
+    if: needs.when.outputs.run == 'true' && inputs.mode != 'probe'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
@@ -96,13 +154,26 @@ jobs:
         run: echo "SLATE_DATE=$(TZ=America/New_York date +%F)" >> "$GITHUB_ENV"
 
       - name: Settle everything before today
+        if: inputs.mode != 'dry-run'
         run: hoopsedge settle-remote --before "$SLATE_DATE"
 
       - name: Price tonight
         run: hoopsedge slate --date "$SLATE_DATE" --no-log
 
       - name: Publish to the app
+        if: inputs.mode != 'dry-run'
         run: hoopsedge publish --date "$SLATE_DATE"
+
+      - name: Keep the slate and its raw odds for checking
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slate-${{ env.SLATE_DATE }}-${{ github.run_id }}
+          path: |
+            reports/slates/${{ env.SLATE_DATE }}
+            !reports/slates/${{ env.SLATE_DATE }}/sims
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Save raw data
         if: success() || failure()
