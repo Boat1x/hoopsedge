@@ -1620,3 +1620,7 @@ main.with-slip {
 .back:hover {
   color: var(--ink);
 }
+/* Exact-line sportsbook comparison remains scrollable on narrow screens. */
+.quote-comparison { border-bottom: 1px solid #343434; padding: 14px 0; min-width: 0; }
+.quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }
+.quote-comparison table { min-width: 600px; }

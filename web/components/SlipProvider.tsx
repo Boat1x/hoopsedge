@@ -223,7 +223,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         pickId: p?.id ?? null,
         book: p?.book ?? null,
       };
-      if (existing && sameLeg(existing, leg)) return cur.filter((l) => l !== existing);
+      if (existing && sameLeg(existing, leg) && existing.book === next.book) return cur.filter((l) => l !== existing);
       if (existing) return cur.map((l) => (l === existing ? next : l));
       if (cur.length >= MAX_LEGS) return cur;
       return [...cur, next];
@@ -265,8 +265,8 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       replace: (next) => {
         // a parlay with a game whose pricing has closed isn't loaded at all (dropping that leg
         // would quietly make it a different ticket)
-        if (next.some((l) => started(l.game_id))) return false;
-        setLegs(next.filter((l) => l.market !== "spread").slice(0, MAX_LEGS));
+        if (next.length > MAX_LEGS || next.some((l) => started(l.game_id) || l.market === "spread")) return false;
+        setLegs(next);
         return true;
       },
       has: (leg) => legs.some((l) => sameLeg(l, leg)),

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useMaybeSlip } from "@/components/SlipProvider";
+import { MarketComparison } from "@/components/MarketComparison";
 import { american, line as fmtLine, pct, signedPct } from "@/lib/format";
 import { STATS, statShort, type Leg } from "@/lib/legs";
 import type { SimPack } from "@/lib/simpack";
@@ -59,6 +60,8 @@ export default function Workbench(props: Props) {
         </p>
       )}
       <QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />
+      <MarketComparison picks={picks} now={slip?.now ?? 0} disabled={!live || tipped}
+        onAdd={(p) => slip?.toggle(p as unknown as Leg, teams, p)} />
       <PropsTable
         projections={projections}
         picks={picks}
@@ -162,7 +165,7 @@ function bookLines(picks: Pick[]): Map<string, BookLine> {
   }
   const best = new Map<string, BookLine>();
   for (const [k, e] of byLine) {
-    if (!e.over || !e.under) continue;
+    if (!e.over && !e.under) continue;
     const key = k.split(":").slice(0, 2).join(":");
     const cur = best.get(key);
     const dist = (b: BookLine) => Math.abs((b.over?.p_market ?? 0.5) - 0.5);
@@ -278,7 +281,7 @@ function PropsTable({
               const pOver = b ? (b.over?.p_fair ?? null) : pOverFair;
               const side = b && !tipped ? bestSide(b) : undefined;
               const edge = side?.ev ?? null;
-              const strong = edge != null && edge >= minEdge;
+              const strong = side?.is_pick === true;
               const simulated = !pack || inPack.has(p.athlete_id);
               const leg = (selection: "over" | "under"): Leg => ({
                 game_id: gameId,

@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { american } from "../format";
 import type { SlipLeg } from "../slip";
-import { unsupportedNumbers } from "./numbers";
+import { verifiedAnswer, priceWasSupplied, type VerifiedToolResult } from "./verified";
 import { TRACK_RECORD } from "./trackRecord";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState, type ToolEnv } from "./tools";
 
@@ -76,7 +76,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "build_parlays",
     description:
-      "Search the slate for the parlays with the best expected return, under the user's constraints. Every parlay is at one book. `parlays` holds only those that clear the floor; `near_misses` (when there are too few) are the closest that don't and are not recommended. Each has legs, hit chance, fair price, the book price (an estimate for same-game parlays), the worst price that still clears the floor, and expected return.",
+      "Search the slate for the parlays with the best expected return, under the user's constraints. Every parlay is at one book. `parlays` holds only those that clear the floor; `near_misses` (when there are too few) are the closest that don't and are not recommended. Each has legs, hit chance, fair price, a ticket price only when the bookmaker actually supplied one, the worst price that still clears the floor, and expected return.",
     input_schema: {
       type: "object",
       properties: {
@@ -122,7 +122,7 @@ Rules:
 - Report the hit chance, the fair price, the book price and the expected return, and say whether it clears the ${floor} floor.
 - Recommend only what clears the floor. build_parlays puts those in \`parlays\`; \`near_misses\` don't clear it, so if you mention one, say it isn't recommended. If nothing clears, say so instead of dressing up a near miss.
 - A parlay is one ticket at one book. Never combine legs from different books at their multiplied prices; when price_parlay says the legs are at different books, ask for the parlay price at the user's book.
-- Same-game parlays: the book sets its own price, so the expected return shown is an estimate. Give clears_floor_at_or_better and tell the user to take it only at that price or better at their book.
+- Every parlay requires a real ticket quote. Do not infer one from leg prices. Live calibration is unvalidated; no stake or recommendation is authorized by the tools.
 - Be straight about uncertainty: the blended chance mixes the model with the market using weights earned in backtests; most lines are close to fair; every extra leg multiplies the book's margin. Don't call anything a lock or a sure thing.
 - For "is the model any good" questions, use track_record and include its caveats, especially that recent DraftKings results can't be told apart from break-even.
 - Keep answers short: a sentence or two, then the legs as a short list. American odds like +250 or -110. No tables.
@@ -152,8 +152,7 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
   const used: string[] = [];
   // what the reply's numbers may come from: tool results, the rules, what the user said
   const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
-  const evidence: unknown[] = [system(env), lastUser];
-  let checked = false;
+  const verified: VerifiedToolResult[] = [];
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const res = await client.messages.create({
@@ -165,36 +164,30 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
     });
     const why: string = res.stop_reason ?? "";
     if (why !== "tool_use") {
-      let reply = res.content
-        .filter((b): b is Anthropic.TextBlock => b.type === "text")
-        .map((b) => b.text)
-        .join("\n")
-        .trim();
-      if (why === "max_tokens") reply = `${reply ? `${reply}\n\n` : ""}(That answer ran long and was cut off. Ask about fewer bets at a time.)`;
-      if (why === "refusal") reply = "I can't help with that one.";
-      const bad = why === "refusal" ? [] : unsupportedNumbers(reply, evidence);
-      if (bad.length && !checked && step < MAX_STEPS - 1) {
-        // one chance to fix it: numbers have to come from the tools
-        checked = true;
-        messages.push({ role: "assistant", content: res.content });
-        messages.push({
-          role: "user",
-          content: `[automatic check, not from the user] These numbers in your answer don't appear in any tool result: ${bad.join(", ")}. Every price, chance and return must come from a tool result. Call a tool that gives them, or answer again without them.`,
-        });
-        continue;
+      const checkedGames = new Set(env.slip.map((l) => l.game_id));
+      for (const item of verified) {
+        const d = item.data as { game_ids?: string[]; lines?: { game_id: string }[] };
+        for (const gid of d.game_ids ?? []) checkedGames.add(gid);
+        for (const line of d.lines ?? []) checkedGames.add(line.game_id);
       }
-      if (bad.length) {
-        reply += `\n\n(Unverified: ${bad.join(", ")} didn't come from the app's pricing, so don't rely on ${bad.length === 1 ? "it" : "them"}.)`;
+      for (const gid of checkedGames) if (await st.started(gid)) {
+        return { reply: "Pricing closed for a game while this answer was being prepared. Refresh the slip before continuing.", proposals: [], tools: used, unverified: [] };
       }
-      return { reply: reply || "I couldn't put an answer together. Try asking another way.", proposals, tools: used, unverified: bad };
+      return { reply: verifiedAnswer(verified), proposals, tools: used, unverified: [] };
     }
+
     messages.push({ role: "assistant", content: res.content });
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const block of res.content) {
       if (block.type !== "tool_use") continue;
       used.push(block.name);
       try {
-        const out = await runTool(st, block.name, block.input as Record<string, unknown>);
+        const input = structuredClone(block.input) as Record<string, unknown>;
+        if (input.book_price != null && !priceWasSupplied(input.book_price, lastUser)) delete input.book_price;
+        if (Array.isArray(input.legs)) for (const leg of input.legs) {
+          if (leg.price != null && !priceWasSupplied(leg.price, lastUser)) delete leg.price;
+        }
+        const out = await runTool(st, block.name, input);
         if (block.name === "build_parlays") {
           // only parlays that clear the floor get a "put in slip" button
           for (const p of (out as Awaited<ReturnType<typeof buildParlays>>).parlays) {
@@ -206,7 +199,7 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
           proposals.push({ label: `${legs.length === 1 ? "This bet" : `This ${legs.length}-leg parlay`}`, legs });
         }
         const shown = stripSlip(out);
-        evidence.push(shown);
+        verified.push({ name: block.name, data: shown });
         results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(shown) });
       } catch (e) {
         results.push({ type: "tool_result", tool_use_id: block.id, content: (e as Error).message, is_error: true });

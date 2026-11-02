@@ -580,7 +580,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     meta = {"date": str(d.date()), "n_games": len(projections), "n_sims": n_sims, "data_through": str(latest.date()),
             "data_stale_days": stale_days,
             "odds_sources": ["the-odds-api"] if source == "oddsapi" else ["espn"] + (["espn props"] if prop_legs else []),
-            "n_prop_lines": len(prop_legs) // 2, "n_prop_lines_skipped": n_wrong,
+            "n_prop_lines": len({(leg.game_id, leg.player_id, leg.stat, leg.line) for leg, _ in prop_legs if leg.market == "player"}), "n_prop_lines_skipped": n_wrong,
             "prices_at": lines_at.isoformat(), "props_prices_at": props_at.isoformat(), "seed": seed,
             "n_games_priced": len(open_ids & set(sims)),
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,

@@ -1,3 +1,4 @@
+import { freshQuote } from "./market";
 import { american } from "./format";
 import { sameLeg, type Leg } from "./legs";
 import { americanToDecimal, decimalToAmerican, parseOdds } from "./odds";
@@ -39,7 +40,11 @@ export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
 
 /** The slate's priced row for exactly this leg (same side, line, stat, player), if any. */
 export function matchPick(picks: Pick[] | undefined, l: Leg): Pick | undefined {
-  return picks?.find((p) => sameLeg(p as unknown as Leg, l));
+  const p = picks?.find((p) => sameLeg(p as unknown as Leg, l));
+  const book = (l as SlipLeg).book;
+  if (!p || !book || book === p.book) return p;
+  const offer = p.extra?.offers.find((o) => o.book === book);
+  return offer ? { ...p, book, price: offer.price, quoted_at: offer.quoted_at, ev: offer.estimated_ev } : undefined;
 }
 
 /** What a leg is about, so the other side or another line of the same thing replaces it. */
@@ -78,6 +83,9 @@ export interface SlipPrice {
    * from different games: what that book pays for the parlay. Null otherwise. */
   bookParlay: number | null;
   sameGameGroups: number;
+  fairDecimal: number | null;
+  settlementKnown: boolean;
+  dependenceBounds: [number, number];
 }
 
 /**
@@ -91,6 +99,10 @@ export function priceSlip(
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
 ): SlipPrice {
+  if (legs.some((l) => l.market === "spread")) throw new Error("The app does not price spreads.");
+  if (!legs.length) throw new Error("An empty ticket cannot be priced.");
+  const runs = new Set(legs.map((l) => packs.get(l.game_id)?.run ?? null));
+  if (runs.size > 1) throw new Error("The simulations come from different model runs.");
   const byGame = new Map<string, number[]>();
   legs.forEach((l, i) => byGame.set(l.game_id, [...(byGame.get(l.game_id) ?? []), i]));
   const games: GamePrice[] = [];
@@ -107,6 +119,8 @@ export function priceSlip(
     const gl = idx.map((i) => legs[i]);
     const hints: MarketHint[] = gl.map((l) => {
       const pick = matchPick(picks.get(gid), l);
+      if (pick?.source_run && pick.source_run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
+      if (pick?.extra && !freshQuote(pick.quoted_at)) throw new Error("A source quote is stale. Refresh prices before pricing this ticket.");
       const own = parseOdds(l.priceText);
       return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
     });
@@ -126,34 +140,35 @@ export function priceSlip(
     pModel *= v.pJointModel;
     pPay *= v.pHit + v.pushPay;
   }
-  let dec = 1;
-  const books = new Set(legs.map((l) => l.book ?? null));
-  // The multiplied price stands only when one book prices every leg and every price is that
-  // book's price on the current slate (not a typed or out-of-date one).
-  const current = legs.every((l) => {
-    const p = matchPick(picks.get(l.game_id), l);
-    return !!p && !!l.book && p.book === l.book && parseOdds(l.priceText) === p.price;
-  });
-  let allPriced = legs.length > 0 && books.size === 1 && !books.has(null) && current;
-  for (const l of legs) {
-    const a = parseOdds(l.priceText);
-    if (a == null) {
-      allPriced = false;
-      break;
-    }
-    dec *= americanToDecimal(a);
-  }
   const sameGameGroups = games.filter((g) => g.idx.length > 1).length;
+  const pPush = Math.max(0, pNoLoss - pHit);
+  // A book can reprice/void an SGP or a boosted ticket differently when a leg
+  // pushes. Without subset ticket quotes/rules, no executable payout is known.
+  const settlementKnown = legs.length === 1 || games.every((g) => g.v.pPush === 0);
+  const fairDecimal = legs.length === 1
+    ? (pHit > 0 ? (1 - legPush[0]) / pHit : null)
+    : settlementKnown && pHit > 0 ? 1 / pHit : null;
+  if (!settlementKnown) pPay = NaN;
+  const ps = games.map((g) => g.v.pHit);
+  const dependenceBounds: [number, number] = [Math.max(0, ps.reduce((a, b) => a + b, 0) - ps.length + 1), Math.min(...ps)];
   return {
     games,
     legFair,
     legModel,
     legPush,
     pHit,
-    pPush: Math.max(0, pNoLoss - pHit),
+    pPush,
     pPay,
     pModel,
-    bookParlay: allPriced && legs.length > 1 && sameGameGroups === 0 ? Math.round(decimalToAmerican(dec)) : null,
+    bookParlay: null, // Single-leg quotes never establish an executable ticket quote.
+    fairDecimal, settlementKnown, dependenceBounds,
     sameGameGroups,
   };
+}
+
+/** EV only where the payout rule is known. A ticket quote is supplied explicitly. */
+export function ticketEV(v: SlipPrice, americanPrice: number, nLegs: number): number | null {
+  if (!Number.isFinite(americanPrice) || Math.abs(americanPrice) < 100 || !v.settlementKnown) return null;
+  const d = americanToDecimal(americanPrice);
+  return nLegs === 1 ? v.pHit*d + v.legPush[0] - 1 : v.pHit*d - 1;
 }

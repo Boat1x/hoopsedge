@@ -9,7 +9,7 @@ import { VenueLinks } from "@/components/VenueLinks";
 import { american, line as fmtLine, money, pct, signedPct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { americanToDecimal, decimalToAmerican, parseOdds, stakeFraction } from "@/lib/odds";
-import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
+import { priceSlip, ticketEV, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
 const NO_TEAMS = { home: "Home", away: "Away" };
 
@@ -52,9 +52,9 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
   const ageText = age < 1 ? "just now" : age < 60 ? `${age} min ago` : `${Math.floor(age / 60)} h ${age % 60} min ago`;
   return (
     <div className="provenance">
-      <p className={age > 60 ? "warn" : "hint"}>
+      <p className={age >= 20 ? "warn" : "hint"}>
         Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
-        {age > 60
+        {age >= 20
           ? "Prices move: type the price your book shows now and the verdict updates."
           : "Check the price at the book before you bet."}
       </p>
@@ -107,15 +107,15 @@ export default function GlobalSlip() {
   const single = legs.length === 1;
   const ticketPrice = single ? parseOdds(legs[0].priceText) : (parseOdds(ticketText) ?? v?.bookParlay ?? null);
   // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
-  const fair = v && v.pPay > 0 ? decimalToAmerican(1 / v.pPay) : NaN;
+  const fair = v?.fairDecimal != null ? decimalToAmerican(v.fairDecimal) : NaN;
   const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = v && Number.isFinite(dec) ? dec * v.pPay - 1 : null;
+  const ev = v && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
   // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
   const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
   // the worst price that still clears the floor
   const takeAt = v && v.pPay > 0 ? decimalToAmerican((1 + s.minEdge) / v.pPay) : NaN;
   const floorPct = `${Math.round(s.minEdge * 100)}%`;
-  const frac = v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, pushEq, s.kellyMult, legs.length > 1) : 0;
+  const frac = 0; // No stake advice without validated decision-time calibration.
   const suggested = Math.floor(frac * s.bankroll);
   const games = useMemo(() => {
     const order: string[] = [];
@@ -126,6 +126,7 @@ export default function GlobalSlip() {
   function submit() {
     setMsg(null);
     const stake = Number(stakeText.replace(/[$,\s]/g, ""));
+    if (!v) return setMsg({ ok: false, text: "The complete ticket must load before logging." });
     if (ticketPrice == null) return setMsg({ ok: false, text: "Enter the price your book is giving you first." });
     if (!(stake > 0)) return setMsg({ ok: false, text: "Enter how much you're staking." });
     startTransition(async () => {
@@ -304,15 +305,9 @@ export default function GlobalSlip() {
                       value={single ? legs[0].priceText : ticketText}
                       onChange={(e) => (single ? s.update(0, { priceText: e.target.value }) : setTicketText(e.target.value))}
                     />
-                    {!single && v.bookParlay != null && !ticketText && (
-                      <span className="hint">
-                        Using {american(v.bookParlay)}: {legs[0].book}&rsquo;s leg prices multiplied, which is how a book
-                        pays a parlay across games. Type the price your book shows if it differs.
-                      </span>
-                    )}
                     {!single && v.bookParlay == null && v.sameGameGroups === 0 && (
                       <span className="hint">
-                        The legs aren&rsquo;t all priced at one book, so there&rsquo;s no single price to assume. Type
+                        Individual leg prices do not establish a ticket quote. Type
                         the parlay price your book shows.
                       </span>
                     )}
@@ -320,26 +315,10 @@ export default function GlobalSlip() {
                       <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
                     )}
                   </label>
-                  {ev != null ? (
-                    <div className={`verdict ${ev >= s.minEdge ? "good" : ev > 0 ? "thin" : "bad"}`}>
-                      <strong>
-                        {ev >= s.minEdge ? "Worth it" : ev > 0 ? "Barely worth it" : "Not worth it"} at {american(ticketPrice)}
-                      </strong>
-                      <span>
-                        Expected return {signedPct(ev)} per dollar.{" "}
-                        {ev > 0
-                          ? suggested >= 1
-                            ? `Kelly says ${money(suggested)} (${pct(frac, 1)} of your ${money(s.bankroll)}).`
-                            : "Too thin to stake at your bankroll."
-                          : `Needs ${american(takeAt)} or better to clear the ${floorPct} floor.`}
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="hint">
-                      Clears the {floorPct} floor at {american(takeAt)} or better (fair is {american(fair)}).
-                    </p>
-                  )}
-
+                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at your entered price. ` : "Enter the ticket price for an estimated return. "}
+                    Live calibration is unvalidated. No recommended stake.</p>
+                  {!v.settlementKnown && <p className="warn">A leg may push or void. Payout and EV require the book&rsquo;s settlement rules or remaining-ticket quotes.</p>}
+                  {v.games.length > 1 && <p className="hint">Across-game estimate assumes conditional independence. Possible joint chance allowing unknown shared dependence: {v.dependenceBounds.map((p) => pct(p, 1)).join(" to ")}. These are mathematical bounds, not a confidence interval.</p>}
                   <Provenance s={s} />
 
                   <VenueLinks legs={legs} bookLinks={s.bookLinks} />

@@ -225,6 +225,10 @@ def slate_payload(date: str) -> dict:
                                         if isinstance(r.get("extra"), str) and r["extra"]}
     for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books"):
         slate["meta"][key] = meta.get(key)
+    inputs = d / "run_inputs.json"
+    if inputs.exists():
+        # Also retained in the immutable runs ledger; not only an expiring CI artifact.
+        slate["meta"]["decision_inputs"] = json.loads(inputs.read_text())
     # the run's ledger entry: when the prices were taken and how the run can be reproduced
     ledger = {"prices_at": _iso_or_none(meta.get("prices_at")), "seed": meta.get("seed"),
               "n_candidates": len(pick_rows)}
@@ -345,17 +349,14 @@ def combine(results: list[int | None]) -> int | None:
     return 1
 
 
-def bet_payout(result: int, price: int, stake: float, legs: list[dict], leg_results: list[int]) -> float:
+def bet_payout(result: int, price: int, stake: float, legs: list[dict], leg_results: list[int]) -> float | None:
     if result == -1:
         return 0.0
     if result == 0:
         return round(float(stake), 2)
     dec = float(american_to_decimal(price))
-    # a pushed leg drops out of a parlay: take its price back out of the payout
-    for L, r in zip(legs, leg_results):
-        if r == 0 and len(legs) > 1:
-            lp = L.get("price")
-            dec /= float(american_to_decimal(lp)) if lp not in (None, 0) else 1.0 / 0.5238
+    if len(legs) > 1 and any(r == 0 for r in leg_results):
+        return None  # needs bookmaker settlement; never assume -110 or SGP repricing
     return round(float(stake) * max(dec, 1.0), 2)
 
 
@@ -403,7 +404,10 @@ def settle_remote(before: str | None = None, ingest: Ingest | None = None) -> di
             pcs = [p_close(L, closing) for L in legs]
             if all(pc is not None for pc in pcs):
                 clv = round(float(np.prod(pcs)) * float(american_to_decimal(b["price"])) - 1.0, 4)
-        bets_out.append({"id": b["id"], "result": r, "payout": bet_payout(r, b["price"], b["stake"], legs, lr),
+        payout = bet_payout(r, b["price"], b["stake"], legs, lr)
+        if payout is None:
+            continue  # leave it pending for manual bookmaker settlement
+        bets_out.append({"id": b["id"], "result": r, "payout": payout,
                          "clv": clv})
 
     res = ingest.call("settle", picks=picks_out, parlays=parlays_out, bets=bets_out)

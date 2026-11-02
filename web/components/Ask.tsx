@@ -119,14 +119,13 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       <div className="section-head">
         <h2 id="build-h">Build parlays</h2>
         <p>
-          Searches tonight&rsquo;s priced legs for the combinations with the best expected return, pricing same-game
-          legs together from the simulations. Every parlay is at one book, and only ones that clear the edge floor are
-          recommended.
+          Explore combinations of current lines using joint simulations within each game.
+          These are research estimates. No qualifying bets are recommended without validated live calibration and an actual ticket quote.
         </p>
       </div>
       <div className="build-form">
         <Choice label="Legs" value={String(legsN)} options={["2", "3", "4"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
-        <Choice label="Price" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
+        <Choice label="Model fair price" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
         <Choice label="Bets" value={kind} options={KINDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setKind(v as typeof kind)} />
         <Choice
           label="Same game"
@@ -148,8 +147,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           {out.mode !== "only" &&
             (out.parlays.length === 0 ? (
               <p className="note">
-                No parlay across games clears the edge floor tonight. Try a wider price range, fewer legs or more kinds of
-                bets.
+                No qualifying bets. Live calibration and complete-ticket quotes are not yet verified.
               </p>
             ) : (
               out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
@@ -164,11 +162,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           )}
           {out.same_game.length > 0 && (
             <>
-              <h3 className="built-sub">Same game: check your book&rsquo;s price</h3>
+              <h3 className="built-sub">Tickets to research</h3>
               <p className="hint">
-                Books price same-game parlays their own way and the app doesn&rsquo;t have that price, so these aren&rsquo;t
-                recommendations. Put one in the slip, type the price your book shows, and the slip tells you if it&rsquo;s
-                worth it.
+                Confirm the complete ticket at one venue. Enter its quoted price in the slip to compare it with the model estimate. These are not recommendations.
               </p>
               {out.same_game.map((p) => (
                 <SameGameCard key={`s${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
@@ -176,7 +172,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
             </>
           )}
           {out.mode === "only" && out.same_game.length === 0 && (
-            <p className="note">No same-game legs worth checking fit those settings tonight.</p>
+            <p className="note">No research candidates fit those settings.</p>
           )}
           <p className="hint">{out.note}</p>
         </div>
@@ -227,7 +223,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
     <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className="built-card miss">
       <span className="hint">
-        {p.legs.length} legs, same game, at {p.book}
+        {p.legs.length} legs to research at {p.book}
       </span>
       <ol>
         {p.legs.map((l) => (
@@ -242,7 +238,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
           fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
-          worth it at <b>{american(p.clears_floor_at_or_better)}</b> or better
+          No verified ticket quote · no recommended stake
         </span>
       </div>
       {canLoad && (
