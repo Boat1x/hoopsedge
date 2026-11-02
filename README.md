@@ -162,6 +162,16 @@ Not used, on purpose: NBA.com data (its terms bar use "in connection with any
 gambling activity"), Basketball-Reference (its terms bar machine-learning use)
 and Rotowire.
 
+**Open issue: ESPN's terms.** ESPN is covered by Disney's terms of use (updated
+May 24, 2024), which license the sites for "personal, noncommercial use only"
+and bar access "using a robot, spider, script, or other automated means,"
+including data mining and building any data set or database (section 2.B(x)),
+with no exception for personal projects. The app reads ESPN's feeds
+automatically: box scores (through sportsdataverse, which redistributes ESPN
+data), lines, props and injuries. Licensed replacements: The Odds API for odds
+and props (a commercial API sold for this use), and Sportradar (the NBA's
+official data partner, by contract) for box scores, play-by-play and injuries.
+
 ## The model, briefly
 
 * **Player ratings.** Team offensive rating in a game = minutes-weighted sum of
@@ -274,8 +284,8 @@ and 6:45 PM ET, after the open and sharper than it, so expect smaller edges
 live than in the backtest. Prices at those times aren't in the free data. The
 Odds API has them (5-minute snapshots, props since May 2023), and historical
 access comes with the $30 plan, but at 10 credits per market per snapshot one
-season of six prop markets at two run times is about 150,000 credits: a month
-of the bigger plan, or a sample of games on the small one.
+season of five prop markets at two run times is about 125,000 credits: a month
+of the $119 plan (5M credits), or a sample of games on the $59 plan (100K).
 
 Sample sizes: a flat-bet ROI at about even money has a 95% range of roughly
 +/-6 points after 1,000 independent bets and +/-3 after 4,000, and props on the
