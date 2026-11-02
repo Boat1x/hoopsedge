@@ -9,7 +9,10 @@ import { join } from "node:path";
 
 import type { Bet, Game, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
 
-const FIX = join(process.cwd(), "fixtures");
+// Test fixtures use the same page/data path. This module is selected only by
+// local DEMO mode; env.ts and proxy.ts explicitly refuse it on Vercel.
+const FIX = !process.env.VERCEL && process.env.HOOPSEDGE_UI_FIXTURE === "1"
+  ? join(process.cwd(), "tests", "generated") : join(process.cwd(), "fixtures");
 
 interface Payload {
   slate: Omit<Slate, "run_at">;

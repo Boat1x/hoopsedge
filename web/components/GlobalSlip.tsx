@@ -6,6 +6,7 @@ import { useSlip } from "@/components/SlipProvider";
 import { TicketAnalysis } from "@/components/TicketAnalysis";
 import { american, line as fmtLine, pct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
+import { quoteTime } from "@/lib/market";
 import { decimalToAmerican } from "@/lib/odds";
 import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
@@ -68,6 +69,26 @@ export default function GlobalSlip() {
   const s = useSlip();
   const { legs } = s;
   const panel = useRef<HTMLElement>(null);
+  const visible = legs.length > 0 || s.open;
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const bottom = parseFloat(style.bottom) || 0;
+      const clearance = style.position === "fixed" && !el.classList.contains("open") ? el.getBoundingClientRect().height + bottom + 24 : 0;
+      document.documentElement.style.setProperty("--slip-clearance", `${Math.ceil(clearance)}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      document.documentElement.style.removeProperty("--slip-clearance");
+    };
+  }, [visible]);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1099px)");
@@ -234,6 +255,7 @@ export default function GlobalSlip() {
                                 />
                               </label>
                               {l.book && l.priceText && <span className="hint">{l.book}</span>}
+                              {l.book && l.quoted_at && <span className="hint">Quote: {quoteTime(l.quoted_at)}</span>}
                               {l.moved && (
                                 <span className="hint warn-text">
                                   {l.moved.to
