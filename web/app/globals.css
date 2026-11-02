@@ -1620,6 +1620,10 @@ main.with-slip {
 .back:hover {
   color: var(--ink);
 }
+
+.turn.assistant .bubble { white-space: normal; }
+.bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
+.bubble ul, .bubble ol { padding-left: 1.4rem; }
 /* Exact-line sportsbook comparison remains scrollable on narrow screens. */
 .quote-comparison { border-bottom: 1px solid #343434; padding: 14px 0; min-width: 0; }
 .quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }

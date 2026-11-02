@@ -52,7 +52,7 @@ pytest
 | Board | Tonight's games on an LED board: the model's projected score, total and win chance in amber, the book's line in white, who's out |
 | Game | Game lines, then every player and stat with DraftKings' line and prices where it posts one (the model's fair line where it doesn't), the blended over chance and the better side's edge; sort by edge |
 | Picks | Bets that clear the 2% edge floor, the model's parlays (one tap loads them into the slip), and the slate's best-priced lines |
-| Ask | Parlay builder (legs, price range, props or game lines, same game or not; one book per parlay; only parlays that clear the floor are recommended), plus a chat that answers only with the app's numbers: every odds or percentage in a reply is checked against that answer's tool results, and anything unmatched is sent back once, then marked unverified (needs `ANTHROPIC_API_KEY`) |
+| Ask | Team-scoped parlay search with exact leg counts and stake/return or profit targets. Team aliases resolve to current simulation rosters. Payout filters match full-ticket sportsbook quotes only. Numeric chat replies are rendered from typed calculations, never accepted by matching an LLM number against unrelated values. Markdown is rendered safely. General conversation needs `ANTHROPIC_API_KEY`; deterministic requests do not. |
 | Bets | Your record, profit, ROI and closing-line value; the group leaderboard |
 | You | Bankroll and Kelly fraction, groups and their invite links |
 
@@ -83,19 +83,23 @@ How the slip prices a ticket:
   server's when the phone runs slow.
 * A void or push drops that leg and the rest pays, so the fair price, EV and
   stake count it at the remaining legs' price, not as a refund of the ticket.
-* The parlay price is assumed only when one book prices every leg, each at that
-  book's current price, and the legs are in different games (the book then pays
-  its leg prices multiplied). Otherwise you type the price your book shows:
-  best prices from two books aren't one ticket. Same-game parlays are never
-  priced for you, since books set them their own way: the app says the worst
-  price that's still worth it and you check the book's.
-* When a new run moves a leg's price, or its book stops offering the line, the
-  slip updates the leg and says what changed. Everything the slip loaded is
-  tied to the run it came from: a newer run reloads it, a simulation file from
-  any other run (or with no run stamp) is refused, and so are prices published
-  after the page loaded. The chat and builder apply the same run check.
-* Prices are as of the run that captured them. The slip shows when that was,
-  turns red after an hour, and names the model version and box-score cutoff.
+* A product of single-leg prices is never a verified parlay quote, even at one
+  book. Typed prices are user-reported and may be logged, but do not unlock
+  executable parlay EV or Kelly recommendations. No full-ticket sportsbook
+  quote adapter is currently connected, so the production builder returns
+  candidates with joint simulation estimates and clearly reports that no
+  qualifying quoted ticket can be verified. A future server-side adapter must
+  provide exact legs, book, quote ID, run, freshness/expiry and settlement rules.
+* "Knicks parlay" restricts props to Knicks athlete IDs in the current game/run
+  simulation. "Knicks game parlay" explicitly permits both teams. Unknown
+  affiliations, mismatched simulation games/runs and spreads are excluded.
+* "$5 to $500" means $500 total return ($495 profit), decimal 100.0 / +9900.
+  "$5 to win $500" means $500 profit ($505 total), decimal 101.0 / +10000.
+  Neither a target nor model fair odds is evidence of a sportsbook payout.
+* Search reads all eligible current market rows, including longshots and legs
+  below the EV floor. It checks all available full-ticket quotes against those
+  rows. Unquoted candidate exploration is bounded and labeled as incomplete
+  when capped; it is not proof that no sportsbook could offer a ticket.
 
 Two independent audits on Nov 2, 2026 tried to break these rules with
 concrete inputs. The first found nine failures, among them same-game parlays

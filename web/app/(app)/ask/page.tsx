@@ -22,8 +22,8 @@ export default async function AskPage() {
       <div className="page-head">
         <h1>Ask</h1>
         <p className="sub">
-          {slateDay(slate.slate_date)}. Build parlays from the model&rsquo;s prices, or ask about any bet. Nothing here
-          is a guess: every number comes from the simulations and the book&rsquo;s prices.
+          {slateDay(slate.slate_date)}. Search current markets or ask about a ticket. Probabilities are model estimates;
+          executable payouts require a verified sportsbook quote for the whole ticket.
         </p>
       </div>
       <Ask chatEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />

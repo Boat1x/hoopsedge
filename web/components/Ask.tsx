@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import { NBA_TEAMS } from "@/lib/teams";
+import { payoutTarget } from "@/lib/assistant/intent";
+import { targetSummary } from "@/lib/assistant/responses";
 
 import { HideIfStarted } from "@/components/HideIfStarted";
+import { ChatMessage } from "@/components/ChatMessage";
 import { useMaybeSlip } from "@/components/SlipProvider";
 import type { BuiltParlay, SameGameCandidate } from "@/lib/assistant/tools";
 import { american, pct, signedPct } from "@/lib/format";
@@ -11,8 +16,9 @@ import type { SlipLeg } from "@/lib/slip";
 interface BuildResult {
   parlays: BuiltParlay[];
   near_misses: BuiltParlay[];
-  same_game: SameGameCandidate[];
+  candidates: SameGameCandidate[];
   note: string;
+  targetSummary: string | null;
   /** the same-game setting the search ran with */
   mode: "any" | "only" | "never";
 }
@@ -49,8 +55,9 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
   return (
     <div className="ask">
       <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
+      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
       <Chat
-        enabled={chatEnabled}
+        enabled={true}
         slip={slip?.legs ?? []}
         onLoad={(legs) => loadIntoSlip(slip, legs)}
         canLoad={slip != null}
@@ -75,6 +82,11 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   const [odds, setOdds] = useState<(typeof ODDS)[number]["key"]>("any");
   const [kind, setKind] = useState<(typeof KINDS)[number]["key"]>("all");
   const [sameGame, setSameGame] = useState<"any" | "only" | "never">("any");
+  const [team, setTeam] = useState("");
+  const [scope, setScope] = useState<"team_players" | "game">("team_players");
+  const [stake, setStake] = useState("");
+  const [amount, setAmount] = useState("");
+  const [returnKind, setReturnKind] = useState<"total_return" | "profit">("total_return");
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<BuildResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -95,6 +107,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           odds_max: o.max,
           markets: k.markets,
           same_game: sameGame,
+          team: team || undefined,
+          scope,
+          target: stake || amount ? payoutTarget(Number(stake), Number(amount), returnKind) : undefined,
           count: 5,
         }),
       });
@@ -103,8 +118,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       setOut({
         parlays: j.parlays ?? [],
         near_misses: j.near_misses ?? [],
-        same_game: j.same_game_to_check ?? [],
+        candidates: j.target ? [] : j.candidates ?? [],
         note: j.note ?? "",
+        targetSummary: j.target ? targetSummary(j.target) : null,
         mode: sameGame,
       });
     } catch (e) {
@@ -119,13 +135,23 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       <div className="section-head">
         <h2 id="build-h">Build parlays</h2>
         <p>
-          Explore combinations of current lines using joint simulations within each game.
-          These are research estimates. No qualifying bets are recommended without validated live calibration and an actual ticket quote.
+          Search current markets by team, leg count and payout target. Joint probabilities come from the simulations.
+          A current sportsbook quote for the entire ticket is required to verify a payout. Recommendations also require validated live calibration.
         </p>
       </div>
       <div className="build-form">
-        <Choice label="Legs" value={String(legsN)} options={["2", "3", "4"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
-        <Choice label="Model fair price" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
+        <label className="field">Team
+          <select value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">All teams</option>
+            {NBA_TEAMS.map(([abbr, name]) => <option key={abbr} value={abbr}>{name}</option>)}
+          </select>
+        </label>
+        {team && <Choice label="Team scope" value={scope} options={[{key: "team_players", label: "This team's players"}, {key: "game", label: "Both teams in the game"}]} onChange={(v) => setScope(v as typeof scope)} />}
+        <label className="field">Stake ($)<input type="number" min="0.01" step="0.01" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
+        <label className="field">Desired amount ($)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <Choice label="Amount means" value={returnKind} options={[{key: "total_return", label: "Total return (includes stake)"}, {key: "profit", label: "Profit (excludes stake)"}]} onChange={(v) => setReturnKind(v as typeof returnKind)} />
+        <Choice label="Legs" value={String(legsN)} options={["2", "3", "4", "5", "6"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
+        <Choice label="Sportsbook payout odds" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
         <Choice label="Bets" value={kind} options={KINDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setKind(v as typeof kind)} />
         <Choice
           label="Same game"
@@ -144,35 +170,36 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       {err && <p className="error">{err}</p>}
       {out && (
         <div className="built">
-          {out.mode !== "only" &&
-            (out.parlays.length === 0 ? (
+          {out.targetSummary && <ReactMarkdown>{out.targetSummary}</ReactMarkdown>}
+          {out.parlays.length === 0 ? (
               <p className="note">
-                No qualifying bets. Live calibration and complete-ticket quotes are not yet verified.
+                No recommended ticket is available for these constraints.
               </p>
             ) : (
               out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
-            ))}
+            )}
           {out.near_misses.length > 0 && (
             <>
-              <h3 className="built-sub">Closest that don&rsquo;t clear the floor (not recommended)</h3>
+              <h3 className="built-sub">Verified quotes without a recommendation</h3>
               {out.near_misses.map((p) => (
                 <BuiltCard key={`m${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
               ))}
             </>
           )}
-          {out.same_game.length > 0 && (
+          {out.candidates.length > 0 && (
             <>
-              <h3 className="built-sub">Tickets to research</h3>
+              <h3 className="built-sub">Candidates requiring a full-ticket quote</h3>
               <p className="hint">
-                Confirm the complete ticket at one venue. Enter its quoted price in the slip to compare it with the model estimate. These are not recommendations.
+                Books price same-game parlays their own way and the app doesn&rsquo;t have that price, so these aren&rsquo;t
+                recommendations. Typed prices are unverified; no executable EV or stake is shown for an unverified ticket.
               </p>
-              {out.same_game.map((p) => (
+              {out.candidates.map((p) => (
                 <SameGameCard key={`s${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
               ))}
             </>
           )}
-          {out.mode === "only" && out.same_game.length === 0 && (
-            <p className="note">No research candidates fit those settings.</p>
+          {out.mode === "only" && out.candidates.length === 0 && out.parlays.length === 0 && out.near_misses.length === 0 && (
+            <p className="note">No verified ticket matches these settings.</p>
           )}
           <p className="hint">{out.note}</p>
         </div>
@@ -201,12 +228,12 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
           fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
-          book pays <b>{american(p.book_price)}</b>
+          verified quote <b>{american(p.book_price)}</b>
         </span>
         <span className={p.ev_per_dollar > 0 ? "pos" : "neg"}>EV {signedPct(p.ev_per_dollar)}</span>
       </div>
       {!p.recommended && (
-        <p className="hint">Not recommended: needs {american(p.clears_floor_at_or_better)} or better to clear the floor.</p>
+        <p className="hint">No recommendation: calibration or edge requirements have not been met.</p>
       )}
       {canLoad && (
         <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
@@ -223,7 +250,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
     <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className="built-card miss">
       <span className="hint">
-        {p.legs.length} legs to research at {p.book}
+        {p.legs.length} legs, {p.same_game ? "same game" : "across games"}, {p.book} markets — candidate only
       </span>
       <ol>
         {p.legs.map((l) => (
@@ -238,7 +265,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
           fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
-          No verified ticket quote · no recommended stake
+          full-ticket price unavailable
         </span>
       </div>
       {canLoad && (
@@ -278,7 +305,7 @@ function Choice({
 
 // ------------------------------------------------------------------ chat
 
-const STORE = "hoopsedge:chat:v1";
+const STORE = "hoopsedge:chat:v2";
 
 function Chat({
   enabled,
@@ -374,7 +401,7 @@ function Chat({
             )}
             {turns.map((t, i) => (
               <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
-                <div className="bubble">{t.content}</div>
+                <div className="bubble">{t.role === "assistant" ? <ChatMessage content={t.content} /> : t.content}</div>
                 {canLoad &&
                   t.proposals?.slice(0, 5).map((p, k) =>
                     closed(p.legs) ? (

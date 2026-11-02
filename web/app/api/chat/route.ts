@@ -9,9 +9,6 @@ import type { SlipLeg } from "@/lib/slip";
 export const maxDuration = 120;
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "Chat isn't switched on yet: the app needs an Anthropic API key (ANTHROPIC_API_KEY)." }, { status: 503 });
-  }
   const viewer = DEMO ? null : await getViewer();
   if (!DEMO && (!viewer || viewer.groups.length === 0)) return Response.json({ error: "Join a group first." }, { status: 401 });
   let slate;
