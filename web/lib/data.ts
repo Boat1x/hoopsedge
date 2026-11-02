@@ -46,30 +46,38 @@ export async function requireViewer(): Promise<Viewer> {
   return v;
 }
 
+/** A failed query is an error, never "no rows": empty results would get priced as if the slate had nothing. */
+function fail(what: string, error: { message?: string } | null): never {
+  throw new Error(`Couldn't load ${what}${error?.message ? `: ${error.message}` : ""}.`);
+}
+
 export const getLatestSlate = cache(async (): Promise<Slate | null> => {
   if (DEMO) return demo.slate();
   const sb = await supabaseServer();
-  const { data } = await sb.from("slates").select("*").order("slate_date", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await sb.from("slates").select("*").order("slate_date", { ascending: false }).limit(1).maybeSingle();
+  if (error) fail("the slate", error);
   return (data as unknown as Slate) ?? null;
 });
 
 export const getSlate = cache(async (date: string): Promise<Slate | null> => {
   if (DEMO) return demo.slate().slate_date === date ? demo.slate() : null;
   const sb = await supabaseServer();
-  const { data } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
+  const { data, error } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
+  if (error) fail("the slate", error);
   return (data as unknown as Slate) ?? null;
 });
 
 export const getGames = cache(async (date: string): Promise<Game[]> => {
   if (DEMO) return demo.games();
   const sb = await supabaseServer();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("games")
     .select("*")
     .eq("slate_date", date)
     .eq("is_current", true)
     .order("start_utc", { ascending: true })
     .order("game_id", { ascending: true });
+  if (error) fail("tonight's games", error);
   return (data ?? []).map(numericGame);
 });
 
@@ -80,13 +88,14 @@ export async function getGame(date: string, gameId: string): Promise<Game | null
 export async function getProjections(date: string, gameId: string): Promise<Projection[]> {
   if (DEMO) return demo.projections(gameId);
   const sb = await supabaseServer();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("player_projections")
     .select("game_id, athlete_id, player, team, minutes, status_note, proj")
     .eq("slate_date", date)
     .eq("game_id", gameId)
     .eq("is_current", true)
     .order("minutes", { ascending: false });
+  if (error) fail("projections", error);
   return (data ?? []).map((p) => ({ ...p, minutes: p.minutes == null ? null : Number(p.minutes) })) as unknown as Projection[];
 }
 
@@ -119,7 +128,8 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
     if (q.games) req = req.in("game_id", q.games);
     if (q.onlyPicks) req = req.eq("is_pick", true);
     if (q.markets) req = req.in("market", [...q.markets]);
-    const { data } = await req.order("ev", { ascending: false }).order("id", { ascending: true }).range(from, to);
+    const { data, error } = await req.order("ev", { ascending: false }).order("id", { ascending: true }).range(from, to);
+    if (error) fail("tonight's prices", error);
     const rows = (data ?? []) as Pick[];
     out.push(...rows);
     if (rows.length < to - from + 1) break;
@@ -146,12 +156,13 @@ export async function getTopPicks(date: string, markets: readonly string[] | nul
 export async function getParlays(date: string): Promise<Parlay[]> {
   if (DEMO) return demo.parlays().filter((p) => !p.legs.some((l) => l.market === "spread"));
   const sb = await supabaseServer();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("parlays")
     .select("id, same_game, game_id, legs, p_hit, correlation_lift, fair_american, offered_american, ev, stake_frac")
     .eq("slate_date", date)
     .eq("is_current", true)
     .order("p_hit", { ascending: false });
+  if (error) fail("the model's parlays", error);
   const noSpread = (legs: unknown) => !(legs as { market?: string }[] | null)?.some((l) => l.market === "spread");
   return (data ?? []).filter((p) => noSpread(p.legs)).map((p) => ({
     ...p,
@@ -166,12 +177,13 @@ export async function getParlays(date: string): Promise<Parlay[]> {
 export async function getMyBets(userId: string): Promise<Bet[]> {
   if (DEMO) return demo.bets();
   const sb = await supabaseServer();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("bets")
     .select("*")
     .eq("user_id", userId)
     .order("placed_at", { ascending: false })
     .limit(200);
+  if (error) fail("your bets", error);
   return (data ?? []).map((b) => ({
     ...b,
     stake: Number(b.stake),
@@ -202,7 +214,8 @@ export async function getSimPack(date: string, gameId: string): Promise<Uint8Arr
   if (DEMO) return demo.simPack(gameId);
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("get_sim_pack", { p_date: date, p_game: gameId });
-  if (error || !data) return null;
+  if (error) fail("the simulations", error);
+  if (!data) return null;
   return new Uint8Array(Buffer.from(String(data).replace(/\s+/g, ""), "base64"));
 }
 

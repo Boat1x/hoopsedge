@@ -241,6 +241,13 @@ export default function GlobalSlip() {
                                 />
                               </label>
                               {l.book && l.priceText && <span className="hint">{l.book}</span>}
+                              {l.moved && (
+                                <span className="hint warn-text">
+                                  {l.moved.to
+                                    ? `moved from ${l.moved.from}${l.moved.book && l.moved.book !== l.book ? ` at ${l.moved.book}` : ""}`
+                                    : `${l.moved.book ?? "The book"}'s ${l.moved.from} isn't on the latest run`}
+                                </span>
+                              )}
                               {v && Number.isFinite(v.legFair[i]) && (
                                 <span>
                                   wins {pct(v.legFair[i], 1)}

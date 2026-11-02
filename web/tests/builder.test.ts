@@ -9,9 +9,10 @@ import type { Pick } from "@/lib/types";
 // The builder reads the slate through lib/data; feed it fixture games and picks.
 const fx = vi.hoisted(() => ({
   picks: [] as unknown[],
+  // tips well ahead: a game with no tip time can't be priced at all
   games: [
-    { game_id: "401909907", home_abbr: "AAA", away_abbr: "BBB", start_utc: null as string | null },
-    { game_id: "401909908", home_abbr: "CCC", away_abbr: "DDD", start_utc: null as string | null },
+    { game_id: "401909907", home_abbr: "AAA", away_abbr: "BBB", start_utc: "2099-01-01T00:00:00Z" as string | null },
+    { game_id: "401909908", home_abbr: "CCC", away_abbr: "DDD", start_utc: "2099-01-01T00:30:00Z" as string | null },
   ],
 }));
 vi.mock("server-only", () => ({}));
@@ -75,14 +76,17 @@ describe("parlay builder", () => {
     ];
   });
 
-  it("same game only keeps every leg in one game", async () => {
+  it("same game only keeps every leg in one game, and never prices the ticket", async () => {
     const out = await buildParlays(new ToolState(env), { legs_min: 2, legs_max: 3, same_game: "only", count: 10 });
-    for (const p of [...out.parlays, ...out.near_misses]) {
+    expect(out.parlays).toHaveLength(0);
+    expect(out.near_misses).toHaveLength(0);
+    expect(out.same_game_to_check.length).toBeGreaterThan(0);
+    for (const p of out.same_game_to_check) {
       expect(new Set(p.slip_legs.map((l) => l.game_id)).size).toBe(1);
-      expect(p.same_game).toBe(true);
-      expect(p.price_is_estimate).toBe(true);
+      expect(p.needs_quote).toBe(true);
+      expect(p).not.toHaveProperty("ev_per_dollar");
+      expect(p).not.toHaveProperty("book_price");
     }
-    expect(out.parlays.length + out.near_misses.length).toBeGreaterThan(0);
   });
 
   it("different games never shares a game", async () => {
@@ -95,7 +99,7 @@ describe("parlay builder", () => {
 
   it("never mixes books in one parlay", async () => {
     const out = await buildParlays(new ToolState(env), { legs_min: 2, legs_max: 3, same_game: "any", count: 10 });
-    const all = [...out.parlays, ...out.near_misses];
+    const all = [...out.parlays, ...out.near_misses, ...out.same_game_to_check];
     expect(all.length).toBeGreaterThan(0);
     for (const p of all) expect(new Set(p.slip_legs.map((l) => l.book)).size).toBe(1);
     // the FanDuel leg has no FanDuel partner, so it's in nothing
@@ -112,23 +116,37 @@ describe("parlay builder", () => {
       expect(p.ev_per_dollar).toBeLessThan(0.02);
       expect(p.recommended).toBe(false);
     }
-    // across games the book pays its leg prices multiplied, so that price is exact
-    const cross = out.parlays.find((p) => !p.same_game);
-    expect(cross?.price_is_estimate).toBe(false);
+    // only parlays across games get a price: the book pays its leg prices multiplied
+    for (const p of [...out.parlays, ...out.near_misses]) {
+      const g = p.slip_legs.map((l) => l.game_id);
+      expect(new Set(g).size).toBe(g.length);
+    }
   });
 
   it("leaves out games that have started, and won't price them", async () => {
     fx.games[1].start_utc = new Date(Date.now() - 60_000).toISOString();
     try {
       const out = await buildParlays(new ToolState(env), { legs_min: 2, legs_max: 3, same_game: "any", count: 10 });
-      for (const p of [...out.parlays, ...out.near_misses]) {
+      for (const p of [...out.parlays, ...out.near_misses, ...out.same_game_to_check]) {
         expect(p.slip_legs.some((l) => l.game_id === G2)).toBe(false);
       }
       const g2 = (fx.picks as Pick[]).find((p) => p.game_id === G2)!;
       const leg = { ...legFromPick(g2), teams: { home: "CCC", away: "DDD" } };
       await expect(priceLegs(new ToolState(env), [leg])).rejects.toThrow(/has started/);
     } finally {
-      fx.games[1].start_utc = null;
+      fx.games[1].start_utc = "2099-01-01T00:30:00Z";
+    }
+  });
+
+  it("treats a game with no tip time as unpriceable", async () => {
+    fx.games[1].start_utc = null;
+    try {
+      const out = await buildParlays(new ToolState(env), { legs_min: 2, legs_max: 3, same_game: "any", count: 10 });
+      for (const p of [...out.parlays, ...out.near_misses, ...out.same_game_to_check]) {
+        expect(p.slip_legs.some((l) => l.game_id === G2)).toBe(false);
+      }
+    } finally {
+      fx.games[1].start_utc = "2099-01-01T00:30:00Z";
     }
   });
 

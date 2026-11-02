@@ -455,7 +455,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         api = OddsAPI()
         api.events()                    # free: sets the credit baseline from the response headers
     credits_before = api.quota.used if api is not None else None
-    latest = pg.loc[pg["status"] == "played", "date"].max()
+    # the model only learns from games before the slate date, so that's the cutoff to report
+    # (an afternoon game already final when an evening run starts doesn't count)
+    latest = pg.loc[(pg["status"] == "played") & (pg["date"] < d), "date"].max()
     stale_days = int((d - latest).days)
 
     inj = injury_table()
@@ -506,7 +508,8 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                                 float(ar["team_b2b"].iloc[0] or 0), n_sims, rng, adj=adj)
         res = simulate(gi, params, n_sims, rng)
         sims[g.game_id] = res
-        (out_dir / "sims" / f"{g.game_id}.bin.gz").write_bytes(simpack.encode(res, g.home_abbr, g.away_abbr))
+        (out_dir / "sims" / f"{g.game_id}.bin.gz").write_bytes(
+            simpack.encode(res, g.home_abbr, g.away_abbr, run=lines_at.isoformat()))
         m, t = res.margin, res.total
         bl = book_line.loc[g.game_id] if g.game_id in book_line.index else None
 

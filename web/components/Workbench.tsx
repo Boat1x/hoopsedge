@@ -66,6 +66,7 @@ export default function Workbench(props: Props) {
         onAdd={add}
         inSlip={inSlip}
         disabled={!live || tipped}
+        tipped={tipped || !live}
         gameId={game.game_id}
       />
     </div>
@@ -183,6 +184,7 @@ function PropsTable({
   onAdd,
   inSlip,
   disabled,
+  tipped,
   gameId,
 }: {
   projections: Projection[];
@@ -192,6 +194,8 @@ function PropsTable({
   onAdd: (l: Leg) => void;
   inSlip: (l: Leg) => boolean;
   disabled: boolean;
+  /** the game has started: its pregame edges no longer mean anything, so none are shown */
+  tipped: boolean;
   gameId: string;
 }) {
   const [stat, setStat] = useState("pts");
@@ -211,7 +215,7 @@ function PropsTable({
   const rows = projections
     .filter((p) => p.proj[stat])
     .filter((p) => showAll || (p.minutes ?? 0) >= 10 || lines.has(`${p.athlete_id}:${stat}`))
-    .sort((a, b) => (byEdge ? edgeOf(b) - edgeOf(a) : 0) || (b.minutes ?? 0) - (a.minutes ?? 0));
+    .sort((a, b) => (byEdge && !tipped ? edgeOf(b) - edgeOf(a) : 0) || (b.minutes ?? 0) - (a.minutes ?? 0));
   const hidden = projections.filter((p) => (p.minutes ?? 0) < 10 && !lines.has(`${p.athlete_id}:${stat}`)).length;
   const posted = projections.filter((p) => lines.has(`${p.athlete_id}:${stat}`)).length;
   const bookName = books.length === 1 ? books[0] : "the book";
@@ -240,7 +244,7 @@ function PropsTable({
           </button>
         ))}
       </div>
-      {posted > 0 && (
+      {posted > 0 && !tipped && (
         <div className="chip-row" role="group" aria-label="Order">
           <button type="button" className="chip" aria-pressed={!byEdge} onClick={() => setByEdge(false)}>
             Most minutes first
@@ -271,7 +275,7 @@ function PropsTable({
               const b = lines.get(`${p.athlete_id}:${stat}`);
               const at = b ? b.line : fair;
               const pOver = b ? (b.over?.p_fair ?? null) : pOverFair;
-              const side = b ? bestSide(b) : undefined;
+              const side = b && !tipped ? bestSide(b) : undefined;
               const edge = side?.ev ?? null;
               const strong = edge != null && edge >= minEdge;
               const simulated = !pack || inPack.has(p.athlete_id);

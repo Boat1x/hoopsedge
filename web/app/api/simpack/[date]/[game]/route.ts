@@ -10,8 +10,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ date: string; 
     return Response.json({ error: "bad request" }, { status: 400 });
   }
   if (!DEMO && !(await getViewer())) return Response.json({ error: "sign in first" }, { status: 401 });
-  const bytes = await getSimPack(date, game);
-  if (!bytes) return Response.json({ error: "no simulation for this game" }, { status: 404 });
+  let bytes: Uint8Array | null;
+  try {
+    bytes = await getSimPack(date, game);
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
+  if (!bytes) return Response.json({ error: "no simulation for this game" }, { status: 404, headers: { "cache-control": "no-store" } });
   return new Response(new Blob([bytes as BlobPart]), {
     headers: {
       "content-type": "application/octet-stream",

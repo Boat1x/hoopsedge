@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Leg } from "@/lib/legs";
 import { decodePack, legOutcomes, priceParlay, type SimPack } from "@/lib/simpack";
 import { priceSlip, type SlipLeg } from "@/lib/slip";
+import type { Pick } from "@/lib/types";
 
 const FIX = join(__dirname, "..", "fixtures");
 const ids = readdirSync(join(FIX, "sims")).map((f) => f.replace(".bin.gz", ""));
@@ -64,12 +65,27 @@ describe("slip pricing", () => {
     expect(v.pushPay).toBeLessThan(v.pPush);
   });
 
-  it("multiplies leg prices only when one book prices every leg", async () => {
+  it("multiplies leg prices only when one book prices every leg at its current slate price", async () => {
     const pk = await packs();
-    const same = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {});
+    // the slate: DraftKings prices both home moneylines at +150
+    const slate = (book: string, price: number) =>
+      new Map(ids.slice(0, 2).map((g, i) => [g, [{ id: i + 1, game_id: g, market: "moneyline", selection: "home", line: null,
+        stat: null, athlete_id: null, player: null, book, price, p_fair: 0.4 } as unknown as Pick]]));
+    const dk = slate("DraftKings", 150);
+    const same = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, dk, {});
     expect(same.bookParlay).toBe(525); // 2.5 x 2.5 = 6.25
-    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, new Map(), {}).bookParlay).toBeNull();
-    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], null)], pk, new Map(), {}).bookParlay).toBeNull();
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {}).bookParlay).toBeNull();
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], null)], pk, dk, {}).bookParlay).toBeNull();
+    // a price from an earlier run (the slate now says +130) is never multiplied
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, slate("DraftKings", 130), {}).bookParlay).toBeNull();
+    // and nothing is multiplied before the slate's prices have loaded
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {}).bookParlay).toBeNull();
+  });
+
+  it("won't price a prop or total without its line", async () => {
+    const pk = await packs();
+    const noLine = { ...ml(ids[0], "DraftKings"), market: "total" as const, selection: "over", line: null };
+    expect(() => priceSlip([noLine], pk, new Map(), {})).toThrow(/no line/);
   });
 
   it("multiplies independent games and their payouts", async () => {

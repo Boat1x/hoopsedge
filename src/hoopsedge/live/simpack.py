@@ -29,12 +29,15 @@ PACK_STATS = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov"]
 PACK_VERSION = 2
 
 
-def encode(res: SimResult, home_abbr: str, away_abbr: str, n_sims: int = 4000, min_minutes: float = 6.0) -> bytes:
+def encode(res: SimResult, home_abbr: str, away_abbr: str, n_sims: int = 4000, min_minutes: float = 6.0,
+           run: str | None = None) -> bytes:
+    """`run` stamps the pack with the run that made it (the slate's prices_at), so
+    the app can refuse a pack from a different run than the prices it shows."""
     S = min(n_sims, len(res.pts))
     keep = [j for j in range(len(res.player_ids)) if float(res.minutes[:, j].mean()) >= min_minutes]
     manifest = {
         "v": PACK_VERSION, "game_id": str(res.game_id), "n": S, "home": home_abbr, "away": away_abbr,
-        "stats": PACK_STATS,
+        "stats": PACK_STATS, "run": run,
         "players": [{"id": str(res.player_ids[j]), "name": res.player_names[j], "team": int(res.player_team[j])}
                     for j in keep],
     }

@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -93,15 +95,19 @@ def test_teammates_compete_for_points(res):
 
 def test_parlay_builders(res):
     pol = StakePolicy()
-    legs = [Leg("g1", "player", "over", 20.5, price=-110, stat="pts", player_id="H0"),
-            Leg("g1", "team_total", "home_over", 110.5, price=-110),
-            Leg("g1", "total", "over", 220.5, price=-110)]
+    legs = [Leg("g1", "player", "over", 20.5, price=-110, stat="pts", player_id="H0", book="DraftKings"),
+            Leg("g1", "team_total", "home_over", 110.5, price=-110, book="DraftKings"),
+            Leg("g1", "total", "over", 220.5, price=-110, book="DraftKings")]
     picks = [price_leg(L, res, None, 1.0, pol) for L in legs]
     sgps = build_sgp(picks, min_lift=1.0, min_leg_p=0.0)
     assert sgps, "expected at least one correlated SGP"
     for s in sgps:
         assert s.p_hit <= min(p.p_fair for p in s.legs) + 1e-9
         assert s.lift >= 1.0
+        assert s.decimal is None and s.ev is None  # the book quotes a same-game parlay; we don't guess it
+    # a ticket is one book's: legs with no known book make no parlay
+    bookless = [price_leg(dataclasses.replace(L, book=None), res, None, 1.0, pol) for L in legs]
+    assert build_sgp(bookless, min_lift=1.0, min_leg_p=0.0) == []
     # cross-game builder never pairs two legs from one game
     assert build_cross_game(picks, pol, min_leg_ev=-1) == []
 

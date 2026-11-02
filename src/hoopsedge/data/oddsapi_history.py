@@ -1,7 +1,9 @@
 """A historical replay of The Odds API at the app's own prediction times.
 
-The live app prices tonight's games at three runs (daily.yml, 15:41, 22:17 and
-23:41 UTC, plus the few minutes before odds are fetched). The honest test of
+The live app prices tonight's games at three runs (daily.yml: 10:41 AM, 5:17 PM
+and 6:41 PM US Eastern all year, plus the few minutes before odds are fetched,
+so 14:44, 21:20 and 22:44 UTC in daylight time and an hour later in standard
+time). The honest test of
 the model is against the prices it would have seen then, not the opening
 price. The Odds API keeps 5-minute snapshots of player props since 2023-05-03;
 each historical call is charged (documented cost rules):
@@ -36,7 +38,7 @@ from ..config import PATHS
 
 BASE = "https://api.the-odds-api.com/v4"
 SPORT = "basketball_nba"
-RUN_TIMES_UTC = ((15, 41), (22, 17), (23, 41))   # .github/workflows/daily.yml
+RUN_TIMES_ET = ((10, 41), (17, 17), (18, 41))    # .github/workflows/daily.yml, US Eastern all year
 FETCH_DELAY = pd.Timedelta(minutes=3)              # update, settle and simulations come first
 PILOT_MARKETS = ("player_points", "player_rebounds", "player_assists", "player_steals", "player_turnovers")
 FEATURED_MARKETS = ("h2h", "totals")
@@ -73,8 +75,10 @@ class Snapshot:
 
 
 def _run_times(slate) -> list[pd.Timestamp]:
-    day = pd.Timestamp(str(slate)).tz_localize("UTC")
-    return [day + pd.Timedelta(hours=h, minutes=m) + FETCH_DELAY for h, m in RUN_TIMES_UTC]
+    """The slate's run times in UTC: Eastern clock times, so they move with daylight saving."""
+    day = pd.Timestamp(str(slate))
+    return [(day + pd.Timedelta(hours=h, minutes=m)).tz_localize("America/New_York").tz_convert("UTC") + FETCH_DELAY
+            for h, m in RUN_TIMES_ET]
 
 
 def plan(games: pd.DataFrame, days: list[str] | None = None, season: int | None = None, n_days: int = 14,

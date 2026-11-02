@@ -1,15 +1,24 @@
 name: daily
 # Grades yesterday, prices tonight, publishes to the app. Runs three times a
-# day: a morning slate, an early-evening re-run after injury news, and one at
-# 6:41 PM ET when most 7 PM inactives are posted. Publishing needs no
-# stored secret: the job mints a GitHub OIDC token (audience hoopsedge-ingest)
-# and the app's ingest function accepts tokens only from this workflow on main.
+# day, US Eastern all year: 10:41 AM (the morning slate), 5:17 PM (a re-run
+# after injury news) and 6:41 PM (when most 7 PM inactives are posted).
+# Publishing needs no stored secret: the job mints a GitHub OIDC token
+# (audience hoopsedge-ingest) and the app's ingest function accepts tokens only
+# from this workflow on main.
+#
+# Cron runs in UTC and Eastern time moves an hour with daylight saving, so each
+# run has two cron lines, one per offset, and the `when` job lets through only
+# the one that lands on the Eastern time. It reads the cron line that fired
+# (github.event.schedule), not the clock, so a late start can't confuse it.
 
 on:
   schedule:
-    - cron: "41 15 * * *"   # 10:41 ET in winter, 11:41 in summer
-    - cron: "17 22 * * *"   # 17:17 ET in winter, 18:17 in summer
-    - cron: "41 23 * * *"   # 18:41 ET in winter, 19:41 in summer
+    - cron: "41 14 * * *"   # 10:41 AM EDT
+    - cron: "41 15 * * *"   # 10:41 AM EST
+    - cron: "17 21 * * *"   #  5:17 PM EDT
+    - cron: "17 22 * * *"   #  5:17 PM EST
+    - cron: "41 22 * * *"   #  6:41 PM EDT
+    - cron: "41 23 * * *"   #  6:41 PM EST
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,14 +28,39 @@ permissions:
   contents: read
   id-token: write
 
-concurrency:
-  group: daily
-  cancel-in-progress: false
-
 jobs:
+  when:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          read -r min hour _ <<< "$CRON"
+          now=$(date -u +%s)
+          # the last time this cron line was due (a run can start late, even past midnight UTC)
+          due=$(date -u -d "$(date -u +%F) $hour:$min:00" +%s)
+          if [ "$due" -gt "$now" ]; then due=$((due - 86400)); fi
+          eastern=$(TZ=America/New_York date -d "@$due" +%H:%M)
+          case "$eastern" in
+            10:41|17:17|18:41) echo "run=true" >> "$GITHUB_OUTPUT"; echo "due $eastern Eastern: running" ;;
+            *) echo "run=false" >> "$GITHUB_OUTPUT"; echo "due $eastern Eastern: not a run time today, skipping" ;;
+          esac
+
   slate:
+    needs: when
+    if: needs.when.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency:
+      group: daily
+      cancel-in-progress: false
     env:
       HOOPSEDGE_THREADS: "2"
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}

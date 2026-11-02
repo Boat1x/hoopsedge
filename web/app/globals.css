@@ -1407,6 +1407,10 @@ main.with-slip {
   border-radius: var(--r-md);
 }
 
+.warn-text {
+  color: var(--loss);
+}
+
 .provenance {
   display: grid;
   gap: 2px;

@@ -124,9 +124,14 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       if (packs.has(gid) || errors.has(gid) || inflight.current.has(gid)) continue;
       inflight.current.add(gid);
       Promise.all([
-        fetch(`/api/simpack/${settings.date}/${gid}`).then(async (r) => {
+        fetch(`/api/simpack/${settings.date}/${gid}?v=${encodeURIComponent(settings.pricesAt ?? "")}`).then(async (r) => {
           if (!r.ok) throw new Error(r.status === 404 ? "No simulations for this game yet." : `Couldn't load simulations (${r.status}).`);
-          return decodePack(await r.arrayBuffer());
+          const pack = await decodePack(await r.arrayBuffer());
+          // simulations from another run than the prices (a re-run mid-publish) would price the wrong rosters
+          if (pack.run && settings.pricesAt && pack.run !== settings.pricesAt) {
+            throw new Error("Its simulations are from a different run than its prices. Reload in a minute.");
+          }
+          return pack;
         }),
         // the run's price time in the URL: a cached answer from an earlier run is never reused
         fetch(`/api/picks/${settings.date}?g=${gid}&v=${encodeURIComponent(settings.pricesAt ?? "")}`).then(async (r) => {
@@ -144,16 +149,33 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     }
   }, [legs, packs, errors, settings.date, settings.pricesAt]);
 
-  // a leg added before the game's prices arrived picks up the book's price once they do
+  // Legs follow the current run's prices. A leg added before its game's prices arrived takes
+  // them; a leg whose price came from the slate takes a newer run's price and says it moved;
+  // a price typed by hand (no book) is left alone.
   useEffect(() => {
     setLegs((cur) => {
       let changed = false;
       const next = cur.map((l) => {
-        if (l.priceText || l.pickId != null) return l;
-        const p = matchPick(picks.get(l.game_id), l);
-        if (!p) return l;
-        changed = true;
-        return { ...l, price: p.price, priceText: american(p.price), pickId: p.id, book: p.book };
+        const rows = picks.get(l.game_id);
+        if (!rows) return l; // not loaded yet
+        const p = matchPick(rows, l);
+        if (!l.priceText && l.pickId == null) {
+          if (!p) return l;
+          changed = true;
+          return { ...l, price: p.price, priceText: american(p.price), pickId: p.id, book: p.book, moved: null };
+        }
+        if (!l.book) return l;
+        if (!p) {
+          // that price is gone from this run: keep it as the user's own, with no book behind it
+          changed = true;
+          return { ...l, book: null, pickId: null, moved: { from: l.priceText, to: null, book: l.book } };
+        }
+        const now = american(p.price);
+        if (p.book !== l.book || now !== l.priceText.trim()) {
+          changed = true;
+          return { ...l, price: p.price, priceText: now, pickId: p.id, book: p.book, moved: { from: l.priceText, to: now, book: l.book } };
+        }
+        return l;
       });
       return changed ? next : cur;
     });
@@ -184,7 +206,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     setLegs((cur) =>
       cur.map((l, j) => {
         if (j !== i) return l;
-        const merged = { ...l, ...patch };
+        const merged = { ...l, ...patch, moved: null };
         if ("line" in patch || "selection" in patch) {
           // the book's price belonged to the old line or side
           const p = matchPick(picks.get(l.game_id), merged);

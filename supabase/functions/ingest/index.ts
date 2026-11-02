@@ -87,7 +87,14 @@ Deno.serve(async (req) => {
       const payload = body.payload as Record<string, unknown> | undefined;
       const slate = payload?.slate as Record<string, unknown> | undefined;
       if (!payload || !slate || !isDate(slate.slate_date)) return json({ error: "payload.slate.slate_date is required" }, 400);
-      const ledger: Record<string, unknown> = { ...((payload.ledger as object) ?? {}), published_by: who };
+      // the caller supplies only what it knows (price time, seed, count); the rest is set here
+      const given = (payload.ledger ?? {}) as Record<string, unknown>;
+      const ledger: Record<string, unknown> = {
+        prices_at: typeof given.prices_at === "string" ? given.prices_at : null,
+        seed: Number.isInteger(given.seed) ? given.seed : null,
+        n_candidates: Number.isInteger(given.n_candidates) ? given.n_candidates : null,
+        published_by: who,
+      };
       let ledgerWarning: string | null = null;
       if (typeof body.candidates_b64 === "string" && body.candidates_b64.length > 0) {
         const bytes = fromBase64(body.candidates_b64);
@@ -95,8 +102,9 @@ Deno.serve(async (req) => {
         const sha = await sha256Bytes(bytes);
         const path = `runs/${slate.slate_date}/${sha}.csv.gz`;
         const up = await db.storage.from("ledger").upload(path, bytes, { contentType: "application/gzip", upsert: false });
-        // the same file uploaded twice is the same evidence: an "already exists" is fine
-        if (up.error && !/exist|duplicate/i.test(up.error.message)) {
+        // the same file uploaded twice is the same evidence: only "already exists" counts as stored
+        // (a "does not exist", e.g. a missing bucket, must not)
+        if (up.error && !/already exists|duplicate/i.test(up.error.message)) {
           ledgerWarning = `candidate file not stored: ${up.error.message}`;
           console.warn(ledgerWarning);
         } else {

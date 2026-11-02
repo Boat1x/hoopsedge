@@ -29,6 +29,14 @@ def test_plan_uses_the_last_run_before_each_tip():
     assert sum(len(s.game_ids) for s in every) == 5  # g1 at 2 runs, g2 at 3
 
 
+def test_run_times_follow_eastern_time():
+    # 2025-11-02 is the day daylight time ended: that evening is EST (UTC-5)
+    assert [t.strftime("%H:%M") for t in H._run_times("2025-11-02")] == ["15:44", "22:20", "23:44"]
+    # in daylight time (EDT, UTC-4) the same Eastern runs are an hour earlier in UTC
+    assert [t.strftime("%H:%M") for t in H._run_times("2025-10-25")] == ["14:44", "21:20", "22:44"]
+    assert [t.strftime("%H:%M") for t in H._run_times("2026-03-08")] == ["14:44", "21:20", "22:44"]
+
+
 def test_events_match_on_teams_and_tip():
     ev = [{"id": "e1", "home_team": "Boston Celtics", "away_team": "New York Knicks", "commence_time": "2025-11-02T23:00:00Z"},
           {"id": "e2", "home_team": "Los Angeles Lakers", "away_team": "Golden State Warriors",

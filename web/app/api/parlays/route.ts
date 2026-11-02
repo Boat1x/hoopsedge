@@ -9,7 +9,12 @@ export const maxDuration = 30;
 export async function POST(req: Request) {
   const viewer = DEMO ? null : await getViewer();
   if (!DEMO && (!viewer || viewer.groups.length === 0)) return Response.json({ error: "Join a group first." }, { status: 401 });
-  const slate = await getLatestSlate();
+  let slate;
+  try {
+    slate = await getLatestSlate();
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 503 });
+  }
   if (!slate) return Response.json({ error: "No slate yet." }, { status: 404 });
   let q: BuildInput;
   try {

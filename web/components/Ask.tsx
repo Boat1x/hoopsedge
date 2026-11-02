@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useMaybeSlip } from "@/components/SlipProvider";
-import type { BuiltParlay } from "@/lib/assistant/tools";
+import type { BuiltParlay, SameGameCandidate } from "@/lib/assistant/tools";
 import { american, pct, signedPct } from "@/lib/format";
 import type { SlipLeg } from "@/lib/slip";
 
 interface BuildResult {
   parlays: BuiltParlay[];
   near_misses: BuiltParlay[];
+  same_game: SameGameCandidate[];
   note: string;
+  /** the same-game setting the search ran with */
+  mode: "any" | "only" | "never";
 }
 
 interface Turn {
@@ -88,7 +91,13 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? `Failed (${r.status})`);
-      setOut({ parlays: j.parlays ?? [], near_misses: j.near_misses ?? [], note: j.note ?? "" });
+      setOut({
+        parlays: j.parlays ?? [],
+        near_misses: j.near_misses ?? [],
+        same_game: j.same_game_to_check ?? [],
+        note: j.note ?? "",
+        mode: sameGame,
+      });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -127,14 +136,15 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       {err && <p className="error">{err}</p>}
       {out && (
         <div className="built">
-          {out.parlays.length === 0 ? (
-            <p className="note">
-              Nothing that fits those settings clears the edge floor tonight. Try a wider price range, fewer legs or more
-              kinds of bets.
-            </p>
-          ) : (
-            out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
-          )}
+          {out.mode !== "only" &&
+            (out.parlays.length === 0 ? (
+              <p className="note">
+                No parlay across games clears the edge floor tonight. Try a wider price range, fewer legs or more kinds of
+                bets.
+              </p>
+            ) : (
+              out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
+            ))}
           {out.near_misses.length > 0 && (
             <>
               <h3 className="built-sub">Closest that don&rsquo;t clear the floor (not recommended)</h3>
@@ -142,6 +152,22 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
                 <BuiltCard key={`m${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
               ))}
             </>
+          )}
+          {out.same_game.length > 0 && (
+            <>
+              <h3 className="built-sub">Same game: check your book&rsquo;s price</h3>
+              <p className="hint">
+                Books price same-game parlays their own way and the app doesn&rsquo;t have that price, so these aren&rsquo;t
+                recommendations. Put one in the slip, type the price your book shows, and the slip tells you if it&rsquo;s
+                worth it.
+              </p>
+              {out.same_game.map((p) => (
+                <SameGameCard key={`s${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
+              ))}
+            </>
+          )}
+          {out.mode === "only" && out.same_game.length === 0 && (
+            <p className="note">No same-game legs worth checking fit those settings tonight.</p>
           )}
           <p className="hint">{out.note}</p>
         </div>
@@ -155,7 +181,6 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
     <article className={`built-card${p.recommended ? "" : " miss"}`}>
       <span className="hint">
         {p.legs.length} legs at {p.book}
-        {p.same_game ? ", same game" : ""}
       </span>
       <ol>
         {p.legs.map((l) => (
@@ -170,21 +195,47 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
           fair <b>{american(p.fair_price)}</b>
         </span>
         <span>
-          {p.price_is_estimate ? "book about" : "book pays"} <b>{american(p.book_price)}</b>
+          book pays <b>{american(p.book_price)}</b>
         </span>
         <span className={p.ev_per_dollar > 0 ? "pos" : "neg"}>EV {signedPct(p.ev_per_dollar)}</span>
       </div>
-      {p.price_is_estimate ? (
-        <p className="hint">
-          {p.book} sets its own same-game price, so the EV is an estimate. Take it only at{" "}
-          {american(p.clears_floor_at_or_better)} or better.
-        </p>
-      ) : !p.recommended ? (
+      {!p.recommended && (
         <p className="hint">Not recommended: needs {american(p.clears_floor_at_or_better)} or better to clear the floor.</p>
-      ) : null}
+      )}
       {canLoad && (
         <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
           Put in slip
+        </button>
+      )}
+    </article>
+  );
+}
+
+function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
+  return (
+    <article className="built-card miss">
+      <span className="hint">
+        {p.legs.length} legs, same game, at {p.book}
+      </span>
+      <ol>
+        {p.legs.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ol>
+      <div className="built-nums">
+        <span>
+          hits <b>{pct(p.hit_chance, 1)}</b>
+        </span>
+        <span>
+          fair <b>{american(p.fair_price)}</b>
+        </span>
+        <span>
+          worth it at <b>{american(p.clears_floor_at_or_better)}</b> or better
+        </span>
+      </div>
+      {canLoad && (
+        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
+          Put in slip to check {p.book}&rsquo;s price
         </button>
       )}
     </article>

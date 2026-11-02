@@ -1,6 +1,6 @@
 import "server-only";
 
-import { hasStarted } from "../board";
+import { hasStarted, isPriceable } from "../board";
 import { getGames, getPicksForGames, getSimPack, getTopPicks } from "../data";
 import { american, tipTime } from "../format";
 import { conflicts, legLabel, statName, type Leg, type Market } from "../legs";
@@ -33,10 +33,11 @@ export class ToolState {
     return this.games;
   }
 
-  /** The game has tipped: its book prices are in-game and the simulation is pregame. */
+  /** The game can't be priced: it has tipped (its book prices are in-game and the
+   * simulation is pregame), it has no tip time, or it isn't on tonight's slate. */
   async started(gameId: string): Promise<boolean> {
     const g = (await this.allGames()).find((x) => x.game_id === gameId);
-    return g ? hasStarted(g, this.now) : false;
+    return g ? !isPriceable(g, this.now) : true;
   }
 
   now = Date.now();
@@ -93,6 +94,7 @@ export async function listGames(st: ToolState) {
       matchup: gameLabel(g),
       tip_et: tipTime(g.start_utc),
       started: hasStarted(g, st.now),
+      can_be_priced: isPriceable(g, st.now),
       model: {
         home_win_chance: g.p_home_win == null ? null : r3(g.p_home_win),
         total_projection: g.proj_total,
@@ -166,8 +168,8 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   }
   if (q.min_ev != null) rows = rows.filter((p) => p.ev >= q.min_ev!);
   const before = rows.length;
-  const startedIds = new Set(games.filter((g) => hasStarted(g, st.now)).map((g) => g.game_id));
-  rows = rows.filter((p) => !startedIds.has(p.game_id));
+  const openIds = new Set(games.filter((g) => isPriceable(g, st.now)).map((g) => g.game_id));
+  rows = rows.filter((p) => openIds.has(p.game_id));
   const droppedStarted = before - rows.length;
   rows = rows.sort((a, b) => b.ev - a.ev).slice(0, Math.min(q.limit ?? 25, 60));
   const out = [];
@@ -228,6 +230,9 @@ async function resolveLegs(st: ToolState, legs: LegInput[]): Promise<SlipLeg[]> 
       continue;
     }
     if (!l.game_id || !l.market || !l.selection) throw new Error("Each leg needs a pick_id, or game_id + market + selection.");
+    if (l.market !== "moneyline" && (l.line == null || !Number.isFinite(l.line))) {
+      throw new Error(`A ${l.market === "player" ? "player prop" : l.market.replace("_", " ")} leg needs its line.`);
+    }
     await st.loadPicks([l.game_id]);
     const leg: Leg = {
       game_id: l.game_id,
@@ -347,21 +352,34 @@ interface Cand {
   sameGame: boolean;
 }
 
+/** A parlay across games at one book: the book pays its leg prices multiplied, so the price is real. */
 export interface BuiltParlay {
   rank: number;
   legs: string[];
   book: string;
-  same_game: boolean;
   hit_chance: number;
   fair_price: number;
-  /** across games: the book's leg prices multiplied, which is what it pays.
-   * Same game: an estimate, since the book sets its own same-game price. */
+  /** the book's leg prices multiplied: what it pays for this ticket */
   book_price: number;
-  price_is_estimate: boolean;
   /** the worst price at which the parlay still clears the floor */
   clears_floor_at_or_better: number;
   ev_per_dollar: number;
   recommended: boolean;
+  slip_legs: SlipLeg[];
+}
+
+/** Same-game legs at one book. The book sets its own same-game price, which the
+ * app doesn't have, so there's no EV here and nothing is recommended: these are
+ * worth checking at the book against clears_floor_at_or_better. */
+export interface SameGameCandidate {
+  rank: number;
+  legs: string[];
+  book: string;
+  hit_chance: number;
+  fair_price: number;
+  clears_floor_at_or_better: number;
+  correlation_lift: number;
+  needs_quote: true;
   slip_legs: SlipLeg[];
 }
 
@@ -402,8 +420,8 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   let pool = await getTopPicks(st.env.date, q.markets?.length ? q.markets : null, 400);
   if (q.games?.length) pool = pool.filter((p) => q.games!.includes(p.game_id));
   if (q.stats?.length) pool = pool.filter((p) => p.market !== "player" || q.stats!.includes(p.stat ?? ""));
-  const startedIds = new Set(games.filter((g) => hasStarted(g, st.now)).map((g) => g.game_id));
-  pool = pool.filter((p) => p.market !== "spread" && !startedIds.has(p.game_id) && p.ev > -0.03 && p.p_fair > 0.2);
+  const openIds = new Set(games.filter((g) => isPriceable(g, st.now)).map((g) => g.game_id));
+  pool = pool.filter((p) => p.market !== "spread" && openIds.has(p.game_id) && !!p.book && p.ev > -0.03 && p.p_fair > 0.2);
   // same game only: keep each game's best legs so every game gets a look
   if (q.same_game === "only") {
     const per = new Map<string, number>();
@@ -416,7 +434,13 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   } else {
     pool = pool.slice(0, 40);
   }
-  const empty = (note: string) => ({ count: 0, note, parlays: [] as BuiltParlay[], near_misses: [] as BuiltParlay[] });
+  const empty = (note: string) => ({
+    count: 0,
+    note,
+    parlays: [] as BuiltParlay[],
+    near_misses: [] as BuiltParlay[],
+    same_game_to_check: [] as SameGameCandidate[],
+  });
   if (pool.length < kMin) return empty("Not enough priced legs match those filters to build a parlay.");
   await st.loadPacks([...new Set(pool.map((p) => p.game_id))], true);
   pool = pool.filter((p) => !st.missing.has(p.game_id));
@@ -435,22 +459,25 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     const dec = ps.reduce((a, p) => a * americanToDecimal(p.price), 1) / lift;
     return { legs: ps, pHit: v.pHit, pPay: v.pPay, dec, ev: v.pPay * dec - 1, sameGame: v.sameGameGroups > 0 };
   };
-  // can p join c? one book, the same-game rule, no conflicting legs
+  // can p join c? one known book, the same-game rule, no conflicting legs
   const fits = (c: Cand, p: Pick) => {
     const first = c.legs[0];
-    if (p.book !== first.book) return false;
+    if (!first.book || p.book !== first.book) return false;
     if (q.same_game === "only" && p.game_id !== first.game_id) return false;
     if (q.same_game === "never" && c.legs.some((x) => x.game_id === p.game_id)) return false;
     return !c.legs.some((x) => x.id === p.id || conflicts(x as unknown as Leg, p as unknown as Leg));
   };
+  // the price filter: the ticket price across games, the fair price for same-game candidates
   const inRange = (c: Cand) => {
-    const a = decimalToAmerican(c.dec);
+    const a = c.sameGame ? decimalToAmerican(1 / c.pPay) : decimalToAmerican(c.dec);
     if (q.odds_min != null && a < q.odds_min) return false;
     if (q.odds_max != null && a > q.odds_max) return false;
     return true;
   };
   const key = (ps: Pick[]) => ps.map((p) => p.id).sort((a, b) => a - b).join(",");
 
+  // The search ranks by expected return; for same-game combos that uses an
+  // internal estimate (see evalCombo) that is never shown or acted on.
   let beam: Cand[] = pool.map((p) => evalCombo([p]));
   const results = new Map<string, Cand>();
   for (let k = 2; k <= kMax; k++) {
@@ -467,37 +494,65 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     beam = [...next.values()];
     if (k >= kMin) for (const c of beam) if (inRange(c)) results.set(key(c.legs), c);
   }
-  const ranked = [...results.values()].sort((a, b) => b.ev - a.ev);
+  const all = [...results.values()];
+  const labels = (slip: SlipLeg[]) => slip.map((l) => `${l.teams!.away} at ${l.teams!.home}: ${legLabel(l, l.teams!)} (${l.priceText})`);
+  const cross = all.filter((c) => !c.sameGame).sort((a, b) => b.ev - a.ev);
   const show = (c: Cand, i: number): BuiltParlay => {
     const slip = toSlip(c.legs);
     return {
       rank: i + 1,
-      legs: slip.map((l) => `${l.teams!.away} at ${l.teams!.home}: ${legLabel(l, l.teams!)} (${l.priceText})`),
+      legs: labels(slip),
       book: c.legs[0].book ?? "the book",
-      same_game: c.sameGame,
       hit_chance: r3(c.pHit),
       fair_price: Math.round(decimalToAmerican(1 / c.pPay)),
       book_price: Math.round(decimalToAmerican(c.dec)),
-      price_is_estimate: c.sameGame,
       clears_floor_at_or_better: Math.round(decimalToAmerican((1 + floor) / c.pPay)),
       ev_per_dollar: r3(c.ev),
       recommended: c.ev >= floor,
       slip_legs: slip,
     };
   };
-  const top = ranked.filter((c) => c.ev >= floor).slice(0, want).map(show);
-  const near = top.length < want ? ranked.filter((c) => c.ev < floor).slice(0, 3).map(show) : [];
+  const top = cross.filter((c) => c.ev >= floor).slice(0, want).map(show);
+  const near = top.length < want ? cross.filter((c) => c.ev < floor).slice(0, 3).map(show) : [];
+  // same-game: the legs' own value at the book, best first; no price is assumed for the ticket
+  const legValue = (c: Cand) => c.legs.reduce((a, p) => a * (1 + p.ev), 1);
+  const sgp = all
+    .filter((c) => c.sameGame)
+    .sort((a, b) => legValue(b) - legValue(a))
+    .slice(0, want)
+    .map((c, i): SameGameCandidate => {
+      const slip = toSlip(c.legs);
+      const v = priceSlip(slip, st.packs, st.picks, st.env.weights);
+      const lift = v.games.find((g) => g.idx.length > 1)?.v.lift ?? 1;
+      return {
+        rank: i + 1,
+        legs: labels(slip),
+        book: c.legs[0].book ?? "the book",
+        hit_chance: r3(c.pHit),
+        fair_price: Math.round(decimalToAmerican(1 / c.pPay)),
+        clears_floor_at_or_better: Math.round(decimalToAmerican((1 + floor) / c.pPay)),
+        correlation_lift: r3(lift),
+        needs_quote: true,
+        slip_legs: slip,
+      };
+    });
   const pct = (floor * 100).toFixed(0);
   return {
     count: top.length,
     note:
-      (top.length
-        ? `Only parlays with at least a ${pct}% expected return at the book's prices are listed. `
-        : `Nothing that fits clears the ${pct}% floor tonight. `) +
+      (q.same_game === "only"
+        ? "Same-game parlays only: the book sets its own same-game price, which the app doesn't have, so none can be recommended here. "
+        : top.length
+          ? `Parlays across games with at least a ${pct}% expected return at the book's prices are listed. `
+          : `No parlay across games clears the ${pct}% floor tonight. `) +
       (near.length ? "near_misses are the closest that don't: not recommended. " : "") +
-      "Each parlay is at one book. Across games the book pays its leg prices multiplied. For same-game parlays the book sets its own price, so book_price is an estimate (it assumes the book prices the correlation the way the simulation does); take one only at clears_floor_at_or_better or better.",
+      (sgp.length
+        ? "same_game_to_check are same-game legs worth pricing at the book: take one only if the book's same-game price is clears_floor_at_or_better or better. "
+        : "") +
+      "Each parlay is at one book; across games the book pays its leg prices multiplied.",
     parlays: top,
     near_misses: near,
+    same_game_to_check: sgp,
   };
 }
 
@@ -505,7 +560,15 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
 
 export async function mySlip(st: ToolState) {
   if (!st.env.slip.length) return { legs: [], note: "The slip is empty." };
-  return priceLegs(st, st.env.slip);
+  // The browser's legs are claims: a leg keeps a book only if tonight's slate has
+  // that exact price at that book, so no multiplied price rests on a stale or edited one.
+  await st.loadPicks(st.env.slip.map((l) => l.game_id));
+  const legs = st.env.slip.map((l) => {
+    const p = matchPick(st.picks.get(l.game_id), l);
+    const ok = !!p && !!l.book && p.book === l.book && parseOdds(l.priceText) === p.price;
+    return { ...l, book: ok ? l.book : null, pickId: p?.id ?? null };
+  });
+  return priceLegs(st, legs);
 }
 
 export function statLabel(s: string): string {

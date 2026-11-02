@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AddPick, LoadParlay } from "@/components/AddToSlip";
+import { HideIfStarted } from "@/components/HideIfStarted";
 import { NoGroup } from "@/components/NoGroup";
 
 import { openGameIds } from "@/lib/board";
@@ -104,7 +105,8 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
               </thead>
               <tbody>
                 {straight.map((p) => (
-                  <tr key={p.id}>
+                  <HideIfStarted key={p.id} gameId={p.game_id}>
+                  <tr>
                     <td>
                       <div className="who">
                         <strong>{label(p)}</strong>
@@ -126,6 +128,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                       <AddPick pick={p} teams={teamPair(games, p.game_id)} />
                     </td>
                   </tr>
+                  </HideIfStarted>
                 ))}
               </tbody>
             </table>
@@ -216,7 +219,8 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
               </thead>
               <tbody>
                 {shown.map((p) => (
-                  <tr key={p.id} className={p.ev < 0 ? "muted" : undefined}>
+                  <HideIfStarted key={p.id} gameId={p.game_id}>
+                  <tr className={p.ev < 0 ? "muted" : undefined}>
                     <td>
                       <div className="who">
                         <span>{label(p)}</span>
@@ -238,6 +242,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
                       <AddPick pick={p} teams={teamPair(games, p.game_id)} />
                     </td>
                   </tr>
+                  </HideIfStarted>
                 ))}
               </tbody>
             </table>

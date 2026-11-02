@@ -15,6 +15,8 @@ export interface PackPlayer {
 
 export interface SimPack {
   gameId: string;
+  /** the run that made it (the slate's prices_at); null in packs from before runs were stamped */
+  run: string | null;
   n: number;
   home: string;
   away: string;
@@ -62,6 +64,7 @@ export function parsePack(raw: Uint8Array): SimPack {
   if (off !== raw.length) throw new Error(`Sim pack has ${raw.length - off} unexpected trailing bytes`);
   return {
     gameId: String(manifest.game_id),
+    run: typeof manifest.run === "string" ? manifest.run : null,
     n,
     home: manifest.home,
     away: manifest.away,
@@ -108,6 +111,9 @@ export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
   const n = pack.n;
   const out = new Int8Array(n);
   const sign = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+  if (leg.market !== "moneyline" && (leg.line == null || !Number.isFinite(leg.line))) {
+    throw new Error("This leg has no line, so it can't be priced.");
+  }
   const L = leg.line ?? 0;
   switch (leg.market) {
     case "spread":

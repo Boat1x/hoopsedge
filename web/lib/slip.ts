@@ -16,6 +16,8 @@ export interface SlipLeg extends Leg {
   teams?: Teams;
   /** the book whose price is in priceText; null once the price is typed in by hand */
   book?: string | null;
+  /** the slate's price moved since this leg was added (a newer run): what it was, what it is */
+  moved?: { from: string; to: string | null; book?: string | null } | null;
 }
 
 export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
@@ -126,7 +128,13 @@ export function priceSlip(
   }
   let dec = 1;
   const books = new Set(legs.map((l) => l.book ?? null));
-  let allPriced = legs.length > 0 && books.size === 1 && !books.has(null);
+  // The multiplied price stands only when one book prices every leg and every price is that
+  // book's price on the current slate (not a typed or out-of-date one).
+  const current = legs.every((l) => {
+    const p = matchPick(picks.get(l.game_id), l);
+    return !!p && !!l.book && p.book === l.book && parseOdds(l.priceText) === p.price;
+  });
+  let allPriced = legs.length > 0 && books.size === 1 && !books.has(null) && current;
   for (const l of legs) {
     const a = parseOdds(l.priceText);
     if (a == null) {

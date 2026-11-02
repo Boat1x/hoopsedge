@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NoGroup } from "@/components/NoGroup";
 
 import { AddPick } from "@/components/AddToSlip";
+import { HideIfStarted } from "@/components/HideIfStarted";
 import { Led } from "@/components/Led";
 
 import { favoriteWin, hasStarted, openGameIds, outsByGame } from "@/lib/board";
@@ -36,7 +37,7 @@ export default async function BoardPage() {
         <h1>{slateDay(slate.slate_date)}</h1>
         <div className="status-line">
           <span>{games.length} games</span>
-          <span>Model run {tipTime(slate.run_at)} ET</span>
+          <span>Prices from {tipTime(slate.meta?.prices_at ?? slate.run_at)} ET</span>
           {slate.data_through && <span>Box scores through {shortDay(slate.data_through)}</span>}
           <Link href="/picks">
             {nPicks === 0
@@ -59,17 +60,19 @@ export default async function BoardPage() {
               const g = games.find((x) => x.game_id === p.game_id);
               const teams = { home: g?.home_abbr ?? "Home", away: g?.away_abbr ?? "Away" };
               return (
-                <li key={p.id}>
-                  <span className="what">
-                    {legLabel(p as unknown as Leg, teams)}
-                    <span className="hint">
-                      {" "}
-                      {teams.away} at {teams.home}, {p.book} {american(p.price)}
+                <HideIfStarted key={p.id} gameId={p.game_id}>
+                  <li>
+                    <span className="what">
+                      {legLabel(p as unknown as Leg, teams)}
+                      <span className="hint">
+                        {" "}
+                        {teams.away} at {teams.home}, {p.book} {american(p.price)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="pos">{signedPct(p.ev)}</span>
-                  <AddPick pick={p} teams={teams} />
-                </li>
+                    <span className="pos">{signedPct(p.ev)}</span>
+                    <AddPick pick={p} teams={teams} />
+                  </li>
+                </HideIfStarted>
               );
             })}
           </ul>

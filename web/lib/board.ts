@@ -32,10 +32,15 @@ export function hasStarted(g: Pick<Game, "start_utc">, now = Date.now()): boolea
 }
 
 /**
- * Games that haven't tipped. The model only prices games before tip: after it,
- * the book's prices are in-game and the simulation is pregame, so a started
- * game's picks are hidden and its legs can't be priced.
+ * Games that can still be priced: a known tip time still ahead. The model only
+ * prices games before tip (after it the book's prices are in-game and the
+ * simulation is pregame), and a game with no tip time is never priced either,
+ * the same rule as the pipeline and the slip.
  */
+export function isPriceable(g: Pick<Game, "start_utc">, now = Date.now()): boolean {
+  return !!g.start_utc && new Date(g.start_utc).getTime() > now;
+}
+
 export function openGameIds(games: Pick<Game, "game_id" | "start_utc">[], now = Date.now()): Set<string> {
-  return new Set(games.filter((g) => !hasStarted(g, now)).map((g) => g.game_id));
+  return new Set(games.filter((g) => isPriceable(g, now)).map((g) => g.game_id));
 }
