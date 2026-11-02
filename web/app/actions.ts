@@ -152,7 +152,8 @@ export interface LogBetInput {
   description: string;
 }
 
-const MARKETS: Market[] = ["spread", "moneyline", "total", "team_total", "player"];
+// spreads aren't offered anywhere in the app, so they can't be logged either
+const MARKETS: Market[] = ["moneyline", "total", "team_total", "player"];
 
 export async function logBet(input: LogBetInput): Promise<ActionResult> {
   if (DEMO) return DEMO_NOTE;

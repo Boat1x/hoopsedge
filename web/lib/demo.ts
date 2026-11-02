@@ -79,7 +79,7 @@ export const demo = {
     const base = { user_id: this.viewer().userId, group_id: "demo-group", pick_id: null, settled_at: null };
     return [
       { ...base, id: 3, kind: "sgp", slate_date: date(), placed_at: `${date()}T17:02:00Z`, description: `${a.away_abbr} at ${a.home_abbr}: Over ${a.book_total ?? 225.5} + Shai Gilgeous-Alexander over 25.5 points`, legs: [], price: 265, stake: 5, p_fair: 0.262, result: null, payout: null, clv: null },
-      { ...base, id: 2, kind: "straight", slate_date: "2026-11-01", placed_at: "2026-11-01T22:40:00Z", description: `${b.home_abbr} -3.5`, legs: [], price: -108, stake: 20, p_fair: 0.531, result: 1, payout: 38.52, clv: 0.021, settled_at: "2026-11-02T15:45:00Z" },
+      { ...base, id: 2, kind: "straight", slate_date: "2026-11-01", placed_at: "2026-11-01T22:40:00Z", description: `${b.away_abbr} at ${b.home_abbr}: Under 226.5`, legs: [], price: -108, stake: 20, p_fair: 0.531, result: 1, payout: 38.52, clv: 0.021, settled_at: "2026-11-02T15:45:00Z" },
       { ...base, id: 1, kind: "straight", slate_date: "2026-10-31", placed_at: "2026-10-31T23:05:00Z", description: "Under 231.5", legs: [], price: -110, stake: 20, p_fair: 0.512, result: -1, payout: 0, clv: -0.008, settled_at: "2026-11-01T15:45:00Z" },
     ] as Bet[];
   },

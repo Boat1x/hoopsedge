@@ -195,6 +195,32 @@ def _book_links(payload: dict) -> dict:
     return {}
 
 
+def odds_source(use_odds_api: bool | None = None) -> str:
+    """Where tonight's prices come from. With an Odds API key, The Odds API (a
+    commercial feed sold for this use) replaces ESPN's odds and props, whose
+    terms bar automated access; ODDS_SOURCE=espn forces the old feed for a test.
+    Without a key nothing changes."""
+    if use_odds_api is not None:
+        return "oddsapi" if use_odds_api else "espn"
+    forced = os.environ.get("ODDS_SOURCE", "").strip().lower()
+    if forced == "espn":
+        return "espn"
+    return "oddsapi" if ODDS_API_KEY else "espn"
+
+
+def oddsapi_game_lines(today: pd.DataFrame, api) -> pd.DataFrame:
+    """Tonight's moneylines, totals and (for the minutes model only) spreads from
+    The Odds API, in espn_game_lines' columns."""
+    from ..data.oddsapi import BOOK_NAMES
+    from ..data.oddsapi_lines import FEATURED_WITH_SPREAD, game_lines
+    try:
+        events = api.game_odds(FEATURED_WITH_SPREAD)
+    except Exception as exc:  # odds are optional for projections
+        print(f"  Odds API game lines unavailable: {exc}")
+        return pd.DataFrame()
+    return game_lines(events, today, BOOK_NAMES)
+
+
 def espn_game_lines(game_ids: list[str]) -> pd.DataFrame:
     rows = []
     for gid in game_ids:
@@ -217,38 +243,45 @@ def espn_game_lines(game_ids: list[str]) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 
 def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
+    """Moneyline and total legs from game lines (ESPN's, or The Odds API's in the same shape)."""
     out = []
     for r in lines.itertuples(index=False):
         book = r.provider
+        q = getattr(r, "quoted_at", None)
+        q = q if isinstance(q, str) and q else None
         # spreads aren't priced: the group doesn't bet them (the simulated margin still drives moneylines)
         if pd.notna(r.total) and pd.notna(r.over_price) and pd.notna(r.under_price):
             po, pu = devig_two_way(american_to_prob(r.over_price), american_to_prob(r.under_price))
-            out.append((Leg(r.game_id, "total", "over", float(r.total), float(r.over_price), book=book), float(po[0])))
-            out.append((Leg(r.game_id, "total", "under", float(r.total), float(r.under_price), book=book), float(pu[0])))
+            out.append((Leg(r.game_id, "total", "over", float(r.total), float(r.over_price), book=book, quoted_at=q),
+                        float(po[0])))
+            out.append((Leg(r.game_id, "total", "under", float(r.total), float(r.under_price), book=book, quoted_at=q),
+                        float(pu[0])))
         if pd.notna(r.home_ml) and pd.notna(r.away_ml):
             ph, pa = devig_two_way(american_to_prob(r.home_ml), american_to_prob(r.away_ml))
-            out.append((Leg(r.game_id, "moneyline", "home", None, float(r.home_ml), book=book), float(ph[0])))
-            out.append((Leg(r.game_id, "moneyline", "away", None, float(r.away_ml), book=book), float(pa[0])))
+            out.append((Leg(r.game_id, "moneyline", "home", None, float(r.home_ml), book=book, quoted_at=q), float(ph[0])))
+            out.append((Leg(r.game_id, "moneyline", "away", None, float(r.away_ml), book=book, quoted_at=q), float(pa[0])))
     return out
 
 
-def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
+def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], api=None, featured: bool = True
                        ) -> tuple[list[tuple[Leg, float | None]], int | None, int | None]:
+    """Legs from The Odds API: player props one game at a time, and (unless the
+    run already has them) moneylines and totals. Returns the legs, the credits
+    left on the account, and the credits this call used."""
     from ..data.oddsapi import BOOK_NAMES, GAME_MARKETS, LIVE_PROP_MARKETS, PROP_MARKETS, OddsAPI, flatten, norm_name
 
-    api = OddsAPI()
-    used_at_start: int | None = None
-    name_to_game = {}
-    for g in games_today.itertuples(index=False):
-        name_to_game[(g.home_name, g.away_name)] = g.game_id
-    evs = api.events()
-    used_at_start = api.quota.used
+    from ..data.oddsapi_history import team_abbr
+
+    api = api or OddsAPI()
+    # match on team nicknames: ESPN says "LA Clippers", The Odds API "Los Angeles Clippers"
+    abbr_to_game = {(g.home_abbr, g.away_abbr): g.game_id for g in games_today.itertuples(index=False)}
+    evs = api.events()                     # free; cached for the run
     ev_map = {}
     for ev in evs:
-        gid = name_to_game.get((ev.get("home_team"), ev.get("away_team")))
+        gid = abbr_to_game.get((team_abbr(ev.get("home_team")), team_abbr(ev.get("away_team"))))
         if gid:
             ev_map[ev["id"]] = gid
-    frames = [flatten(api.game_odds(GAME_MARKETS))]
+    frames = [flatten(api.game_odds(GAME_MARKETS))] if featured else []
     # a credit floor, so a busy month can't run the plan dry: props cost about
     # one credit per market per game, so stop asking for them below the floor
     floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
@@ -258,7 +291,9 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
             print(f"  Odds API: {left} credits left (floor {floor}); skipping the remaining games' props")
             break
         frames.append(flatten(api.event_odds(ev_id, LIVE_PROP_MARKETS)))
-    df = pd.concat(frames, ignore_index=True)
+    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if df.empty:
+        return [], api.quota.remaining, 0
     df = df[df["event_id"].isin(ev_map)].copy()
     df["game_id"] = df["event_id"].map(ev_map)
     df["book"] = df["book"].map(lambda b: BOOK_NAMES.get(str(b), str(b).replace("_", " ").title()))
@@ -279,8 +314,8 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
         g = games_today.set_index("game_id").loc[gid]
         res = sims.get(gid)
         if market == "h2h":  # spreads aren't priced (the group doesn't bet them)
-            h = d[d["outcome"] == g["home_name"]]
-            a = d[d["outcome"] == g["away_name"]]
+            h = d[d["outcome"] == d["home_team"]]   # the feed's own team names
+            a = d[d["outcome"] == d["away_team"]]
             if len(h) and len(a):
                 add_pair(gid, "moneyline", h.iloc[0], a.iloc[0], "home", "away", None, None)
         elif market == "totals":
@@ -288,7 +323,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
             for pt in set(o["point"]) & set(u["point"]):
                 add_pair(gid, "total", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under", float(pt), float(pt))
         elif market == "team_totals":
-            for team_name, side in ((g["home_name"], "home"), (g["away_name"], "away")):
+            for team_name, side in ((d["home_team"].iloc[0], "home"), (d["away_team"].iloc[0], "away")):
                 dd = d[d["player"] == team_name] if d["player"].notna().any() else d
                 o, u = dd[dd["outcome"] == "Over"], dd[dd["outcome"] == "Under"]
                 for pt in set(o["point"]) & set(u["point"]):
@@ -310,10 +345,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]
                 for pt in set(o["point"]) & set(u["point"]):
                     add_pair(gid, "player", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under",
                              float(pt), float(pt), stat, pid, pname)
-    credits = None
-    if api.quota.used is not None and used_at_start is not None:
-        credits = int(api.quota.used - used_at_start)
-    return out, api.quota.remaining, credits
+    return out, api.quota.remaining, None  # the caller measures credits across the whole run
 
 
 def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> list[tuple[Leg, float | None]]:
@@ -411,10 +443,18 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     # Every game is simulated (the board shows them all), but only games that
     # haven't started get priced: a started game's book prices are in-game and
     # the simulation is pregame. Two minutes of slack for a clock that runs fast.
-    priced_at = pd.Timestamp.now(tz="UTC")
-    starts = pd.to_datetime(today["start_utc"], utc=True)
-    open_ids = set(today.loc[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"])
-                             & (starts > priced_at + pd.Timedelta(minutes=2)), "game_id"])
+    def still_open(at: pd.Timestamp) -> set:
+        starts = pd.to_datetime(today["start_utc"], utc=True)
+        return set(today.loc[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"])
+                             & (starts > at + pd.Timedelta(minutes=2)), "game_id"])
+
+    source = odds_source(use_odds_api)
+    api = None
+    if source == "oddsapi":
+        from ..data.oddsapi import OddsAPI
+        api = OddsAPI()
+        api.events()                    # free: sets the credit baseline from the response headers
+    credits_before = api.quota.used if api is not None else None
     latest = pg.loc[pg["status"] == "played", "date"].max()
     stale_days = int((d - latest).days)
 
@@ -430,9 +470,12 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                       ignore_index=True)
     pf = player_features(pg_ext)
     ab = team_absences(pf)
-    lines_espn = espn_game_lines(today["game_id"].tolist())
-    spread_now = (lines_espn.groupby("game_id")["home_spread"].median().rename("home_spread").reset_index()
-                  if len(lines_espn) else pd.DataFrame(columns=["game_id", "home_spread"]))
+    # game lines: moneylines and totals to price, spreads for the minutes model only (never priced or shown)
+    lines_at = pd.Timestamp.now(tz="UTC")
+    lines = oddsapi_game_lines(today, api) if source == "oddsapi" else espn_game_lines(today["game_id"].tolist())
+    open_ids = still_open(lines_at)
+    spread_now = (lines.groupby("game_id")["home_spread"].median().rename("home_spread").reset_index()
+                  if len(lines) and "home_spread" in lines else pd.DataFrame(columns=["game_id", "home_spread"]))
     closing = pd.read_parquet(P / "closing.parquet")
     mf = minutes_frame(pf, ab, g_ext, pd.concat([closing[["game_id", "home_spread"]], spread_now]))
 
@@ -445,8 +488,10 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
 
     out_dir = PATHS.reports / "slates" / str(d.date())
     (out_dir / "sims").mkdir(parents=True, exist_ok=True)
-    book_line = (lines_espn.sort_values("provider").groupby("game_id").head(1).set_index("game_id")
-                 if len(lines_espn) else pd.DataFrame())
+    # the line shown on the board: DraftKings when it posts one, else the first book by name
+    book_line = (lines.assign(_rank=(lines["provider"] != "DraftKings").astype(int))
+                 .sort_values(["_rank", "provider"]).groupby("game_id").head(1).set_index("game_id")
+                 if len(lines) else pd.DataFrame())
 
     rng = np.random.default_rng(seed)
     sims: dict[str, SimResult] = {}
@@ -495,14 +540,20 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             fair_rows.append(row)
 
     # ---- odds -> legs
-    legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines_espn) if len(lines_espn) else []
-    prop_legs = _legs_from_espn_props([g for g in sims if g in open_ids], sims) if use_espn_props else []
-    legs.extend(prop_legs)
+    legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines) if len(lines) else []
+    # simulating takes a minute or two: re-check which games are still open when props are fetched,
+    # and price nothing that has tipped since
+    props_at = pd.Timestamp.now(tz="UTC")
+    open_ids &= still_open(props_at)
     quota, api_credits = None, None
-    want_api = bool(ODDS_API_KEY) if use_odds_api is None else use_odds_api
-    if want_api:
-        api_legs, quota, api_credits = _legs_from_oddsapi(today[today["game_id"].isin(open_ids)], sims)
-        legs.extend(api_legs)
+    if source == "oddsapi":
+        prop_legs, quota, _ = _legs_from_oddsapi(today[today["game_id"].isin(open_ids)], sims, api=api,
+                                                 featured=False)
+        if api.quota.used is not None and credits_before is not None:
+            api_credits = int(api.quota.used - credits_before)
+    else:
+        prop_legs = _legs_from_espn_props([g for g in sims if g in open_ids], sims) if use_espn_props else []
+    legs.extend(prop_legs)
     legs = [(leg, p) for leg, p in legs if leg.game_id in open_ids]
     cons = consensus_by_key(legs)
     weights = _blend_weights()
@@ -543,9 +594,10 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     notes.to_csv(out_dir / "injury_notes.csv", index=False)
     meta = {"date": str(d.date()), "n_games": len(projections), "n_sims": n_sims, "data_through": str(latest.date()),
             "data_stale_days": stale_days,
-            "odds_sources": ["espn"] + (["espn props"] if prop_legs else []) + (["the-odds-api"] if want_api else []),
+            "odds_sources": ["the-odds-api"] if source == "oddsapi" else ["espn"] + (["espn props"] if prop_legs else []),
             "n_prop_lines": len(prop_legs) // 2, "n_prop_lines_skipped": n_wrong,
-            "prices_at": priced_at.isoformat(), "seed": seed, "n_games_priced": len(open_ids & set(sims)),
+            "prices_at": lines_at.isoformat(), "props_prices_at": props_at.isoformat(), "seed": seed,
+            "n_games_priced": len(open_ids & set(sims)),
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),

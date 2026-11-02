@@ -138,14 +138,20 @@ hoopsedge ingest-token --label laptop     # writes ./.ingest_token, prints SQL t
 hoopsedge slate --date 2026-11-02 && hoopsedge publish --date 2026-11-02
 ```
 
-Optional: add an `ODDS_API_KEY` repository secret and the daily run also prices
-other US books (The Odds API, region `us`): moneylines and totals, plus the
-props the model has a weight on (points, rebounds, assists, steals,
-turnovers). A run costs about 2 + 5 x games credits (the featured call is
-charged per market requested, event calls per market returned), so three runs
-a day at 10 games is about 4,600 credits a month, inside the $30 plan's 20,000. Each run records the credits it
-used in the slate's `odds_api_credits_this_run`; check that before relying on
-the estimate. Each parlay still uses one book's prices.
+With an `ODDS_API_KEY` repository secret, every price comes from The Odds API
+(region `us`: DraftKings, FanDuel, BetMGM, Caesars and the rest) and the run
+stops reading ESPN's odds and props, whose terms bar automated access. Without
+a key nothing changes. `ODDS_SOURCE=espn` forces the old feed for a test. A run
+asks for moneylines, totals and spreads (3 credits, charged per market
+requested; the spread only feeds the minutes model's blowout term and is never
+priced or shown), plus the props the model has a weight on (points, rebounds,
+assists, steals, turnovers: up to 5 credits per game that hasn't tipped,
+charged per market returned). On the rest of this season's schedule, three runs
+a day come to at most 3,489 credits in the busiest month (January) and about
+2,640 in an average month: inside the $30 plan's 20,000, far over the free
+tier's 500. Each run records the credits it used in the slate's
+`odds_api_credits_this_run`, and stops asking for props below a credit floor
+(`ODDS_API_MIN_REMAINING`, default 1,500). Every parlay is built at one book.
 
 ## Data sources (all free unless noted)
 
@@ -168,9 +174,10 @@ and bar access "using a robot, spider, script, or other automated means,"
 including data mining and building any data set or database (section 2.B(x)),
 with no exception for personal projects. The app reads ESPN's feeds
 automatically: box scores (through sportsdataverse, which redistributes ESPN
-data), lines, props and injuries. Licensed replacements: The Odds API for odds
-and props (a commercial API sold for this use), and Sportradar (the NBA's
-official data partner, by contract) for box scores, play-by-play and injuries.
+data), lines, props and injuries. Decided: odds and props move to The Odds API
+(a commercial API sold for this use) as soon as a key is added; the code
+switches on its own (see below). Box scores, injuries, lineups and
+play-by-play still come from ESPN while licensed replacements are reviewed.
 
 ## The model, briefly
 
@@ -252,6 +259,12 @@ mean overconfident). It runs about 1 point high on overs, half the market's own
 2-point lean. By stat the slope ranges from 0.87 (points: a little
 overconfident) to 1.20 (steals: could lean harder).
 
+A negative result, kept on the record: a per-stat recalibration layer fit on
+earlier seasons only (`python scripts/calibration_experiment.py`) did not help
+out of sample. Log loss moved by +0.00005 per line overall, better for points
+and steals, worse for assists, blocks and rebounds, on 600 to 1,000 lines per
+stat. It isn't used.
+
 About three bets in four are unders. Nearly all the evidence is from 2023-24,
 when ESPN carried five books. **DraftKings in 2025-26 and 2026-27, the book and
 seasons the app bets into, can't be told apart from break-even: -2.6% on 838
@@ -283,9 +296,14 @@ price (above). Live picks are priced at DraftKings around 10:45 AM, 5:20 PM
 and 6:45 PM ET, after the open and sharper than it, so expect smaller edges
 live than in the backtest. Prices at those times aren't in the free data. The
 Odds API has them (5-minute snapshots, props since May 2023), and historical
-access comes with the $30 plan, but at 10 credits per market per snapshot one
-season of five prop markets at two run times is about 125,000 credits: a month
-of the $119 plan (5M credits), or a sample of games on the $59 plan (100K).
+access comes with the $30 plan. A historical call costs 10 credits per market
+returned, so pricing each game at the last run before its tip costs about
+74,000 credits a season (228,000 for everything since May 2023), and at all
+three runs about 190,000 a season (587,000 in all). The plan is to start
+small: `python scripts/odds_history_pilot.py plan` prints a 14-day, 112-game
+pilot from 2025-26 at our run times, at most 6,104 credits, without calling
+anything; `fetch --budget N` refuses to start without a cap and never pays for
+the same response twice.
 
 Sample sizes: a flat-bet ROI at about even money has a 95% range of roughly
 +/-6 points after 1,000 independent bets and +/-3 after 4,000, and props on the
@@ -342,9 +360,7 @@ tests/                    pricing math, simulator invariants, parsers, sim packs
 2. Backtest at the app's own run times with The Odds API's historical snapshots. Near-tip prices also fix
    the backtest's biggest remaining look-ahead (games picked with tip-time rosters), because by then the
    market knows the inactives too. Then add a line-movement feature.
-3. A recalibration layer fit inside each walk-forward season (points look a little overconfident), kept
-   only if it improves log loss out of sample.
-4. Starting lineups and minutes restrictions closer to tip (a late re-run when lineups post); stints from
+3. Starting lineups and minutes restrictions closer to tip (a late re-run when lineups post); stints from
    ESPN play-by-play for rotation features.
 
 Bet responsibly: the stake caps are deliberate. Even a real edge loses for weeks at a time.

@@ -26,6 +26,8 @@ export interface SlipSettings {
   /** the model run behind the prices: version and box-score cutoff */
   modelVersion: string | null;
   dataThrough: string | null;
+  /** the server's clock when the page rendered (ms), to correct a device clock that's off */
+  serverNow: number;
 }
 
 interface SlipState extends SlipSettings {
@@ -65,7 +67,8 @@ function load(date: string): SlipLeg[] {
     const raw = window.localStorage.getItem(STORE);
     if (!raw) return [];
     const s = JSON.parse(raw) as { date?: string; legs?: SlipLeg[] };
-    return s.date === date && Array.isArray(s.legs) ? s.legs.slice(0, MAX_LEGS) : [];
+    // spreads aren't offered: a slip saved before they were dropped loses them
+    return s.date === date && Array.isArray(s.legs) ? s.legs.filter((l) => l.market !== "spread").slice(0, MAX_LEGS) : [];
   } catch {
     return [];
   }
@@ -79,17 +82,23 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
   const loaded = useRef(false);
   const inflight = useRef(new Set<string>());
+  // the server's clock, not the device's: a phone set a few minutes slow mustn't price a game that has tipped
+  const skew = useRef(0);
   const [now, setNow] = useState(() => Date.now());
 
   // a clock, so a game that tips while the page is open gets blocked without a reload
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 20_000);
+    const off = settings.serverNow - Date.now();
+    skew.current = Math.abs(off) > 30_000 ? off : 0; // small gaps are just the page's load time
+    setNow(Date.now() + skew.current);
+    const t = window.setInterval(() => setNow(Date.now() + skew.current), 20_000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [settings.serverNow]);
   const started = useCallback(
     (gameId: string) => {
       const s = settings.starts[gameId];
-      return !!s && new Date(s).getTime() <= now;
+      // no tip time on the slate: treat it like a started game (the pipeline never prices one either)
+      return !s || new Date(s).getTime() <= now;
     },
     [settings.starts, now],
   );
@@ -119,7 +128,12 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
           if (!r.ok) throw new Error(r.status === 404 ? "No simulations for this game yet." : `Couldn't load simulations (${r.status}).`);
           return decodePack(await r.arrayBuffer());
         }),
-        fetch(`/api/picks/${settings.date}?g=${gid}`).then(async (r) => (r.ok ? ((await r.json()) as Pick[]) : [])),
+        // the run's price time in the URL: a cached answer from an earlier run is never reused
+        fetch(`/api/picks/${settings.date}?g=${gid}&v=${encodeURIComponent(settings.pricesAt ?? "")}`).then(async (r) => {
+          // without the slate's prices the ticket can't be valued: an error, not an empty list
+          if (!r.ok) throw new Error(`Couldn't load tonight's prices for this game (${r.status}).`);
+          return (await r.json()) as Pick[];
+        }),
       ])
         .then(([pack, rows]) => {
           setPacks((m) => new Map(m).set(gid, pack));
@@ -128,7 +142,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         .catch((e: Error) => setErrors((m) => new Map(m).set(gid, e.message)))
         .finally(() => inflight.current.delete(gid));
     }
-  }, [legs, packs, errors, settings.date]);
+  }, [legs, packs, errors, settings.date, settings.pricesAt]);
 
   // a leg added before the game's prices arrived picks up the book's price once they do
   useEffect(() => {
@@ -146,6 +160,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   }, [picks]);
 
   const toggle = useCallback((leg: Leg, teams: Teams, pick?: Pick | null) => {
+    if (leg.market === "spread") return; // not offered
     setLegs((cur) => {
       const k = thingKey(leg);
       const existing = cur.find((l) => thingKey(l) === k);
@@ -197,7 +212,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       remove: (i) => setLegs((cur) => cur.filter((_, j) => j !== i)),
       update,
       clear: () => setLegs([]),
-      replace: (next) => setLegs(next.slice(0, MAX_LEGS)),
+      replace: (next) => setLegs(next.filter((l) => l.market !== "spread").slice(0, MAX_LEGS)),
       has: (leg) => legs.some((l) => sameLeg(l, leg)),
       packs,
       picks,

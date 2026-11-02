@@ -247,7 +247,6 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
           Model is the simulator alone. Market is the book&rsquo;s price with the vig removed. Blended mixes them
           with the weights the backtest earned (game lines lean almost entirely on the market; player props lean on
           the model more where it has beaten the books), and EV is the blended chance against this book&rsquo;s price.
-          Point spreads aren&rsquo;t priced.
         </p>
       </section>
     </>

@@ -123,3 +123,78 @@ def test_feed_errors_are_flagged():
 def pytest_approx(x):
     import pytest
     return pytest.approx(x)
+
+
+def test_same_game_parlays_use_one_book():
+    from hoopsedge.parlay.builder import Pick, build_sgp
+    from hoopsedge.parlay.legs import Leg
+
+    out = np.array([1, 1, 0, 1, 1, 1, 0, 1] * 50)  # the two legs win together: lift > 1
+
+    def pk(sel, book, o):
+        leg = Leg("g1", "player", sel, 20.5, 100.0, stat="pts" if sel == "over" else "reb", player_id="a", book=book)
+        return Pick(leg=leg, p_model=0.6, p_market=0.5, p_fair=0.55, p_push=0.0, ev=0.1, fair_price=-120.0,
+                    stake=0.0, out=o)
+
+    other = np.roll(out, 0)
+    mixed = build_sgp([pk("over", "DraftKings", out), pk("under", "FanDuel", other)], min_lift=1.0)
+    assert mixed == []
+    same = build_sgp([pk("over", "DraftKings", out), pk("under", "DraftKings", other)], min_lift=1.0)
+    assert len(same) == 1 and same[0].decimal is None  # no assumed price for a same-game parlay
+
+
+def test_odds_source_switches_only_with_a_key(monkeypatch):
+    from hoopsedge.live import slate
+    monkeypatch.setattr(slate, "ODDS_API_KEY", "")
+    monkeypatch.delenv("ODDS_SOURCE", raising=False)
+    assert slate.odds_source() == "espn"
+    monkeypatch.setattr(slate, "ODDS_API_KEY", "k")
+    assert slate.odds_source() == "oddsapi"
+    monkeypatch.setenv("ODDS_SOURCE", "espn")
+    assert slate.odds_source() == "espn"
+    assert slate.odds_source(use_odds_api=True) == "oddsapi"
+
+
+def test_odds_api_props_and_lines_match_on_team_nicknames(monkeypatch):
+    """The Odds API path with a fake client (documented payloads, no network)."""
+    from hoopsedge.live import slate
+    from hoopsedge.model.sim import SimResult
+
+    S = 2000
+    rng = np.random.default_rng(0)
+    pc = np.zeros((S, 1, 9), dtype=np.int64)
+    pc[:, 0, 0] = rng.poisson(9, S)
+    res = SimResult(game_id="g", home_id="1", away_id="2", poss=np.full(S, 100.0), team_counts=np.zeros((S, 2, 9)),
+                    pts=np.zeros((S, 2)), ot=np.zeros(S), player_ids=["a"], player_names=["James Harden"],
+                    player_team=np.zeros(1, dtype=int), minutes=np.full((S, 1), 30.0), pcounts=pc)
+    today = pd.DataFrame([{"game_id": "g", "home_abbr": "LAC", "away_abbr": "GS", "home_name": "LA Clippers",
+                           "away_name": "Golden State Warriors", "start_utc": "2099-01-01T03:00:00Z"}])
+    recent = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    class Fake:
+        class quota:
+            remaining, used = 19000, 1000
+
+        def events(self):
+            return [{"id": "e1", "home_team": "Los Angeles Clippers", "away_team": "Golden State Warriors",
+                     "commence_time": "2099-01-01T03:00:00Z"}]
+
+        def game_odds(self, markets):
+            ev = self.events()[0] | {"bookmakers": [{"key": "fanduel", "markets": [
+                {"key": "h2h", "last_update": recent, "outcomes": [
+                    {"name": "Los Angeles Clippers", "price": -120}, {"name": "Golden State Warriors", "price": 100}]}]}]}
+            return [ev]
+
+        def event_odds(self, ev_id, markets):
+            return self.events()[0] | {"bookmakers": [{"key": "fanduel", "markets": [
+                {"key": "player_points", "last_update": recent, "outcomes": [
+                    {"name": "Over", "description": "James Harden", "price": -110, "point": 17.5},
+                    {"name": "Under", "description": "James Harden", "price": -110, "point": 17.5}]}]}]}
+
+    legs, left, _ = slate._legs_from_oddsapi(today, {"g": res}, api=Fake(), featured=False)
+    assert [(l.market, l.selection, l.book) for l, _ in legs] == [("player", "over", "FanDuel"), ("player", "under", "FanDuel")]
+    assert legs[0][0].quoted_at == recent and left == 19000
+    lines = slate.oddsapi_game_lines(today, Fake())
+    assert len(lines) == 1 and lines.iloc[0]["game_id"] == "g" and lines.iloc[0]["home_ml"] == -120
+    ml = slate._legs_from_espn(lines)
+    assert {(l.selection, l.price, l.book) for l, _ in ml} == {("home", -120.0, "FanDuel"), ("away", 100.0, "FanDuel")}

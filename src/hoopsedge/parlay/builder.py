@@ -140,6 +140,8 @@ def build_sgp(picks: list[Pick], max_legs: int = 3, min_lift: float = 1.08, min_
             for combo in itertools.combinations(ps, k):
                 if any(a.leg.conflicts(b.leg) for a, b in itertools.combinations(combo, 2)):
                     continue
+                if len({p.leg.book for p in combo}) > 1:
+                    continue  # a same-game parlay is one ticket at one book
                 p_joint_model, lift, _ = _joint(list(combo))
                 if not np.isfinite(lift) or lift < min_lift or p_joint_model <= 0:
                     continue

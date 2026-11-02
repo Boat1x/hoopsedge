@@ -93,7 +93,7 @@ export default function GlobalSlip() {
       const t = failed.teams ?? NO_TEAMS;
       return {
         ok: false,
-        error: `${t.away} at ${t.home} has no simulations yet, so this ticket can't be priced. Remove that game's legs to price the rest.`,
+        error: `${t.away} at ${t.home}: ${s.errors.get(failed.game_id) ?? "couldn't load."} So this ticket can't be priced. Remove that game's legs to price the rest.`,
       };
     }
     try {

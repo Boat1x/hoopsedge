@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           starts: Object.fromEntries(games.map((g) => [g.game_id, g.start_utc])),
           modelVersion: slate.model_version ?? null,
           dataThrough: slate.data_through ?? null,
+          serverNow: Date.now(),
         }
       : null;
   const page = (

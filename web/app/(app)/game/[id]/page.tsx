@@ -112,7 +112,6 @@ export default async function GamePage({
           home_abbr: game.home_abbr,
           away_abbr: game.away_abbr,
           book: game.book,
-          book_home_spread: game.book_home_spread,
           book_total: game.book_total,
           proj_home: game.proj_home,
           proj_away: game.proj_away,

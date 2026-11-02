@@ -198,6 +198,7 @@ export interface LegInput {
 }
 
 async function resolveLegs(st: ToolState, legs: LegInput[]): Promise<SlipLeg[]> {
+  if (legs.some((l) => l.market === "spread")) throw new Error("The app doesn't price point spreads.");
   const byId = legs.filter((l) => l.pick_id != null).map((l) => l.pick_id!);
   if (byId.length) {
     // pick ids can come from any game: load the games they belong to
@@ -208,7 +209,7 @@ async function resolveLegs(st: ToolState, legs: LegInput[]): Promise<SlipLeg[]> 
   for (const l of legs) {
     if (l.pick_id != null) {
       const p = [...st.picks.values()].flat().find((x) => x.id === l.pick_id);
-      if (!p) throw new Error(`pick_id ${l.pick_id} isn't on tonight's slate.`);
+      if (!p || p.market === "spread") throw new Error(`pick_id ${l.pick_id} isn't on tonight's slate.`);
       out.push({
         game_id: p.game_id,
         market: p.market as Market,

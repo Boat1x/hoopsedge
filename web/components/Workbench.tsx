@@ -14,7 +14,6 @@ export interface WorkbenchGame {
   home_abbr: string;
   away_abbr: string;
   book: string | null;
-  book_home_spread: number | null;
   book_total: number | null;
   proj_home: number | null;
   proj_away: number | null;

@@ -45,7 +45,7 @@ export const TRACK_RECORD = {
     draftkings_recent:
       "DraftKings in 2025-26 and 2026-27 (the book and seasons the app bets into): can't be told apart from break-even. 838 bets at 2%+ returned -2.6% (95% range -10.7% to +5.4%); 1,325 at any edge returned -0.3%.",
     calibration:
-      "The blended chances are close to honest: better Brier score and log loss than the no-vig price for every stat, recalibration slope 1.06 overall (1 is perfect), about 1 point high on overs (the market's prices are 2 points high). Points are a little overconfident (slope 0.87); steals could lean harder (1.20).",
+      "The blended chances are close to honest: better Brier score and log loss than the no-vig price for every stat, recalibration slope 1.06 overall (1 is perfect), about 1 point high on overs (the market's prices are 2 points high). Points are a little overconfident (slope 0.87); steals could lean harder (1.20). A recalibration layer fit on earlier seasons did not help out of sample (log loss +0.00005 per line), so the app doesn't use one.",
     live_recipe_walk_forward: {
       what: "The app's exact prop strategy: DraftKings opening prices, per-stat weights fit on earlier seasons' DraftKings quiet games and shrunk by sample size, bets at a 2%+ edge.",
       all_test_seasons: { bets: 527, roi: 0.109, roi_95_by_game: [0.017, 0.202], roi_95_by_day: [0.024, 0.195] },
