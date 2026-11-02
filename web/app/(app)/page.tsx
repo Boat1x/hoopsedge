@@ -42,8 +42,8 @@ export default async function BoardPage() {
           <Link href="/picks">
             {nPicks === 0
               ? open.size === 0 && games.length > 0
-                ? "Every game has started"
-                : `No bets clear the ${pct(slate.min_edge)} edge floor`
+                ? "Every game is closed for pregame pricing"
+                : "No qualifying bets"
               : `${nPicks} ${nPicks === 1 ? "bet clears" : "bets clear"} the ${pct(slate.min_edge)} edge floor`}
           </Link>
         </div>
