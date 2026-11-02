@@ -170,7 +170,7 @@ and Rotowire.
   spread bet and +1.2% per total: a real signal that roughly covers the vig, so line shopping decides it.
 * **Props:** MAE beats a last-10 average for points (4.44 vs 4.72), rebounds, assists and PRA (5.78 vs 6.26);
   threes are a wash. 50% / 80% intervals hold the real line 48-50% / 78-80% of the time.
-* **Minutes:** MAE 4.65 vs 5.51 for a recent-average baseline.
+* **Minutes:** MAE 4.59 vs 5.48 for a recent-average baseline (4.64 before this season's minutes became features).
 * **SGP structure:** star points + game over hits 28.5% vs a model joint of 27.9%; multiplying the legs as if
   unrelated says 24.3%. Teammates' points: lift 0.97 simulated vs 1.01 actual (0.95 before starters' minutes
   were made to move together). A star's points + assists is overstated (1.12 vs 1.04).
@@ -185,15 +185,20 @@ left out. Honest test: games with no new absences or returns, blend weights fit 
 
 | Flat bets at the opening price, edge 2%+ | Bets | ROI |
 |---|---|---|
-| All stats | 9,940 | +7.3% (95% CI 5.2 to 9.4) |
-| Rebounds / assists / steals / turnovers | 3,391 / 1,330 / 663 / 468 | +12.6% / +9.4% / +9.6% / +22.4% |
-| Points / threes | 1,567 / 248 | +1.5% / +10.9% (both CIs include zero) |
-| Blocks | 2,182 | -1.8% (weight set to zero) |
+| All stats | 9,344 | +7.5% (95% CI 5.3 to 9.4) |
+| Rebounds / assists / steals / turnovers | 3,249 / 960 / 678 / 663 | +12.6% / +9.8% / +19.5% / +21.7% |
+| Points / threes | 1,304 / 141 | +1.3% / +3.1% (both CIs include zero) |
+| Blocks | 2,255 | -4.0% (weight set to zero) |
+| By season: 2023-24 / 2025-26 / 2026-27 so far | 6,378 / 419 / 292 | +12.8% / -10.2% / +6.4% |
 
-About three bets in four are unders. DraftKings alone in 2025-26 and 2026-27 (the live book) is about 700
-bets and roughly break-even: it is the sharpest book in the data. Live weights are fit on DraftKings quiet
-games and shrunk by sample size (`reports/props_weights.json`): rebounds 0.37, steals and turnovers 0.28,
-assists 0.20, points 0.17, threes 0.15, blocks and the combos 0.
+About three bets in four are unders. The edge sits mostly in 2023-24 and at the
+softer books (MGM, Caesars, PointsBet, SugarHouse). **DraftKings alone in 2025-26
+and 2026-27, the book the app prices live, is break-even: -0.2% on 1,137 bets at
+any edge, -3.4% on 711 at 2%+.** Line shopping is where the model's prop edge
+has been; The Odds API key adds the other books' props to the slate. Live
+weights are fit on DraftKings quiet games and shrunk by sample size
+(`reports/props_weights.json`): rebounds 0.37, steals 0.30, turnovers 0.29,
+assists 0.20, points 0.15, threes 0.14, blocks and the combos 0.
 
 ## What the backtest can and can't tell you
 

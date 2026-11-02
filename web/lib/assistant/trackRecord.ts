@@ -23,18 +23,19 @@ export const TRACK_RECORD = {
   player_props: {
     benchmark:
       "Each book's opening price (Caesars, DraftKings, MGM, PointsBet, SugarHouse, ESPN BET), games with no new absences or returns, blend weights fit only on earlier seasons. Test seasons: 2023-24, 2025-26 and 2026-27 so far.",
-    flat_bets_all_stats: { edge_2pct_plus: { bets: 9940, roi: 0.073, roi_95: [0.052, 0.094] }, any_edge: { bets: 17519, roi: 0.057, roi_95: [0.038, 0.071] } },
+    flat_bets_all_stats: { edge_2pct_plus: { bets: 9344, roi: 0.075, roi_95: [0.053, 0.094] }, any_edge: { bets: 16801, roi: 0.062, roi_95: [0.046, 0.075] } },
     by_stat_edge_2pct_plus: {
-      rebounds: { bets: 3391, roi: 0.126 },
-      assists: { bets: 1330, roi: 0.094 },
-      steals: { bets: 663, roi: 0.096 },
-      turnovers: { bets: 468, roi: 0.224 },
-      threes: { bets: 248, roi: 0.109, note: "small sample, range includes losing" },
-      points: { bets: 1567, roi: 0.015, note: "not distinguishable from zero" },
-      blocks: { bets: 2182, roi: -0.018, note: "the big edges lost, so the app gives blocks no model weight" },
+      rebounds: { bets: 3249, roi: 0.126 },
+      assists: { bets: 960, roi: 0.098 },
+      steals: { bets: 678, roi: 0.195 },
+      turnovers: { bets: 663, roi: 0.217 },
+      threes: { bets: 141, roi: 0.031, note: "small sample, range includes losing" },
+      points: { bets: 1304, roi: 0.013, note: "not distinguishable from zero" },
+      blocks: { bets: 2255, roi: -0.04, note: "the big edges lost, so the app gives blocks no model weight" },
     },
+    by_season_edge_2pct_plus: { "2023-24": { bets: 6378, roi: 0.128 }, "2025-26": { bets: 419, roi: -0.102 }, "2026-27 so far": { bets: 292, roi: 0.064 } },
     draftkings_recent:
-      "DraftKings alone in 2025-26 and 2026-27 (the book the app prices live): about 700 bets, roughly break-even (-3%). DraftKings is the sharpest prop book in the data and the sample is small.",
+      "DraftKings alone in 2025-26 and 2026-27 (the book the app prices live): break-even. 1,137 bets at any edge returned -0.2%, 711 at 2%+ returned -3.4%. In 2023-24 DraftKings bets at 2%+ returned +9.7% (1,655 bets). The softer books (MGM, Caesars, PointsBet, SugarHouse) were where the model did best.",
     side: "About three of four bets were unders; books shade overs.",
   },
   same_game_correlation_check: {
