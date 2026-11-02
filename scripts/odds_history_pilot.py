@@ -2,7 +2,7 @@
 
     python scripts/odds_history_pilot.py plan                      # no calls, no key: the plan and its cost
     python scripts/odds_history_pilot.py plan --which all          # every run time, not just the last before tip
-    python scripts/odds_history_pilot.py fetch --budget 6200       # needs ODDS_API_KEY on a paid plan
+    python scripts/odds_history_pilot.py fetch --budget 6100       # needs ODDS_API_KEY on a paid plan
     python scripts/odds_history_pilot.py evaluate                  # score the model against what was fetched
 
 Default sample: 14 game days spread evenly over the 2025-26 regular season
@@ -67,7 +67,8 @@ def main() -> None:
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--which", choices=["last", "all"], default="last")
     ap.add_argument("--budget", type=int, default=0, help="hard cap on credits this fetch may spend")
-    ap.add_argument("--floor", type=int, default=500, help="stop if the account would drop below this")
+    ap.add_argument("--floor", type=int, default=4000,
+                    help="stop if the account would drop below this (default: a busy month of live runs, ~3,500)")
     ap.add_argument("--no-featured", action="store_true", help="skip moneylines and totals (saves 20 per snapshot)")
     ap.add_argument("--store", default=None, help="where raw responses are kept (default data/raw/oddsapi_history)")
     a = ap.parse_args()

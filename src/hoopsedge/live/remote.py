@@ -218,7 +218,8 @@ def slate_payload(date: str) -> dict:
              "meta": {k: meta.get(k) for k in ("n_games", "n_priced_legs", "n_picks", "odds_sources",
                                                 "odds_api_remaining", "data_stale_days", "kelly_mult",
                                                 "book_links", "prices_at", "props_prices_at", "n_games_priced",
-                                                "n_games_started", "odds_api_credits_this_run")}}
+                                                "n_games_started", "odds_api_credits_this_run", "n_prop_lines",
+                                                "n_prop_lines_skipped")}}
     # the run's ledger entry: when the prices were taken and how the run can be reproduced
     ledger = {"prices_at": _iso_or_none(meta.get("prices_at")), "seed": meta.get("seed"),
               "n_candidates": len(pick_rows)}

@@ -31,6 +31,13 @@ def test_simpack_roundtrip(res):
     assert np.array_equal(out["played"][0], res.minutes[:2000, 0] > 0)
     assert np.array_equal(out["stats"]["pts"][3], np.rint(res.player_stat("pts")[:2000, 3]))
     assert remote.pack_sims(blob) == 2000
+    assert m["run"] is None  # no run given: unstamped
+
+
+def test_simpack_carries_its_run(res):
+    # the slate's prices_at and the pack's stamp are the same string, so the app can match them exactly
+    at = "2026-11-02T20:58:36.854505+00:00"
+    assert simpack.decode(simpack.encode(res, "HOM", "AWY", n_sims=100, run=at))["manifest"]["run"] == at
 
 
 def test_simpack_drops_deep_bench(res):

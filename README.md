@@ -157,9 +157,9 @@ requested; the spread only feeds the minutes model's blowout term and is never
 priced or shown), plus the props the model has a weight on (points, rebounds,
 assists, steals, turnovers: up to 5 credits per game that hasn't tipped,
 charged per market returned). On the rest of this season's schedule, three runs
-a day come to at most 3,489 credits in the busiest month (January) and about
-2,640 in an average month: inside the $30 plan's 20,000, far over the free
-tier's 500. Each run records the credits it used in the slate's
+a day come to at most 3,534 credits in the busiest month (March: once daylight
+time starts, the 6:41 PM run is before 7 PM tips) and about 2,710 in an average
+month: inside the $30 plan's 20,000 a month, far over the free tier's 500. Each run records the credits it used in the slate's
 `odds_api_credits_this_run`, and stops asking for props below a credit floor
 (`ODDS_API_MIN_REMAINING`, default 1,500). Every parlay is built at one book.
 In this mode the one-tap DraftKings bet-slip links, which came from ESPN's
@@ -336,10 +336,10 @@ live than in the backtest. Prices at those times aren't in the free data. The
 Odds API has them (5-minute snapshots, props since May 2023), and historical
 access comes with the $30 plan. A historical call costs 10 credits per market
 returned, so pricing each game at the last run before its tip costs about
-74,000 credits a season (228,000 for everything since May 2023), and at all
-three runs about 190,000 a season (587,000 in all). The plan is to start
+72,000 credits a season (225,000 for everything since May 2023), and at all
+three runs about 198,000 a season (616,000 in all). The plan is to start
 small: `python scripts/odds_history_pilot.py plan` prints a 14-day, 112-game
-pilot from 2025-26 at our run times, at most 6,104 credits, without calling
+pilot from 2025-26 at our run times, at most 6,041 credits, without calling
 anything; `fetch --budget N` refuses to start without a cap and never pays for
 the same response twice.
 
