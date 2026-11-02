@@ -70,17 +70,25 @@ Log the bet afterwards and it settles the next morning.
 
 How the slip prices a ticket:
 
-* If any leg's game has no simulations, the whole ticket gets no fair price, EV
-  or stake. Pricing the rest would overstate the ticket's chance.
-* A game that has tipped can't be priced: the simulation is pregame and the
-  book's prices are now in-game. Its legs block the ticket, its picks come off
-  the board and the picks page, and the chat and builder leave it out.
+* If any leg can't be priced, the whole ticket gets no fair price, EV or stake:
+  its game's simulations are missing, failed to load, or come from a different
+  run than the prices, or a prop or total leg has no line. Pricing the rest
+  would overstate the ticket's chance.
+* A game that has tipped, or whose tip time isn't known, can't be priced: the
+  simulation is pregame and the book's prices are now in-game. Its legs block
+  the ticket, its picks and edges come off the board, the game page and the
+  picks page, and the chat and builder leave it out. The slip checks tip times
+  against the server's clock, not the phone's.
 * A void or push drops that leg and the rest pays, so the fair price, EV and
   stake count it at the remaining legs' price, not as a refund of the ticket.
-* The parlay price is assumed only when one book prices every leg and the legs
-  are in different games (the book then pays its leg prices multiplied).
-  Otherwise you type the price your book shows: best prices from two books
-  aren't one ticket, and books set same-game parlay prices their own way.
+* The parlay price is assumed only when one book prices every leg, each at that
+  book's current price, and the legs are in different games (the book then pays
+  its leg prices multiplied). Otherwise you type the price your book shows:
+  best prices from two books aren't one ticket. Same-game parlays are never
+  priced for you, since books set them their own way: the app says the worst
+  price that's still worth it and you check the book's.
+* When a new run moves a leg's price, or its book stops offering the line, the
+  slip updates the leg and says what changed.
 * Prices are as of the run that captured them. The slip shows when that was,
   turns red after an hour, and names the model version and box-score cutoff.
 
@@ -91,7 +99,7 @@ group. The very first account uses a one-off sign-up code from
 created confirmed by the `signup` Edge Function.
 
 ```
-GitHub Actions (daily.yml, 10:41, 17:17 and 18:41 ET)
+GitHub Actions (daily.yml, 10:41 AM, 5:17 PM and 6:41 PM Eastern, all year)
   hoopsedge update -> settle-remote -> slate -> publish
         |  OIDC token (audience hoopsedge-ingest), no stored secret
         v
@@ -106,9 +114,11 @@ Next.js on Vercel (web/) --user session, RLS--------+
 Each publish appends a row to `runs`: who published it (the GitHub run), the
 code version, when the prices were taken, the box-score cutoff, the seed, the
 number of simulations and the blend weights. Each recommendation that run made
-goes into `run_picks` with its book, price, quote time, chances and EV. Neither
-table can be updated or deleted, the service role included (triggers refuse
-it). Every leg the run priced, picked or not, goes to the private `ledger`
+goes into `run_picks` with its book, price, quote time, chances and EV, and
+each parlay it built into `run_parlays`. None of these tables can be updated
+or deleted, the service role included (triggers refuse it). The publisher
+sends only the price time, seed and candidate count; the `ingest` function
+sets who published. Every leg the run priced, picked or not, goes to the private `ledger`
 storage bucket as a gzipped CSV named by its SHA-256, which the run's row
 records. Results join through `pick_id`, so the live record can be scored
 against the exact prices the app showed.
@@ -152,6 +162,10 @@ a day come to at most 3,489 credits in the busiest month (January) and about
 tier's 500. Each run records the credits it used in the slate's
 `odds_api_credits_this_run`, and stops asking for props below a credit floor
 (`ODDS_API_MIN_REMAINING`, default 1,500). Every parlay is built at one book.
+In this mode the one-tap DraftKings bet-slip links, which came from ESPN's
+feed, are gone: Place it opens the book's NBA page instead. The Odds API can
+return bet-slip links where a book supports them (`includeLinks`); that isn't
+wired yet.
 
 ## Data sources (all free unless noted)
 
@@ -160,9 +174,9 @@ tier's 500. Each run records the credits it used in the slate's
 | Box scores, schedules (2018-19 to now) | sportsdataverse open data (GitHub releases of ESPN data) |
 | Historical open/close lines, up to 17 books | ESPN core odds API (`sports.core.api.espn.com`) |
 | Player props, open and latest, every book ESPN carries (2022-23 to now) | ESPN core odds API `.../odds/{book}/propBets` (`hoopsedge props-history`) |
-| Live DraftKings props and bet-slip links | ESPN core odds API (free) |
+| Live DraftKings props and bet-slip links, until an Odds API key is added | ESPN core odds API (free) |
 | Injury report | ESPN injuries feed (the note's probable/questionable/doubtful is read too) |
-| Other books' live odds | The Odds API (optional paid key) |
+| Every book's live odds and props, once a key is added (replaces ESPN's odds) | The Odds API (paid) |
 
 Not used, on purpose: NBA.com data (its terms bar use "in connection with any
 gambling activity"), Basketball-Reference (its terms bar machine-learning use)
@@ -176,8 +190,32 @@ with no exception for personal projects. The app reads ESPN's feeds
 automatically: box scores (through sportsdataverse, which redistributes ESPN
 data), lines, props and injuries. Decided: odds and props move to The Odds API
 (a commercial API sold for this use) as soon as a key is added; the code
-switches on its own (see below). Box scores, injuries, lineups and
+switches on its own (see above). Box scores, injuries, lineups and
 play-by-play still come from ESPN while licensed replacements are reviewed.
+
+### Licensed replacements for ESPN's stats (reviewed Nov 2, 2026)
+
+What each provider's own published terms say about the three uses that
+matter here: betting analytics, training models on the data, and keeping the
+data and models after cancelling. A paid plan doesn't grant a right its terms
+don't state. Quotes were read through a fetch tool that can cut clauses
+short, so read the full clauses before relying on one. Not legal advice.
+
+| Provider | Covers | Price | Terms on betting / ML / keeping data | Verdict |
+|---|---|---|---|---|
+| [BALLDONTLIE](https://www.balldontlie.io/terms.html) | Games since 1946 (player box-score start not stated); plays and lineups only from 2025-26; lineups only once a game starts; injuries endpoint | $9.99/mo (stats, injuries), $39.99/mo (box scores, lineups, plays) | Section 6 allows "lawful sportsbook and wagering products", "model training, evaluation and backtesting", and keeping data and models after access ends. But section 1 says the data is compiled from unnamed third parties, section 11 puts third-party rights on you, and its play fields match ESPN's feed | Usable on paper; get its sources in writing first |
+| [MySportsFeeds](https://www.mysportsfeeds.com/feed-pricing/) | Box scores, lineups, play-by-play (DETAILS add-on); last two seasons, older ones $19-69 each | Commercial from CA$29/mo | Its own data source (crowd-sourced plus staff). Public terms are website terms, silent on betting, ML and retention | Usable only with a written license |
+| [SportsDataIO](https://sportsdata.io/help/data-rights-and-licensing-questions) | Box scores since 2008-09, play-by-play since 2014-15, projected and confirmed lineups, injuries | Commercial license quoted per client; Discovery Lab $99-149/mo is personal use only | FAQ says licenses "cover betting analytics, modeling" and can permit ML; retention set per contract. The ToS itself is silent | Best coverage; needs a commercial license and quote |
+| [Sportradar](https://developer.sportradar.com/terms-and-conditions) (official NBA data) | Everything, history since 2013 by tier | Sales quote | Bars "gambling or betting-related purposes" without written approval, bars training ML on its products, data destroyed on termination; trial is evaluation only | Not usable as written |
+| Goalserve, API-Sports, NatStat, Highlightly, TheRundown | | | Goalserve silent ($250/mo); API-Sports grants no license; NatStat unreadable; Highlightly bars betting; TheRundown needs written permission to backtest | Not usable as written |
+| Free datasets (nba_api, Kaggle sets, hoopR, nba_data) | | Free | All come from NBA.com, Basketball-Reference or ESPN | Out |
+
+No provider confirmed a history of injury reports with timestamps, which the
+backtest needs to stop using tip-time rosters. Next step, no money spent:
+written questions to BALLDONTLIE (sources of plays, lineups and advanced
+stats; injury timestamps and history; first season of player box scores),
+MySportsFeeds (a written license for a free invite-only group, ML training,
+keeping data after cancelling) and SportsDataIO (a quote covering the same).
 
 ## The model, briefly
 
