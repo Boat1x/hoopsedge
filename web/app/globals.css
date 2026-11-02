@@ -1620,3 +1620,7 @@ main.with-slip {
 .back:hover {
   color: var(--ink);
 }
+
+.turn.assistant .bubble { white-space: normal; }
+.bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
+.bubble ul, .bubble ol { padding-left: 1.4rem; }

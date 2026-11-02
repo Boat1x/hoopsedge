@@ -55,7 +55,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
       <p className={age > 60 ? "warn" : "hint"}>
         Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
         {age > 60
-          ? "Prices move: type the price your book shows now and the verdict updates."
+          ? "Prices move: confirm the full ticket at your sportsbook. Typed prices remain unverified."
           : "Check the price at the book before you bet."}
       </p>
       <p className="hint">
@@ -107,15 +107,17 @@ export default function GlobalSlip() {
   const single = legs.length === 1;
   const ticketPrice = single ? parseOdds(legs[0].priceText) : (parseOdds(ticketText) ?? v?.bookParlay ?? null);
   // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
-  const fair = v && v.pPay > 0 ? decimalToAmerican(1 / v.pPay) : NaN;
+  const fairProbability = single ? v?.pPay : v?.pHit;
+  const fair = fairProbability && fairProbability > 0 ? decimalToAmerican(1 / fairProbability) : NaN;
   const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = v && Number.isFinite(dec) ? dec * v.pPay - 1 : null;
+  // A typed ticket price is useful for logging, but is not a verified sportsbook quote.
+  const ev = single && v && Number.isFinite(dec) ? dec * v.pPay - 1 : null;
   // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
   const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
   // the worst price that still clears the floor
   const takeAt = v && v.pPay > 0 ? decimalToAmerican((1 + s.minEdge) / v.pPay) : NaN;
   const floorPct = `${Math.round(s.minEdge * 100)}%`;
-  const frac = v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, pushEq, s.kellyMult, legs.length > 1) : 0;
+  const frac = single && v && Number.isFinite(dec) ? stakeFraction(v.pHit, dec, pushEq, s.kellyMult, legs.length > 1) : 0;
   const suggested = Math.floor(frac * s.bankroll);
   const games = useMemo(() => {
     const order: string[] = [];
@@ -304,21 +306,7 @@ export default function GlobalSlip() {
                       value={single ? legs[0].priceText : ticketText}
                       onChange={(e) => (single ? s.update(0, { priceText: e.target.value }) : setTicketText(e.target.value))}
                     />
-                    {!single && v.bookParlay != null && !ticketText && (
-                      <span className="hint">
-                        Using {american(v.bookParlay)}: {legs[0].book}&rsquo;s leg prices multiplied, which is how a book
-                        pays a parlay across games. Type the price your book shows if it differs.
-                      </span>
-                    )}
-                    {!single && v.bookParlay == null && v.sameGameGroups === 0 && (
-                      <span className="hint">
-                        The legs aren&rsquo;t all priced at one book, so there&rsquo;s no single price to assume. Type
-                        the parlay price your book shows.
-                      </span>
-                    )}
-                    {!single && v.sameGameGroups > 0 && (
-                      <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
-                    )}
+                    {!single && <span className="hint">User-reported price for logging only. A verified current sportsbook quote for these exact legs and settlement rules is required for executable EV or a stake recommendation.</span>}
                   </label>
                   {ev != null ? (
                     <div className={`verdict ${ev >= s.minEdge ? "good" : ev > 0 ? "thin" : "bad"}`}>
@@ -336,7 +324,7 @@ export default function GlobalSlip() {
                     </div>
                   ) : (
                     <p className="hint">
-                      Clears the {floorPct} floor at {american(takeAt)} or better (fair is {american(fair)}).
+                      {single ? <>Clears the {floorPct} floor at {american(takeAt)} or better (fair is {american(fair)}).</> : <>Model fair odds for all legs winning: {american(fair)}. No verified full-ticket quote; executable EV and stake recommendation are unavailable.</>}
                     </p>
                   )}
 
@@ -349,7 +337,7 @@ export default function GlobalSlip() {
                       Stake ($)
                       <input
                         inputMode="decimal"
-                        placeholder={suggested >= 1 ? String(suggested) : "10"}
+                        placeholder={suggested >= 1 ? String(suggested) : "Your stake"}
                         value={stakeText}
                         onChange={(e) => setStakeText(e.target.value)}
                       />
