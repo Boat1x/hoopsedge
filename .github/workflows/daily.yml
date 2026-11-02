@@ -163,15 +163,30 @@ jobs:
       - name: Verify published prices against archived source responses
         run: python scripts/verify_slate.py "$SLATE_DATE"
 
+      - name: Replay a frozen prediction without provider requests
+        run: python scripts/replay_forward.py "reports/slates/$SLATE_DATE" --trust-local-model
+
       - name: Preserve raw quotes and decision artifacts
         if: inputs.mode != 'dry-run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/archive_slate.py "$SLATE_DATE"
 
+      - name: Append forward predictions before publication
+        if: inputs.mode != 'dry-run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/forward_paper.py publish --date "$SLATE_DATE"
+
       - name: Publish to the app
         if: inputs.mode != 'dry-run'
         run: hoopsedge publish --date "$SLATE_DATE"
+
+      - name: Evaluate frozen forward records using already updated box scores
+        if: inputs.mode != 'dry-run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/forward_paper.py evaluate --date "$SLATE_DATE"
 
       - name: Keep the slate and its raw odds for checking
         if: success() || failure()

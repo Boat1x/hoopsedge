@@ -40,7 +40,7 @@ def main():
         import base64
         import pandas as pd
         from hoopsedge.live.remote import Ingest, slate_payload, pack_sims
-        date = json.loads((args.prediction_record / "run_record.json").read_text())["date"]
+        date = json.loads((args.prediction_record / "slate.json").read_text())["date"]
         payload = publication_payload(slate_payload(date, args.prediction_record), snapshot)
         candidates = gzip.compress(pd.DataFrame(payload["picks"]).to_csv(index=False).encode(), mtime=0)
         ingest = Ingest()

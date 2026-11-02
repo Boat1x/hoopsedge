@@ -9,7 +9,7 @@ import pytest
 
 from hoopsedge.data.credit_ledger import LocalLedger, BudgetExceeded
 from hoopsedge.data.oddsapi import OddsAPI
-from hoopsedge.live.records import canonical, material_fingerprint, write_decision_pack, seal_record, verify_record, ReplaySimulation
+from hoopsedge.live.records import canonical, material_fingerprint, write_decision_pack, verify_record, ReplaySimulation
 from hoopsedge.live.refresh import checked_budget, compatible_games, SharedQuoteClient, refresh_snapshot, publication_payload
 from hoopsedge.parlay.legs import Leg, outcomes
 from test_live_market import simulation, fixture
@@ -41,7 +41,15 @@ def record(root, now):
     write_decision_pack(root, simulation(), "BKN", "NY", base["run"])
     policy = root/"policy.json"
     policy.write_text('{"id":"prospective-singles-v1"}')
-    seal_record(root, policy)
+    from hoopsedge.live.forward import digest as value_digest, file_hash
+    policy_value = {"id": "forward-paper-v1"}
+    folder = root / "forward" / "fixture-capture"
+    folder.mkdir(parents=True)
+    (root / "forward/policy.json").write_bytes(canonical(policy_value))
+    manifest = {"schema": "hoopsedge-forward-v1", "policy_sha256": value_digest(policy_value),
+        "artifacts": {str(p.relative_to(root)).replace("\\", "/"): {"sha256": file_hash(p), "bytes": p.stat().st_size}
+                      for p in root.rglob("*") if p.is_file() and "forward" not in p.relative_to(root).parts}, "record_files": {}}
+    (folder / "manifest.json").write_bytes(canonical(manifest))
     return base, meta
 
 
@@ -145,26 +153,8 @@ def test_refresh_reprices_new_exact_line_without_fitting(tmp_path):
     assert snap["quote_snapshot_id"] != meta["quote_snapshot_id"]
     assert snap["quotes"][0]["stake_frac"] == 0
     assert not snap["estimates_invalidated"]
-    assert snap["paper_candidates"]
-    assert snap["paper_candidates"][0]["decision_at"] == snap["decision_at"]
     assert pd.Timestamp(snap["decision_at"]) >= pd.Timestamp(snap["quote_fetched_at"])
 
-
-def test_quote_archive_reader_uses_existing_hash_anchor_and_deduplicates(tmp_path):
-    import gzip
-    from hoopsedge.backtest.forward import archived_candidates
-    from hoopsedge.live.records import digest
-    from test_forward import row
-    now = pd.Timestamp.now(tz="UTC")
-    _, meta = record(tmp_path, now)
-    r = row()
-    snap = dict(prediction_run_id=meta["prediction_run_id"],
-        record_manifest_sha256=digest((tmp_path/"record_manifest.json").read_bytes()), paper_candidates=[r, r])
-    path = tmp_path/"quote-snapshot.json.gz"
-    path.write_bytes(gzip.compress(canonical(snap)))
-    assert len(archived_candidates([tmp_path], [(path, digest(path.read_bytes()))])) == 1
-    with pytest.raises(ValueError, match="hash mismatch"):
-        archived_candidates([tmp_path], [(path, "wrong")])
 
 
 def test_publication_keeps_prediction_and_removes_disappeared_offers():

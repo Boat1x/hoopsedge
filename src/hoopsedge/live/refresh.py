@@ -120,7 +120,7 @@ def refresh_snapshot(root: Path, material: dict, config: dict, api: OddsAPI, led
     now = checked_budget(config, now)
     manifest = verify_record(root)
     base = json.loads((root / "run_inputs.json").read_text())
-    meta = json.loads((root / "run_record.json").read_text())
+    meta = json.loads((root / "slate.json").read_text())
     games, invalid = compatible_games(base, material, config, now)
     sims = {str(g["game_id"]): ReplaySimulation((root / "decision_sims" / f"{g['game_id']}.bin.gz").read_bytes()) for g in games}
     if any(s.run != manifest["prediction_run_id"] for s in sims.values()): raise ValueError("Prediction/run mismatch")
@@ -140,14 +140,12 @@ def refresh_snapshot(root: Path, material: dict, config: dict, api: OddsAPI, led
     for p in prices:
         p.extra.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id, estimate_status="compatible")
         for o in p.extra["offers"]: o.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id)
-    from ..backtest.forward import candidate_rows
-    paper = candidate_rows(prices, {**meta, "quote_snapshot_id": snapshot_id, "decision_at": ended.isoformat()}, base)
     return {"prediction_run_id": manifest["prediction_run_id"], "quote_snapshot_id": snapshot_id,
-        "decision_at": ended.isoformat(), "paper_candidates": paper,
+        "decision_at": ended.isoformat(),
         "model_version": meta["model_version"], "quote_fetched_at": max((r["received_at"] for r in client.records), default=None),
         "material_checked_at": material.get("observed_at"), "estimates_invalidated": invalid,
         "material_check": material, "refreshed_games": [str(g["game_id"]) for g in games], "refreshed_markets": config["markets"],
-        "record_manifest_sha256": digest((root / "record_manifest.json").read_bytes()),
+        "record_manifest_sha256": manifest["manifest_sha256"],
         "quotes": [p.as_dict() for p in prices], "raw_records": client.records,
         "recommendation_status": "disabled_unvalidated", "reserved_total": ledger.reserved}
 

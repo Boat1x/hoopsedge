@@ -105,36 +105,40 @@ fitting or external calls. All **4,743 model probabilities across 15 games match
 exactly at the stored four-decimal precision**. This verifies reconstruction, not
 accuracy against outcomes. Those old records were not backdated or relabeled.
 
-New archives add a per-artifact SHA-256 manifest, dependency versions, code commit,
-material-input fingerprints, the policy file, and lossless full decision draws.
+New archives extend the existing forward manifest with lossless full decision draws.
+The existing manifest already records per-artifact SHA-256 hashes, dependencies,
+code, configuration, input provenance, and the registered policy. The refresh worker
+verifies that same manifest and derives per-game material fingerprints from its
+immutable inputs; it does not create a second prediction manifest.
 The existing 4,000-draw browser packs stay small; full 20,000-draw decision packs
 permit exact line repricing without dependency-sensitive stochastic replay.
 The measured 15-game full packs total 19,366,278 bytes. The publisher retains its
 30 MB archive size guard. It fails before publication rather than dropping evidence.
-Quote-only archives also carry prospective candidate rows. The evaluator checks
-their published blob hash and original prediction-manifest hash before combining
-them with run archives and deduplicating refreshes. No second ledger is created.
+Quote-only snapshots retain their raw response envelopes and original prediction-
+manifest hash in the existing source archive/runs mechanism. No second paper-test
+policy, evaluator or ledger is introduced. The existing scheduled forward-capture
+path remains authoritative. Quote-only snapshots are coverage/replay evidence and
+are not automatically admitted as new paper decisions; connecting their capture
+adapter to the existing forward store is an additional activation prerequisite.
 
 ## Prospective paper policy
 
-`config/paper_policy_v1.json` defines selection before outcomes are assessed.
-Only singles with a fresh exact two-sided same-book market, compatible prediction,
-known pregame horizon and all three probabilities enter the primary comparison.
-There is no EV/outcome selection filter. The earliest eligible row in each
-paper cohort is drawn from the existing supported-market and data-sanity universe;
-the existing model/market discrepancy rejection remains in effect. The earliest
-eligible row in each
-2–30, 30–120 and 120–1,440 minute horizon is retained per game/exact market/book/
-model version. Repeated quote refreshes and model runs are not independent bets.
+The existing `config/forward-paper-v1.json` and `docs/forward-paper-test.md` remain
+authoritative. Selection is registered before outcomes: the first eligible archived
+snapshot per game/book/market/athlete/stat/side is the primary decision, regardless
+of edge. Changed lines, refreshes and model versions do not create new primary bets.
+Model-only, consensus-market and blended probabilities use identical eligible rows.
+The forward cohort retains model/market disagreements even when live pricing abstains.
 
-Model-only, same-book no-vig market and blended probabilities use the identical
-selected rows. Pushes, voids and unresolved settlements are excluded identically
-from binary scores. Reports group by model version, book, stat and horizon and
-include games and slate dates. Brier score, log loss, calibration and hypothetical
-one-unit returns are research metrics. Paired whole-day bootstrap intervals require
-20 independent slate dates and retain all within-day market/book/game dependence.
-Parlays remain a separate unactivated cohort. CLV remains withheld without verified
-exact-line closing observations. No production outcomes were evaluated this iteration.
+Reports separate model version, bookmaker, stat and prediction horizon. Paired
+circular moving-block bootstrap intervals retain every correlated offer in each
+slate date, use seven-date blocks and 1,000 replicates, and are withheld below 14
+distinct dates. That threshold does not validate a recommendation. Pushes, voids,
+missing players and unusual settlement rules remain explicit exceptions; decisive-
+outcome paper returns are not full-cohort ROI. Parlays are a separate coverage
+cohort with unavailable executable return/market-comparison metrics. CLV remains
+withheld without verified closing observations. No historical requests or model
+profitability conclusions are part of this iteration.
 
 ## Release / rollback
 
