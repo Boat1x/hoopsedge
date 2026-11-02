@@ -22,12 +22,13 @@ import { parsePack } from "@/lib/simpack";
 const RUN = "2026-11-02T22:00:00Z";
 const env = () => ({ date: "2026-11-02", weights: {}, minEdge: 0.02, slip: [], packRun: RUN });
 const q = { team: "Knicks", legs_min: 4, legs_max: 4, same_game: "only" as const };
-function pack(run = RUN, home = "NYK", gameId = "g1") {
+function pack(run = RUN, home = "NYK", gameId = "g1", withVoids = false) {
   const players = Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, team: i < 4 ? 0 : 1 }));
   const manifest = Buffer.from(JSON.stringify({ v: 2, game_id: gameId, n: 100, home, away: "CLE", players, stats: ["pts"], run }));
   const len = Buffer.alloc(4); len.writeUInt32LE(manifest.length);
   const scores = Buffer.alloc(400); for (let i = 0; i < 200; i++) scores.writeInt16LE(110, i * 2);
   const played = Buffer.alloc(8 * 13, 255);
+  if (withVoids) for (let i = 10; i < 20; i++) played[Math.floor(i / 8)] &= ~(1 << (7 - i % 8));
   // Each leg wins in the same first ten draws: joint .1, not .1^4.
   const stats = Buffer.from(Array.from({ length: 800 }, (_, i) => i % 100 < 10 ? 30 : 10));
   return Buffer.concat([len, manifest, scores, Buffer.alloc(100), played, stats]);
@@ -42,7 +43,7 @@ beforeEach(() => {
   fx.pack = new Uint8Array(gzipSync(pack()));
   fx.games = [{ game_id: "g1", home_abbr: "NY", away_abbr: "CLE", start_utc: "2099-11-03T00:00:00Z" }];
   fx.picks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, game_id: "g1", slate_date: "2026-11-02", is_current: true,
-    source_run: RUN, market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
+    source_run: RUN, quoted_at: new Date(Date.now() - 1000).toISOString(), market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
     selection: "over", line: 20.5, price: 200, book: "Fixture Book", p_model: 0.1, p_fair: 0.1, p_market: 0.1, ev: -0.7, fair_price: 900 } as Pick));
 });
 
@@ -109,6 +110,19 @@ describe("team membership, market search and simulation provenance", () => {
 });
 
 describe("full ticket quote gate", () => {
+  it("accounts for refunds in fair odds and withholds unknown subset payouts", async () => {
+    fx.pack = new Uint8Array(gzipSync(pack(RUN, "NYK", "g1", true)));
+    const single = await priceParlayTool(new ToolState(env()), { legs: [{ pick_id: 1 }] });
+    expect(single.fair_price).toBe(800);
+    expect(single.ev_per_dollar).toBeCloseTo(-0.6);
+    const unquoted = await priceParlayTool(new ToolState(env()), { legs: [{ pick_id: 1 }, { pick_id: 2 }] });
+    expect(unquoted.fair_price).toBeNull();
+    expect(unquoted.ev_per_dollar).toBeNull();
+    const quoted = await buildParlays(new ToolState({ ...env(), ticketQuotes: [quote()] }), q);
+    expect(quoted.near_misses[0].fair_price).toBe(800);
+    expect(quoted.near_misses[0].ev_per_dollar).toBeCloseTo(9.1);
+  });
+
   it("does not use fair odds or products to claim a payout match", async () => {
     const out = await buildParlays(new ToolState(env()), { ...q, target: payoutTarget(5, 500, "total_return") });
     expect(out.status).toBe("no_verified_ticket"); expect(out.parlays).toEqual([]);

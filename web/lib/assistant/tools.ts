@@ -110,6 +110,8 @@ export class ToolState {
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const fairAmerican = (decimal: number | null) => decimal != null && Number.isFinite(decimal) && decimal > 1
+  ? Math.round(decimalToAmerican(decimal)) : null;
 
 function gameLabel(g: Game): string {
   return `${g.away_abbr} at ${g.home_abbr}`;
@@ -177,7 +179,7 @@ function pickRow(p: Pick, teams: Teams, st: ToolState) {
     model_chance: v.pModel,
     market_chance_no_vig: p.p_market == null ? null : r3(p.p_market),
     blended_chance: v.pHit,
-    fair_price: v.pHit > 0 && v.pHit < 1 ? Math.round(decimalToAmerican(1 / v.pHit)) : null,
+    fair_price: fairAmerican(v.fairDecimal),
     ev_at_book_price: ticketEV(v, p.price, 1),
     clears_the_floor: p.extra?.recommendation_eligible === true && (ticketEV(v, p.price, 1) ?? -Infinity) >= st.env.minEdge,
   };
@@ -216,7 +218,7 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   if (q.min_ev != null) rows = rows.filter((p) => p.ev >= q.min_ev!);
   const before = rows.length;
   const openIds = new Set(games.filter((g) => isPriceable(g, st.now)).map((g) => g.game_id));
-  rows = rows.filter((p) => openIds.has(p.game_id) && (!p.extra || freshQuote(p.quoted_at, st.now)));
+  rows = rows.filter((p) => openIds.has(p.game_id) && (!(p.extra || p.source_run) || freshQuote(p.quoted_at, st.now)));
   const droppedStarted = before - rows.length;
   rows = rows.sort((a, b) => b.ev - a.ev).slice(0, Math.min(q.limit ?? 25, 60));
   const selectedIds = [...new Set(rows.map((p) => p.game_id))];
@@ -322,6 +324,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
   }
   await st.loadPacks(legs.map((l) => l.game_id));
   await st.loadPicks(legs.map((l) => l.game_id));
+  for (const l of legs) if (await st.started(l.game_id)) throw new Error("A game reached the two-minute pregame cutoff while loading this ticket.");
   const v = priceSlip(legs, st.packs, st.picks, st.env.weights);
   const quote = st.env.ticketQuotes?.find((q) => validTicketQuote(q, legs, st.env.packRun, st.now));
   const single = legs.length === 1;
@@ -332,7 +335,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
   const ev = ticket == null ? null : single
     ? ticketEV(v, ticket, 1)
     : americanToDecimal(ticket) * v.pHit + v.pAnyPush - 1;
-  const fair = v.pHit > 0 && v.pHit < 1 ? Math.round(decimalToAmerican(1 / v.pHit)) : null;
+  const fair = fairAmerican(quote && !single && v.pHit > 0 ? (1 - v.pAnyPush) / v.pHit : v.fairDecimal);
   return {
     legs: legs.map((l, i) => ({
       bet: `${l.teams?.away} at ${l.teams?.home}: ${legLabel(l, l.teams ?? { home: "Home", away: "Away" })}`,
@@ -342,7 +345,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
       blended_chance: v.legFair[i], model_chance: v.legModel[i], void_or_push_chance: v.legPush[i],
     })),
     game_ids: [...new Set(legs.map((l) => l.game_id))],
-    settlement_known: v.settlementKnown, cross_game_dependence_bounds: v.dependenceBounds,
+    settlement_known: v.settlementKnown || !!quote, cross_game_dependence_bounds: v.dependenceBounds,
     hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fair,
     book_parlay_price: quote?.american ?? null, quote_id: quote?.id ?? null,
     quote_book: quote?.book ?? null,
@@ -351,7 +354,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
     recommended: false, needs_quote: !single && !quote,
     verdict: ev == null ? "No verified full-ticket sportsbook quote. No executable EV or stake recommendation."
       : ev >= st.env.minEdge ? "The calculated return clears the edge floor at the verified price." : "The calculated return does not clear the edge floor.",
-    note: "Estimated probabilities use joint simulated outcomes within each game. Across-game estimates assume conditional independence. Live calibration is unvalidated; no recommended stake. Fair odds describe the all-legs-win model estimate, not a sportsbook payout. Void settlement requires the full ticket's rules.",
+    note: "Estimated probabilities use joint simulated outcomes within each game. Across-game estimates assume conditional independence. Live calibration is unvalidated; no recommended stake. Fair odds account for refunds under known settlement rules and are withheld when subset payouts are unknown. A sportsbook quote is still required to establish the available payout.",
   };
 }
 
@@ -444,7 +447,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const pool = ids.flatMap((id) => st.picks.get(id) ?? []).flatMap((p) => p.extra?.offers?.length
     ? p.extra.offers.map((o) => ({ ...p, book: o.book, price: o.price, quoted_at: o.quoted_at, ev: o.estimated_ev })) : [p]).filter((p) => p.market !== "spread"
     && p.is_current !== false && !!p.book && Number.isFinite(americanToDecimal(p.price))
-    && !st.missing.has(p.game_id) && (!p.extra || freshQuote(p.quoted_at, st.now))
+    && !st.missing.has(p.game_id) && (!(p.extra || p.source_run) || freshQuote(p.quoted_at, st.now))
     && (!q.markets?.length || q.markets.includes(p.market as Market))
     && (!q.stats?.length || p.market === "player" && q.stats.includes(p.stat ?? ""))
     && (p.market !== "player" || playerTeam(st.packs.get(p.game_id), p.athlete_id) != null)
@@ -458,7 +461,6 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     && (q.same_game !== "only" || !ps.length || ps[0].game_id === p.game_id)
     && (q.same_game !== "never" || ps.every((x) => x.game_id !== p.game_id))
     && ps.every((x) => !conflicts(x as Leg, p as Leg));
-  const fair = (p: number) => p > 0 && p < 1 ? Math.round(decimalToAmerican(1 / p)) : null;
   const takeAt = (_p: number) => null; // No threshold recommendation without validated live calibration.
   const quoted: BuiltParlay[] = [];
   // Match full quotes against the ENTIRE market pool, without EV/probability pruning.
@@ -476,7 +478,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     const v = priceSlip(ls, st.packs, st.picks, st.env.weights);
     const ev = d * v.pHit + v.pAnyPush - 1;
     quoted.push({ rank: quoted.length + 1, legs: labels(ls), book: quote.book, hit_chance: v.pHit,
-      fair_price: fair(v.pHit), book_price: quote.american, clears_floor_at_or_better: takeAt(v.pHit),
+      fair_price: fairAmerican(v.pHit > 0 ? (1 - v.pAnyPush) / v.pHit : null), book_price: quote.american, clears_floor_at_or_better: takeAt(v.pHit),
       ev_per_dollar: ev, recommended: ev >= st.env.minEdge && ps.every((p) => p.extra?.recommendation_eligible === true), quote_id: quote.id,
       quote_expires_at: quote.expiresAt, slip_legs: ls });
   }
@@ -489,7 +491,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
       const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights);
       const lift = v.games.find((g) => g.idx.length > 1)?.v.lift;
       candidates.push({ rank: candidates.length + 1, legs: labels(ls), book: ps[0].book!,
-        hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fair(v.pHit), clears_floor_at_or_better: takeAt(v.pHit),
+        hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fairAmerican(v.fairDecimal), clears_floor_at_or_better: takeAt(v.pHit),
         correlation_lift: lift != null && Number.isFinite(lift) ? lift : null,
         needs_quote: true, same_game: v.sameGameGroups > 0, payout_match: "unverified", slip_legs: ls });
     }

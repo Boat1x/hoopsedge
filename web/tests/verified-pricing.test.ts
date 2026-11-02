@@ -31,6 +31,9 @@ describe("verified pricing boundaries", () => {
     expect(freshQuote(null, now)).toBe(false);
     expect(safeBookLink("javascript:alert(1)")).toBeNull();
     expect(safeBookLink("https://fanduel.com.evil.test/")).toBeNull();
+    expect(safeBookLink("https://{state}.betparx.com/event/1")).toBeNull();
+    expect(safeBookLink("https://sportsbook.caesars.com/us/%7Bstate%7D/bet/1")).toBeNull();
+    expect(safeBookLink("https://sportsbook.draftkings.com/?outcomes=verified")).toBe("https://sportsbook.draftkings.com/?outcomes=verified");
   });
 
   it("checks game identity and run identity for every simulation", async () => {
