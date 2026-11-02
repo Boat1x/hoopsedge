@@ -140,6 +140,18 @@ def perf():
         con.print("nothing settled yet")
 
 
+@app.command("props-history")
+def props_history(seasons: list[int] = typer.Argument(None), rps: float = 6.0):
+    """Cache every book's player-prop prices (open and close) for completed games."""
+    import pandas as pd
+    from .config import PATHS
+    from .data.props import download_props
+    g = pd.read_parquet(PATHS.processed / "games.parquet")
+    seasons = seasons or [2023, 2024, 2025, 2026, 2027]
+    ids = g.loc[g["season"].isin(seasons) & g["completed"], "game_id"].tolist()
+    con.print(download_props(ids, rps=rps))
+
+
 @app.command()
 def publish(date: str = typer.Option(str(_date.today()), help="YYYY-MM-DD slate to publish")):
     """Send a slate (games, fair lines, picks, parlays, sim packs) to the app."""

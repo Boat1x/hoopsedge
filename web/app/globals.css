@@ -651,6 +651,28 @@ table.data tr.muted td {
   gap: 2px;
 }
 
+.line-cell {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.line-cell .sub {
+  font-size: 0.76rem;
+  font-stretch: 88%;
+  color: var(--ink-3);
+}
+
+.line-cell .sub.only-sm {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .line-cell .sub.only-sm {
+    display: inline;
+  }
+}
+
 .who .team {
   color: var(--ink-3);
   font-size: 0.8rem;

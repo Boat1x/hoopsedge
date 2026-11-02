@@ -77,8 +77,14 @@ export function sameLeg(a: Leg, b: Leg): boolean {
   );
 }
 
-/** The backtest's learned weight on the model, by market. */
-export function modelWeight(market: Market, weights: Record<string, number> | null | undefined): number {
+/** The backtest's learned weight on the model, by market (and by stat for player props). */
+export function modelWeight(
+  market: Market,
+  weights: Record<string, number> | null | undefined,
+  stat?: string | null,
+): number {
+  const byStat = market === "player" && stat ? weights?.[`player_${stat}`] : undefined;
+  if (typeof byStat === "number") return byStat;
   const w = weights?.[market];
   return typeof w === "number" ? w : market === "player" ? 0.35 : 0.1;
 }

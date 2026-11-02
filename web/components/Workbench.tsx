@@ -28,6 +28,7 @@ interface Props {
   projections: Projection[];
   picks: Pick[];
   weights: Record<string, number>;
+  minEdge: number;
   bankroll: number;
   kellyMult: number;
   groups: { id: string; name: string }[];
@@ -55,7 +56,7 @@ function matchPick(picks: Pick[], l: Leg): Pick | undefined {
 }
 
 export default function Workbench(props: Props) {
-  const { date, game, projections, picks, weights, bankroll, kellyMult, groups } = props;
+  const { date, game, projections, picks, weights, minEdge, bankroll, kellyMult, groups } = props;
   const teams = { home: game.home_abbr, away: game.away_abbr };
   const [legs, setLegs] = useState<SlipLeg[]>(props.initial);
   const [pack, setPack] = useState<SimPack | null>(null);
@@ -118,7 +119,15 @@ export default function Workbench(props: Props) {
     <div className="workbench">
       <div>
         <QuickLines game={game} onAdd={add} inSlip={inSlip} />
-        <PropsTable projections={projections} pack={pack} onAdd={add} inSlip={inSlip} gameId={game.game_id} />
+        <PropsTable
+          projections={projections}
+          picks={picks}
+          minEdge={minEdge}
+          pack={pack}
+          onAdd={add}
+          inSlip={inSlip}
+          gameId={game.game_id}
+        />
       </div>
       <Slip
         date={date}
@@ -206,14 +215,53 @@ function QuickLines({ game, onAdd, inSlip }: { game: WorkbenchGame; onAdd: (l: L
 
 // ------------------------------------------------------------------ player props
 
+interface BookLine {
+  line: number;
+  book: string | null;
+  over: Pick | undefined;
+  under: Pick | undefined;
+}
+
+/** The book's line per player and stat: the one with both sides posted, closest to a coin flip. */
+function bookLines(picks: Pick[]): Map<string, BookLine> {
+  const byLine = new Map<string, BookLine>();
+  for (const p of picks) {
+    if (p.market !== "player" || !p.athlete_id || !p.stat || p.line == null) continue;
+    if (p.selection !== "over" && p.selection !== "under") continue;
+    const k = `${p.athlete_id}:${p.stat}:${p.line}`;
+    const e = byLine.get(k) ?? { line: p.line, book: p.book, over: undefined, under: undefined };
+    e[p.selection] = p;
+    byLine.set(k, e);
+  }
+  const best = new Map<string, BookLine>();
+  for (const [k, e] of byLine) {
+    if (!e.over || !e.under) continue;
+    const key = k.split(":").slice(0, 2).join(":");
+    const cur = best.get(key);
+    const dist = (b: BookLine) => Math.abs((b.over?.p_market ?? 0.5) - 0.5);
+    if (!cur || dist(e) < dist(cur)) best.set(key, e);
+  }
+  return best;
+}
+
+function bestSide(b: BookLine): Pick | undefined {
+  const o = b.over?.ev ?? -Infinity;
+  const u = b.under?.ev ?? -Infinity;
+  return o >= u ? b.over : b.under;
+}
+
 function PropsTable({
   projections,
+  picks,
+  minEdge,
   pack,
   onAdd,
   inSlip,
   gameId,
 }: {
   projections: Projection[];
+  picks: Pick[];
+  minEdge: number;
   pack: SimPack | null;
   onAdd: (l: Leg) => void;
   inSlip: (l: Leg) => boolean;
@@ -221,19 +269,42 @@ function PropsTable({
 }) {
   const [stat, setStat] = useState("pts");
   const [showAll, setShowAll] = useState(false);
+  const [byEdge, setByEdge] = useState(false);
   const inPack = useMemo(() => new Set(pack?.players.map((p) => p.id) ?? []), [pack]);
+  const lines = useMemo(() => bookLines(picks), [picks]);
+  const books = useMemo(() => {
+    const names = new Set<string>();
+    for (const b of lines.values()) if (b.book) names.add(b.book);
+    return [...names];
+  }, [lines]);
+  const edgeOf = (p: Projection) => {
+    const b = lines.get(`${p.athlete_id}:${stat}`);
+    return b ? (bestSide(b)?.ev ?? -Infinity) : -Infinity;
+  };
   const rows = projections
     .filter((p) => p.proj[stat])
-    .filter((p) => showAll || (p.minutes ?? 0) >= 10)
-    .sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0));
-  const hidden = projections.filter((p) => (p.minutes ?? 0) < 10).length;
+    .filter((p) => showAll || (p.minutes ?? 0) >= 10 || lines.has(`${p.athlete_id}:${stat}`))
+    .sort((a, b) => (byEdge ? edgeOf(b) - edgeOf(a) : 0) || (b.minutes ?? 0) - (a.minutes ?? 0));
+  const hidden = projections.filter((p) => (p.minutes ?? 0) < 10 && !lines.has(`${p.athlete_id}:${stat}`)).length;
+  const posted = projections.filter((p) => lines.has(`${p.athlete_id}:${stat}`)).length;
+  const bookName = books.length === 1 ? books[0] : "the book";
 
   return (
     <section aria-labelledby="pp-h" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <h2 id="pp-h">Player lines</h2>
       <p className="note">
-        The fair line is the half-point where the model sees an even split; the percentage is how often the player
-        goes over it.
+        {posted > 0 ? (
+          <>
+            Lines are {bookName}&rsquo;s where it posts one, with its prices; elsewhere the model&rsquo;s fair line. Over is
+            the chance of the over after blending the model with the book. Edge is the expected return of the better side at
+            the book&rsquo;s price.
+          </>
+        ) : (
+          <>
+            No book lines for this stat yet, so these are the model&rsquo;s fair lines: the half-point where it sees an even
+            split. Over is how often the player goes over it.
+          </>
+        )}
       </p>
       <div className="chip-row stat-tabs" role="group" aria-label="Stat">
         {STATS.map((s) => (
@@ -242,6 +313,16 @@ function PropsTable({
           </button>
         ))}
       </div>
+      {posted > 0 && (
+        <div className="chip-row" role="group" aria-label="Order">
+          <button type="button" className="chip" aria-pressed={!byEdge} onClick={() => setByEdge(false)}>
+            Most minutes first
+          </button>
+          <button type="button" className="chip" aria-pressed={byEdge} onClick={() => setByEdge(true)}>
+            Biggest edge first
+          </button>
+        </div>
+      )}
       <div className="table-wrap">
         <table className="data">
           <thead>
@@ -249,8 +330,9 @@ function PropsTable({
               <th>Player</th>
               <th className="num hide-sm">Min</th>
               <th className="num">Proj</th>
-              <th className="num">Fair line</th>
+              <th className="num">Line</th>
               <th className="num hide-sm">Over</th>
+              <th className="num hide-sm">Edge</th>
               <th className="num">
                 <span className="visually-hidden">Add to slip</span>
               </th>
@@ -258,17 +340,31 @@ function PropsTable({
           </thead>
           <tbody>
             {rows.map((p) => {
-              const [mean, fair, pOver] = p.proj[stat];
+              const [mean, fair, pOverFair] = p.proj[stat];
+              const b = lines.get(`${p.athlete_id}:${stat}`);
+              const at = b ? b.line : fair;
+              const pOver = b ? (b.over?.p_fair ?? null) : pOverFair;
+              const side = b ? bestSide(b) : undefined;
+              const edge = side?.ev ?? null;
+              const strong = edge != null && edge >= minEdge;
               const simulated = !pack || inPack.has(p.athlete_id);
               const leg = (selection: "over" | "under"): Leg => ({
                 game_id: gameId,
                 market: "player",
                 selection,
-                line: fair,
+                line: at,
                 stat,
                 athlete_id: p.athlete_id,
                 player: p.player,
               });
+              const edgeText =
+                side && edge != null ? (
+                  <span className={strong ? "pos" : "neg"}>
+                    {side.selection === "over" ? "O" : "U"} {signedPct(edge)}
+                  </span>
+                ) : (
+                  <span className="neg">&ndash;</span>
+                );
               return (
                 <tr key={p.athlete_id}>
                   <td>
@@ -286,9 +382,20 @@ function PropsTable({
                   <td className="num hide-sm">{p.minutes?.toFixed(0)}</td>
                   <td className="num">{mean.toFixed(1)}</td>
                   <td className="num">
-                    <strong>{fmtLine(fair)}</strong>
+                    <div className="line-cell">
+                      <strong>{fmtLine(at)}</strong>
+                      {b ? (
+                        <span className="sub">
+                          {american(b.over?.price)} / {american(b.under?.price)}
+                        </span>
+                      ) : (
+                        <span className="sub">fair</span>
+                      )}
+                      {b && <span className="sub only-sm">{edgeText}</span>}
+                    </div>
                   </td>
                   <td className="num hide-sm">{pct(pOver)}</td>
+                  <td className="num hide-sm">{b ? edgeText : <span className="neg">&ndash;</span>}</td>
                   <td className="num">
                     {simulated ? (
                       <span className="adds">
@@ -296,7 +403,7 @@ function PropsTable({
                           type="button"
                           className="add"
                           aria-pressed={inSlip(leg("over"))}
-                          aria-label={`${p.player} over ${fair} ${statShort(stat)}`}
+                          aria-label={`${p.player} over ${at} ${statShort(stat)}`}
                           onClick={() => onAdd(leg("over"))}
                         >
                           Over
@@ -305,7 +412,7 @@ function PropsTable({
                           type="button"
                           className="add"
                           aria-pressed={inSlip(leg("under"))}
-                          aria-label={`${p.player} under ${fair} ${statShort(stat)}`}
+                          aria-label={`${p.player} under ${at} ${statShort(stat)}`}
                           onClick={() => onAdd(leg("under"))}
                         >
                           Under

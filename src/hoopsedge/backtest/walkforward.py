@@ -30,6 +30,33 @@ from ..model.sim import SimParams, SimResult, simulate
 
 PROP_STATS = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "pra", "pr", "pa", "ra"]
 NAIVE_STATS = ["pts", "reb", "ast", "fg3m", "pra"]
+CDF_STATS = PROP_STATS + ["sb"]
+CDF_WIDTH = 41  # P(X <= k) for k0..k0+40, k0 = median - 20: covers every market line seen
+
+
+def cdf_grid(col: np.ndarray) -> tuple[int, bytes]:
+    """The model's CDF at integers around the median, as uint16 (1/65535 steps)."""
+    if len(col) == 0:
+        return 0, b""
+    k0 = max(0, int(np.floor(np.median(col))) - 20)
+    ks = np.arange(k0, k0 + CDF_WIDTH)
+    c = np.searchsorted(np.sort(col), ks, side="right") / len(col)
+    return k0, np.round(c * 65535).astype("<u2").tobytes()
+
+
+def p_over_from_grid(k0: int, grid: bytes, line: float) -> tuple[float, float]:
+    """(P(over), P(push)) at a line from a stored CDF grid (conditional on playing)."""
+    c = np.frombuffer(grid, dtype="<u2").astype(float) / 65535.0
+    def cdf(k: int) -> float:
+        if k < k0:
+            return 0.0
+        if k >= k0 + len(c):
+            return 1.0
+        return float(c[k - k0])
+    fl = int(np.floor(line))
+    if line == fl:  # whole-number line: equal is a push
+        return 1.0 - cdf(fl), cdf(fl) - cdf(fl - 1)
+    return 1.0 - cdf(fl), 0.0
 
 
 @dataclass
@@ -129,6 +156,8 @@ def _player_summaries(res: SimResult, g: pd.Series, actual: pd.DataFrame, l10: p
     act = actual.set_index("athlete_id")
     nl = l10.set_index("athlete_id")
     stats = {s: res.player_stat(s) for s in PROP_STATS + ["min"]}
+    sb = res.player_stat("sb")
+    dd, td = res.player_stat("dd"), res.player_stat("td")
     for j, pid in enumerate(res.player_ids):
         if pid not in act.index:
             continue
@@ -150,6 +179,17 @@ def _player_summaries(res: SimResult, g: pd.Series, actual: pd.DataFrame, l10: p
             r[f"{s}_act"] = float(x[s])
             if s != "min":
                 r[f"{s}_pit"] = _pit(col, x[s], rng.random())
+        # prop pricing is conditional on playing (books void a DNP)
+        played = res.minutes[:, j] > 0
+        r["p_play"] = float(played.mean())
+        for s in CDF_STATS:
+            col = (sb if s == "sb" else stats[s])[:, j][played]
+            r[f"{s}_k0"], r[f"{s}_cdf"] = cdf_grid(col)
+        r["p_dd"] = float(dd[:, j][played].mean()) if played.any() else np.nan
+        r["p_td"] = float(td[:, j][played].mean()) if played.any() else np.nan
+        r["sb_act"] = float(a["stl"] + a["blk"])
+        n10 = sum(int(v >= 10) for v in (a["pts"], a["oreb"] + a["dreb"], a["ast"], a["stl"], a["blk"]))
+        r["dd_act"], r["td_act"] = float(n10 >= 2), float(n10 >= 3)
         if pid in nl.index:
             for s in NAIVE_STATS:
                 v = nl.loc[pid, f"l10_{s}"]

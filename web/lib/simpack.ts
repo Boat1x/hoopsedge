@@ -220,7 +220,7 @@ export function priceParlay(
       marketSource = "slate";
     } else if (h.price != null && Number.isFinite(h.price)) {
       const cond = pWin / Math.max(1e-9, 1 - pPush);
-      pFair = blend(cond, devigSingle(h.price), modelWeight(legs[k].market, weights)) * (1 - pPush);
+      pFair = blend(cond, devigSingle(h.price), modelWeight(legs[k].market, weights, legs[k].stat)) * (1 - pPush);
       marketSource = "your price";
     }
     return { pWin, pPush, pFair, marketSource };

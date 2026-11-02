@@ -74,7 +74,10 @@ def build_report(write: bool = True) -> dict:
 
     weights = {mk: float(info[mk]["blend_weight_all"]) for mk in info}
     weights["team_total"] = weights["total"]
-    weights["player"] = 0.35  # no historical prop odds: conservative prior until the tracker has data
+    weights["player"] = 0.35  # prior, replaced by the prop-market fit below when it exists
+    pw = PATHS.reports / "props_weights.json"
+    if pw.exists():  # per-stat weights fit against real prop prices (scripts/props_report.py)
+        weights.update({k: float(v) for k, v in json.loads(pw.read_text()).items()})
 
     seasons = sorted(int(s) for s in games["season"].unique())
     headline = {

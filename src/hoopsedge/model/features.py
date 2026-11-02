@@ -227,4 +227,7 @@ def minutes_frame(pf: pd.DataFrame, absences: pd.DataFrame, games: pd.DataFrame,
 MINUTES_FEATURES = ["min_ewm4", "min_ewm12", "min_last", "min_season", "season_games_prev", "starts_last5",
                     "started_last", "n_dressed_prev", "days_rest", "new_team", "miss_min", "miss_min_same",
                     "miss_pts", "budget_ratio", "team_rank_min", "n_dressed", "playoffs", "team_b2b",
-                    "abs_spread", "home"]
+                    "home"]
+# abs_spread (the game's betting spread) stays on the frame for fitting the blowout
+# term on past games, but isn't a prediction feature: in the backtest it was the
+# closing spread, which a bet at the open can't know, and it carried ~0.4% of gain.

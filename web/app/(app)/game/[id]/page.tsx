@@ -127,6 +127,7 @@ export default async function GamePage({
         projections={projections}
         picks={picks}
         weights={slate.blend_weights ?? {}}
+        minEdge={slate.min_edge}
         bankroll={viewer.profile.bankroll}
         kellyMult={viewer.profile.kelly_mult}
         groups={viewer.groups.map((g) => ({ id: g.id, name: g.name }))}

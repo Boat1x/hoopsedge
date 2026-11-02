@@ -222,6 +222,38 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult]) ->
     return out, api.quota.remaining
 
 
+def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> list[tuple[Leg, float | None]]:
+    """Every book's main player-prop line from ESPN's feed (DraftKings this season),
+    both sides, with the no-vig chance from the pair."""
+    from ..data.props import fetch_live_props, main_lines, pair_over_under
+    try:
+        raw = fetch_live_props(game_ids)
+    except Exception as exc:  # props are optional for the slate
+        print(f"  ESPN props unavailable: {exc}")
+        return []
+    if raw.empty:
+        return []
+    paired = main_lines(pair_over_under(raw, "close"))
+    out: list[tuple[Leg, float | None]] = []
+    for r in paired.itertuples(index=False):
+        res = sims.get(r.game_id)
+        if res is None or r.athlete_id not in res.player_ids:
+            continue
+        name = res.player_names[res.player_index(r.athlete_id)]
+        common = dict(stat=r.stat, player_id=r.athlete_id, player_name=name, book=r.book)
+        out.append((Leg(r.game_id, "player", "over", float(r.line), float(r.over_price), **common), float(r.p_over_mkt)))
+        out.append((Leg(r.game_id, "player", "under", float(r.line), float(r.under_price), **common),
+                    float(1 - r.p_over_mkt)))
+    return out
+
+
+def model_weight(weights: dict[str, float], leg: Leg) -> float:
+    """The backtest's weight on the model for this leg's market (per stat for props)."""
+    if leg.market == "player":
+        return float(weights.get(f"player_{leg.stat}", weights.get("player", 0.3)))
+    return float(weights.get(leg.market, 0.3))
+
+
 def consensus_by_key(legs: list[tuple[Leg, float | None]]) -> dict[tuple, float]:
     acc: dict[tuple, list[float]] = {}
     for leg, p in legs:
@@ -265,7 +297,7 @@ def _blend_weights() -> dict[str, float]:
 
 
 def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy | None = None,
-              use_odds_api: bool | None = None) -> SlateResult:
+              use_odds_api: bool | None = None, use_espn_props: bool = True) -> SlateResult:
     policy = policy or StakePolicy()
     d = pd.Timestamp(date).normalize()
     P = PATHS.processed
@@ -359,6 +391,8 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
 
     # ---- odds -> legs
     legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines_espn) if len(lines_espn) else []
+    prop_legs = _legs_from_espn_props(list(sims), sims) if use_espn_props else []
+    legs.extend(prop_legs)
     quota = None
     want_api = bool(ODDS_API_KEY) if use_odds_api is None else use_odds_api
     if want_api:
@@ -372,7 +406,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         if res is None:
             continue
         try:
-            pk = price_leg(leg, res, cons.get(leg.key()), weights.get(leg.market, 0.3), policy)
+            pk = price_leg(leg, res, cons.get(leg.key()), model_weight(weights, leg), policy)
         except KeyError:
             continue
         picks.append(pk)
@@ -396,7 +430,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     (out_dir / "sgp.json").write_text(json.dumps([p.as_dict() for p in sgps], indent=2))
     notes.to_csv(out_dir / "injury_notes.csv", index=False)
     meta = {"date": str(d.date()), "n_games": len(projections), "n_sims": n_sims, "data_through": str(latest.date()),
-            "data_stale_days": stale_days, "odds_sources": ["espn"] + (["the-odds-api"] if want_api else []),
+            "data_stale_days": stale_days,
+            "odds_sources": ["espn"] + (["espn props"] if prop_legs else []) + (["the-odds-api"] if want_api else []),
+            "n_prop_lines": len(prop_legs) // 2,
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
     (out_dir / "slate.json").write_text(json.dumps(meta, indent=2))
