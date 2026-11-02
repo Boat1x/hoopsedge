@@ -73,6 +73,7 @@ class OddsAPI:
         self.ttl = cache_ttl_s
         self.quota = Quota()
         self.client = httpx.Client(timeout=30)
+        self._events: list[dict] | None = None
 
     def _get(self, path: str, params: dict, cache_key: str | None = None, ttl: int | None = None) -> object:
         ttl = self.ttl if ttl is None else ttl
@@ -96,24 +97,24 @@ class OddsAPI:
         return data
 
     # ---- live -------------------------------------------------------------
+    # Nothing live is read from the disk cache: a run's prices must be fetched at its
+    # prices_at (data/raw, cache included, carries over between runs). Each run asks
+    # once per market set and event, so this costs no extra credits.
     def events(self) -> list[dict]:
-        return self._get(f"/sports/{SPORT}/events", {}, cache_key="events", ttl=600)
+        """Tonight's events (free). Fetched once per client, so once per run."""
+        if self._events is None:
+            self._events = self._get(f"/sports/{SPORT}/events", {})
+        return self._events
 
     def game_odds(self, markets: list[str] = GAME_MARKETS) -> list[dict]:
         return self._get(f"/sports/{SPORT}/odds", {"regions": self.regions, "markets": ",".join(markets),
-                                                   "oddsFormat": "american"}, cache_key="game_odds")
+                                                   "oddsFormat": "american"})
 
     def event_odds(self, event_id: str, markets: list[str]) -> dict:
         return self._get(f"/sports/{SPORT}/events/{event_id}/odds",
-                         {"regions": self.regions, "markets": ",".join(markets), "oddsFormat": "american"},
-                         cache_key=f"event_{event_id}_{abs(hash(tuple(markets))) % 10**8}")
+                         {"regions": self.regions, "markets": ",".join(markets), "oddsFormat": "american"})
 
-    # ---- historical (paid plans) -------------------------------------------
-    def historical_event_odds(self, event_id: str, iso_ts: str, markets: list[str]) -> dict:
-        return self._get(f"/historical/sports/{SPORT}/events/{event_id}/odds",
-                         {"regions": self.regions, "markets": ",".join(markets), "oddsFormat": "american",
-                          "date": iso_ts}, cache_key=f"hist_{event_id}_{iso_ts}_{abs(hash(tuple(markets))) % 10**8}",
-                         ttl=-1)
+    # Historical snapshots: see oddsapi_history.HistoryClient (hard credit cap, stored responses).
 
 
 def flatten(payload: dict | list) -> pd.DataFrame:
