@@ -36,10 +36,10 @@ export async function POST(req: Request) {
     return Response.json({ error: "Ask something first." }, { status: 400 });
   }
   while (history.length && history[0].role !== "user") history.shift();
-  // spreads aren't offered anywhere in the app, so a slip sent with one doesn't carry it into the chat
-  const slip = Array.isArray(body.slip)
-    ? body.slip.filter((l) => l && typeof l === "object" && typeof l.game_id === "string" && l.market !== "spread").slice(0, 10)
-    : [];
+  const slip = Array.isArray(body.slip) ? body.slip : [];
+  if (slip.length > 10 || slip.some((l) => !l || typeof l !== "object" || typeof l.game_id !== "string" || l.market === "spread")) {
+    return Response.json({ error: "This ticket contains an unsupported or invalid leg. No partial ticket was priced." }, { status: 400 });
+  }
   try {
     const out = await runChat(
       {

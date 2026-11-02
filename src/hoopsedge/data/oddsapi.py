@@ -11,6 +11,9 @@ Set ODDS_API_KEY in the environment. Nothing here hard-codes a key.
 from __future__ import annotations
 
 import json
+import hashlib
+import math
+import os
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -43,6 +46,9 @@ BOOK_NAMES = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMG
               "betonlineag": "BetOnline", "mybookieag": "MyBookie", "lowvig": "LowVig", "ballybet": "Bally Bet",
               "hardrockbet": "Hard Rock Bet", "novig": "Novig", "prophetx": "ProphetX", "kalshi": "Kalshi",
               "polymarket_us": "Polymarket"}
+LIVE_BOOKMAKERS = "draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,hardrockbet,ballybet,betparx,bovada"
+NAME_ALIASES = {"nic claxton": "nicolas claxton", "nick claxton": "nicolas claxton",
+                "cam johnson": "cameron johnson", "cam thomas": "cameron thomas", "herb jones": "herbert jones"}
 
 
 def norm_name(s: str) -> str:
@@ -51,7 +57,27 @@ def norm_name(s: str) -> str:
     for suf in (" jr", " sr", " iii", " ii", " iv"):
         if s.endswith(suf):
             s = s[: -len(suf)]
-    return " ".join(s.split())
+    s = " ".join(s.split())
+    return NAME_ALIASES.get(s, s)
+
+
+def match_player(name: str, names: list[str], ids: list[str]) -> str | None:
+    """Only accept an exact canonical name or an unambiguous abbreviated first name."""
+    target = norm_name(name)
+    exact = {pid for n, pid in zip(names, ids) if norm_name(n) == target}
+    if len(exact) == 1:
+        return next(iter(exact))
+    if exact:
+        return None
+    parts = target.split()
+    if len(parts) < 2:
+        return None
+    matches = set()
+    for n, pid in zip(names, ids):
+        other = norm_name(n).split()
+        if len(other) >= 2 and (len(parts[0]) == 1 or len(other[0]) == 1) and parts[0][0] == other[0][0] and parts[1:] == other[1:]:
+            matches.add(pid)
+    return next(iter(matches)) if len(matches) == 1 else None
 
 
 @dataclass
@@ -63,11 +89,17 @@ class Quota:
 
 class OddsAPI:
     def __init__(self, api_key: str | None = None, regions: str = "us", cache_dir: Path | None = None,
-                 cache_ttl_s: int = 300):
+                 cache_ttl_s: int = 300, archive_dir: Path | None = None, bookmakers: str | None = None):
         self.key = api_key or ODDS_API_KEY
         if not self.key:
             raise RuntimeError("ODDS_API_KEY is not set")
         self.regions = regions
+        self.bookmakers = bookmakers if bookmakers is not None else LIVE_BOOKMAKERS
+        self.archive = archive_dir
+        self.spent = 0
+        self.reserved = 0
+        self.max_credits = int(os.environ.get("ODDS_API_MAX_CREDITS", "100"))
+        self.floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
         self.cache = cache_dir or (PATHS.raw / "oddsapi_cache")
         self.cache.mkdir(parents=True, exist_ok=True)
         self.ttl = cache_ttl_s
@@ -81,17 +113,36 @@ class OddsAPI:
             p = self.cache / f"{cache_key}.json"
             if p.exists() and (ttl < 0 or time.time() - p.stat().st_mtime < ttl):
                 return json.loads(p.read_text())
-        r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
-        if r.status_code == 401:
-            raise RuntimeError("The Odds API rejected the key (401)")
-        if r.status_code == 422:
-            raise RuntimeError(f"The Odds API rejected the request: {r.text[:300]}")
-        r.raise_for_status()
+        units = math.ceil(len(params.get("bookmakers", "").split(",")) / 10) if params.get("bookmakers") else len(params.get("regions", "us").split(","))
+        cost_bound = len(params["markets"].split(",")) * units if "markets" in params else 0
+        if self.reserved + cost_bound > self.max_credits:
+            raise RuntimeError("The Odds API live request credit cap would be exceeded")
+        if cost_bound and (self.quota.remaining is None or self.quota.remaining - cost_bound < self.floor):
+            raise RuntimeError("The Odds API quota is unknown or the live reserve would be breached")
+        self.reserved += cost_bound  # a timeout may still be charged; never retry it automatically
+        requested_at = pd.Timestamp.now(tz="UTC").isoformat()
+        try:
+            r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"The Odds API transport failed ({type(exc).__name__}); no retry") from None
         h = r.headers
-        self.quota = Quota(remaining=int(h.get("x-requests-remaining", 0) or 0),
-                           used=int(h.get("x-requests-used", 0) or 0),
-                           last_cost=int(h.get("x-requests-last", 0) or 0))
+        def header_int(k):
+            try:
+                return int(h[k])
+            except (KeyError, ValueError):
+                return None
+        self.quota = Quota(remaining=header_int("x-requests-remaining"), used=header_int("x-requests-used"),
+                           last_cost=header_int("x-requests-last"))
+        self.spent += self.quota.last_cost if self.quota.last_cost is not None else cost_bound
+        if r.status_code != 200:
+            raise RuntimeError(f"The Odds API request failed (HTTP {r.status_code}); no retry") from None
         data = r.json()
+        if self.archive:
+            self.archive.mkdir(parents=True, exist_ok=True)
+            record = {"source": "the-odds-api", "requested_at": requested_at, "received_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                      "path": path, "params": params, "quota": self.quota.__dict__, "response": data}
+            blob = json.dumps(record, allow_nan=False).encode()
+            (self.archive / (hashlib.sha256(blob).hexdigest() + ".json")).write_bytes(blob)
         if cache_key:
             (self.cache / f"{cache_key}.json").write_text(json.dumps(data))
         return data
@@ -107,12 +158,15 @@ class OddsAPI:
         return self._events
 
     def game_odds(self, markets: list[str] = GAME_MARKETS) -> list[dict]:
-        return self._get(f"/sports/{SPORT}/odds", {"regions": self.regions, "markets": ",".join(markets),
-                                                   "oddsFormat": "american"})
+        return self._get(f"/sports/{SPORT}/odds", {**self.odds_params(), "markets": ",".join(markets)})
 
     def event_odds(self, event_id: str, markets: list[str]) -> dict:
         return self._get(f"/sports/{SPORT}/events/{event_id}/odds",
-                         {"regions": self.regions, "markets": ",".join(markets), "oddsFormat": "american"})
+                         {**self.odds_params(), "markets": ",".join(markets)})
+
+    def odds_params(self) -> dict:
+        return {**({"bookmakers": self.bookmakers} if self.bookmakers else {"regions": self.regions}),
+                "oddsFormat": "american", "includeLinks": "true", "includeSids": "true", "includeBetLimits": "true"}
 
     # Historical snapshots: see oddsapi_history.HistoryClient (hard credit cap, stored responses).
 
@@ -127,7 +181,10 @@ def flatten(payload: dict | list) -> pd.DataFrame:
                 for oc in mk.get("outcomes", []):
                     rows.append({"event_id": ev.get("id"), "commence_time": ev.get("commence_time"),
                                  "home_team": ev.get("home_team"), "away_team": ev.get("away_team"),
-                                 "book": bk.get("key"), "market": mk.get("key"), "last_update": mk.get("last_update"),
+                                 "book": bk.get("key"), "book_title": bk.get("title"), "market": mk.get("key"),
+                                 "last_update": mk.get("last_update") or bk.get("last_update"),
+                                 "link": oc.get("link") or mk.get("link") or bk.get("link"),
+                                 "source_id": oc.get("sid"), "bet_limit": oc.get("bet_limit"),
                                  "outcome": oc.get("name"), "player": oc.get("description"),
                                  "point": oc.get("point"), "price": oc.get("price")})
     return pd.DataFrame(rows)

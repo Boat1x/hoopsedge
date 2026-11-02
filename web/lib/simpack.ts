@@ -109,6 +109,9 @@ function didPlay(pack: SimPack, playerIndex: number, i: number): boolean {
 /** Per-draw outcome of a leg: 1 win, 0 push, -1 loss. Same rules as the pipeline. */
 export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
   const n = pack.n;
+  if (pack.gameId !== leg.game_id || !Number.isInteger(n) || n <= 0) throw new Error("Simulations do not match this game.");
+  const allowed = (leg.market === "moneyline" || leg.market === "spread") ? ["home", "away"] : leg.market === "team_total" ? ["home_over", "home_under", "away_over", "away_under"] : ["over", "under"];
+  if (!allowed.includes(leg.selection)) throw new Error("Unknown market selection.");
   const out = new Int8Array(n);
   const sign = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0);
   if (leg.market !== "moneyline" && (leg.line == null || !Number.isFinite(leg.line))) {
@@ -116,7 +119,7 @@ export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
   }
   const L = leg.line ?? 0;
   switch (leg.market) {
-    case "spread":
+    case "spread": // internal margin-model verification only; blocked by priceSlip and all user tools
       for (let i = 0; i < n; i++) {
         const m = pack.homePts[i] - pack.awayPts[i];
         out[i] = sign((leg.selection === "home" ? m : -m) + L);
@@ -194,7 +197,7 @@ export interface MarketHint {
 }
 
 /** Decimal price assumed for a leg with no known price when a push takes it out of a parlay (-110). */
-export const DEFAULT_LEG_DECIMAL = 1 + 100 / 110;
+export const DEFAULT_LEG_DECIMAL = NaN; // unknown prices must never become a quote
 
 export function priceParlay(
   pack: SimPack,
@@ -203,6 +206,7 @@ export function priceParlay(
   weights: Record<string, number> | null | undefined,
   legDecimals?: (number | null | undefined)[],
 ): ParlayPrice {
+  if (!legs.length) throw new Error("An empty ticket cannot be priced.");
   const n = pack.n;
   const outs = legs.map((l) => legOutcomes(pack, l));
   const dec = legs.map((_, k) => {
@@ -249,10 +253,7 @@ export function priceParlay(
     if (h.slateFair != null && Number.isFinite(h.slateFair)) {
       pFair = h.slateFair;
       marketSource = "slate";
-    } else if (h.price != null && Number.isFinite(h.price)) {
-      const cond = pWin / Math.max(1e-9, 1 - pPush);
-      pFair = blend(cond, devigSingle(h.price), modelWeight(legs[k].market, weights, legs[k].stat)) * (1 - pPush);
-      marketSource = "your price";
+    // A one-sided typed price does not identify the no-vig market probability.
     }
     return { pWin, pPush, pFair, marketSource };
   });
@@ -260,10 +261,9 @@ export function priceParlay(
   const pIndependent = legPrices.reduce((a, l) => a * l.pWin, 1);
   const pIndependentFair = legPrices.reduce((a, l) => a * l.pFair, 1);
   const lift = pIndependent > 0 ? pJointModel / pIndependent : NaN;
-  let pHit = pJointModel;
-  if (legPrices.some((l) => l.marketSource) && Number.isFinite(lift)) {
-    pHit = Math.min(pIndependentFair * lift, ...legPrices.map((l) => l.pFair));
-  }
+  // A coherent same-game joint distribution comes directly from the draws.
+  // Multiplying calibrated marginals by a raw correlation lift is not one.
+  const pHit = legs.length === 1 ? legPrices[0].pFair : pJointModel;
   return {
     legs: legPrices,
     pJointModel,

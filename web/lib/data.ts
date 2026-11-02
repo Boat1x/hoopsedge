@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { demo } from "./demo";
 import { DEMO } from "./env";
+import { freshQuote, marketKey } from "./market";
 import { supabaseServer } from "./supabase/server";
 import type { Bet, Game, Group, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
 
@@ -112,7 +113,7 @@ interface PickQuery {
 
 async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
-    let rows = demo.picks().filter((p) => p.market !== "spread");
+    let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => ({ ...p, is_pick: false }));
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
     if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
     if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));
@@ -120,6 +121,7 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   }
   const sb = await supabaseServer();
   const out: Pick[] = [];
+  const slate = await getSlate(date);
   const cap = q.limit ?? Infinity;
   for (let from = 0; from < cap; from += PICK_PAGE) {
     const to = Math.min(from + PICK_PAGE, cap) - 1;
@@ -134,7 +136,15 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
     out.push(...rows);
     if (rows.length < to - from + 1) break;
   }
-  return out.map(numericPick);
+  // Direct second read: React's request cache must not hide a publish during pagination.
+  const { data: after, error: afterError } = await sb.from("slates").select("meta").eq("slate_date", date).maybeSingle();
+  if (afterError) fail("the price run", afterError);
+  const afterRun = (after?.meta as Slate["meta"] | undefined)?.prices_at;
+  if (afterRun !== slate?.meta?.prices_at) throw new Error("Prices changed while loading. Refresh before pricing this ticket.");
+  return out.map(numericPick).map((p) => {
+    const extra = slate?.meta?.market_details?.[marketKey(p)];
+    return { ...p, extra, source_run: afterRun ?? null, is_pick: p.is_pick && extra?.recommendation_eligible === true && freshQuote(p.quoted_at) };
+  }).filter((p) => !q.onlyPicks || p.is_pick);
 }
 
 /** Every priced leg on the slate (paged). Prefer the narrower helpers below. */

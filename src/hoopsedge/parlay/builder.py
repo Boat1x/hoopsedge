@@ -15,6 +15,7 @@ Principles baked in:
 from __future__ import annotations
 
 import itertools
+import json
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -41,6 +42,7 @@ class Pick:
     fair_price: float
     stake: float
     out: np.ndarray = field(repr=False, default=None)
+    extra: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
         L = self.leg
@@ -49,7 +51,8 @@ class Pick:
                 "p_model": round(self.p_model, 4), "p_market": None if self.p_market is None else round(self.p_market, 4),
                 "p_fair": round(self.p_fair, 4), "ev": round(self.ev, 4),
                 "fair_price": None if not np.isfinite(self.fair_price) else int(round(self.fair_price)),
-                "stake_frac": round(self.stake, 4), "bet": L.describe(), "quoted_at": L.quoted_at}
+                "stake_frac": round(self.stake, 4), "bet": L.describe(), "quoted_at": L.quoted_at,
+                "extra": json.dumps(self.extra, allow_nan=False)}
 
 
 @dataclass
@@ -99,27 +102,9 @@ def _joint(picks: list[Pick]) -> tuple[float, float, np.ndarray]:
 
 def build_cross_game(picks: list[Pick], policy: StakePolicy, max_legs: int = 3, top_k: int = 12,
                      min_leg_ev: float = 0.02) -> list[Parlay]:
-    cands = sorted([p for p in picks if p.ev >= min_leg_ev], key=lambda p: -p.ev)[:top_k]
-    out: list[Parlay] = []
-    for k in range(2, max_legs + 1):
-        for combo in itertools.combinations(cands, k):
-            games = [p.leg.game_id for p in combo]
-            if len(set(games)) < k:
-                continue  # one leg per game; same-game combos go through build_sgp
-            books = {p.leg.book for p in combo}
-            if len(books) != 1 or None in books:
-                continue  # a parlay pays one known book's prices: legs shopped at different books aren't one ticket
-            p_hit = float(np.prod([p.p_fair for p in combo]))       # independent games
-            dec = float(np.prod([p.leg.decimal for p in combo]))
-            ev = p_hit * dec - 1.0
-            if ev <= 0:
-                continue
-            stake = policy.stake(p_hit, dec, parlay=True)
-            g = expected_log_growth(p_hit, dec, stake)
-            out.append(Parlay(legs=list(combo), p_hit=p_hit, lift=1.0, decimal=dec, ev=ev,
-                              fair_decimal=1.0 / p_hit, stake=stake, growth=g, same_game=False))
-    out.sort(key=lambda x: -x.growth)
-    return out
+    # Single-leg quotes, even at one book, do not establish the offered ticket.
+    # Recommendations require a verified complete-ticket quote and calibration.
+    return []
 
 
 def build_sgp(picks: list[Pick], max_legs: int = 3, min_lift: float = 1.08, min_leg_p: float = 0.30,
@@ -144,12 +129,13 @@ def build_sgp(picks: list[Pick], max_legs: int = 3, min_lift: float = 1.08, min_
                 books = {p.leg.book for p in combo}
                 if len(books) != 1 or None in books:
                     continue  # a same-game parlay is one ticket at one known book
-                p_joint_model, lift, _ = _joint(list(combo))
+                p_joint_model, lift, outcomes = _joint(list(combo))
                 if not np.isfinite(lift) or lift < min_lift or p_joint_model <= 0:
                     continue
-                # keep the model's correlation, use blended marginals
-                p_hit = float(np.prod([p.p_fair for p in combo]) * lift)
-                p_hit = min(p_hit, min(p.p_fair for p in combo))
+                # Without subset quotes/rules a push cannot be assigned a fair payout.
+                if np.any(np.all(outcomes >= 0, axis=0) & np.any(outcomes == 0, axis=0)):
+                    continue
+                p_hit = p_joint_model
                 out.append(Parlay(legs=list(combo), p_hit=p_hit, lift=float(lift), decimal=None, ev=None,
                                   fair_decimal=1.0 / p_hit, stake=0.0, growth=0.0, same_game=True))
     out.sort(key=lambda x: (-(x.lift - 1) * x.p_hit))

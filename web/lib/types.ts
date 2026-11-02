@@ -1,10 +1,11 @@
 import type { Database } from "./database.types";
 import type { Leg } from "./legs";
+import type { MarketDetail } from "./market";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 export type Game = Row<"games">;
-export type Pick = Row<"picks">;
+export type Pick = Row<"picks"> & { extra?: MarketDetail; quoted_at?: string | null; source_run?: string | null };
 export type Bet = Row<"bets">;
 
 export interface InjuryNote {
@@ -27,6 +28,9 @@ export interface Slate {
   blend_weights: Record<string, number>;
   injury_notes: InjuryNote[];
   meta: {
+    market_details?: Record<string, MarketDetail>;
+    recommendation_status?: string;
+    books?: string[];
     n_priced_legs?: number;
     n_picks?: number;
     odds_sources?: string[];

@@ -153,6 +153,7 @@ describe("parlay builder", () => {
   it("returns nothing recommended when nothing clears", async () => {
     const out = await buildParlays(new ToolState({ ...env, minEdge: 0.5 }), { legs_min: 2, legs_max: 2, count: 5 });
     expect(out.parlays).toHaveLength(0);
-    expect(out.near_misses.length).toBeGreaterThan(0);
+    expect(out.near_misses).toHaveLength(0);
+    expect(out.same_game_to_check.length).toBeGreaterThan(0);
   });
 });

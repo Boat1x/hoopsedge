@@ -77,8 +77,8 @@ def test_combine_and_payout():
     assert remote.combine([1, None]) is None
     legs = [{"price": -110}, {"price": 150}]
     assert remote.bet_payout(1, 264, 10, legs, [1, 1]) == pytest.approx(36.4)
-    # second leg pushes: its +150 comes back out of the parlay price
-    assert remote.bet_payout(1, 264, 10, legs, [1, 0]) == pytest.approx(10 * 3.64 / 2.5, abs=0.01)
+    # A pushed ticket needs its venue's settlement/repricing rules, not a synthetic reduced price.
+    assert remote.bet_payout(1, 264, 10, legs, [1, 0]) is None
     assert remote.bet_payout(-1, 264, 10, legs, [1, -1]) == 0.0
 
 

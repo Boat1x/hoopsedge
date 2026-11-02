@@ -25,6 +25,13 @@ class Leg:
     book: str | None = None
     label: str = ""
     quoted_at: str | None = None     # when the book last updated this price (ISO), if the feed says
+    book_key: str | None = None
+    link: str | None = None
+    source_id: str | None = None
+    fetched_at: str | None = None
+    source_event_id: str | None = None
+    source_market: str | None = None
+    source_outcome: str | None = None
 
     @property
     def decimal(self) -> float:
