@@ -131,11 +131,57 @@ def projected_rows(games_today: pd.DataFrame, pg: pd.DataFrame, inj: pd.DataFram
     return proj[pg.columns], pd.DataFrame(notes)
 
 
+# Bet-slip links per game, filled by espn_game_lines: {game_id: {"event": url, "legs": {leg key: url}}}
+BOOK_LINKS: dict[str, dict] = {}
+
+
+def _book_links(payload: dict) -> dict:
+    """DraftKings bet-slip links from ESPN's odds payload (moneylines, spreads,
+    totals), unwrapped from the affiliate redirect, keyed like the app's legs:
+    'moneyline:home', 'spread:home:-14.5', 'total:over:218.5'."""
+    from urllib.parse import parse_qs, urlparse
+    for it in (payload or {}).get("items", []):
+        name = str((it.get("provider") or {}).get("name", ""))
+        if "draftkings" not in name.lower():
+            continue
+        spread, total = it.get("spread"), it.get("overUnder")
+        out: dict = {"book": "DraftKings", "event": None, "legs": {}}
+        for link in it.get("links", []) or []:
+            href = link.get("href") or ""
+            pre = parse_qs(urlparse(href).query).get("preurl", [None])[0]
+            url = pre or href
+            if not url.startswith("https://sportsbook.draftkings.com/"):
+                continue
+            rel = set(link.get("rel") or [])
+            if "game" in rel:
+                out["event"] = url
+            elif "home" in rel:
+                out["legs"]["moneyline:home"] = url
+            elif "away" in rel:
+                out["legs"]["moneyline:away"] = url
+            elif "homeSpread" in rel and spread is not None:
+                out["legs"][f"spread:home:{float(spread):g}"] = url
+            elif "awaySpread" in rel and spread is not None:
+                out["legs"][f"spread:away:{-float(spread):g}"] = url
+            elif "over" in rel and total is not None:
+                out["legs"][f"total:over:{float(total):g}"] = url
+            elif "under" in rel and total is not None:
+                out["legs"][f"total:under:{float(total):g}"] = url
+        if out["event"] is None and out["legs"]:
+            out["event"] = next(iter(out["legs"].values())).split("?")[0]
+        return out if out["event"] else {}
+    return {}
+
+
 def espn_game_lines(game_ids: list[str]) -> pd.DataFrame:
     rows = []
     for gid in game_ids:
         try:
-            rows.extend(parse_odds_payload(gid, espn.event_odds(gid)))
+            payload = espn.event_odds(gid)
+            rows.extend(parse_odds_payload(gid, payload))
+            links = _book_links(payload)
+            if links:
+                BOOK_LINKS[str(gid)] = links
         except Exception as exc:  # odds are optional for projections
             print(f"  ESPN odds unavailable for {gid}: {exc}")
     df = pd.DataFrame(rows)
@@ -446,6 +492,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "data_stale_days": stale_days,
             "odds_sources": ["espn"] + (["espn props"] if prop_legs else []) + (["the-odds-api"] if want_api else []),
             "n_prop_lines": len(prop_legs) // 2,
+            "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
     (out_dir / "slate.json").write_text(json.dumps(meta, indent=2))

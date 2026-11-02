@@ -3,14 +3,26 @@
 import { useState } from "react";
 
 import { american } from "@/lib/format";
-import { legLabel } from "@/lib/legs";
+import { legLabel, type Leg } from "@/lib/legs";
 import type { SlipLeg } from "@/lib/slip";
+import type { BookLinks } from "@/lib/types";
 import { VENUES } from "@/lib/venues";
 
 const NO_TEAMS = { home: "Home", away: "Away" };
 
-/** Where to place the slip: opens each venue's NBA page in a new tab; the bet is confirmed there. */
-export function VenueLinks({ legs }: { legs: SlipLeg[] }) {
+/** The key ESPN's DraftKings links use for a leg, or null for markets without a direct link. */
+export function linkKey(l: Leg): string | null {
+  if (l.market === "moneyline") return `moneyline:${l.selection}`;
+  if ((l.market === "spread" || l.market === "total") && l.line != null) return `${l.market}:${l.selection}:${l.line}`;
+  return null;
+}
+
+/**
+ * Where to place the slip. DraftKings game lines open with the leg already in
+ * DraftKings' bet slip; props open the game's DraftKings page. Other venues
+ * open their NBA board. The bet is always confirmed at the venue.
+ */
+export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Record<string, BookLinks> }) {
   const [copied, setCopied] = useState(false);
   const text = legs
     .map((l) => {
@@ -30,7 +42,14 @@ export function VenueLinks({ legs }: { legs: SlipLeg[] }) {
     }
   }
 
+  const dk = legs.map((l) => {
+    const g = bookLinks[l.game_id];
+    const k = linkKey(l);
+    const direct = g && k ? g.legs[k] : undefined;
+    return { leg: l, url: direct ?? g?.event ?? null, direct: Boolean(direct) };
+  });
   const props = legs.some((l) => l.market === "player");
+
   return (
     <div className="venues">
       <div className="venues-head">
@@ -39,17 +58,36 @@ export function VenueLinks({ legs }: { legs: SlipLeg[] }) {
           {copied ? "Copied" : "Copy the legs"}
         </button>
       </div>
+      {dk.some((d) => d.url) && (
+        <ul className="dk-legs">
+          {dk.map(({ leg, url, direct }, i) => (
+            <li key={i}>
+              <span>{legLabel(leg, leg.teams ?? NO_TEAMS)}</span>
+              {url ? (
+                <a className="btn small quiet" href={url} target="_blank" rel="noopener noreferrer">
+                  {direct ? "Add at DraftKings" : "Open game at DraftKings"}
+                </a>
+              ) : (
+                <span className="hint">not at DraftKings</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="venue-row">
-        {VENUES.filter((v) => !props || v.props).map((v) => (
-          <a key={v.id} className="venue" href={v.url(legs)} target="_blank" rel="noopener noreferrer">
-            <span>{v.name}</span>
-            <span className="hint">{v.note}</span>
-          </a>
-        ))}
+        {VENUES.filter((v) => v.id !== "draftkings" || !dk.some((d) => d.url))
+          .filter((v) => !props || v.props)
+          .map((v) => (
+            <a key={v.id} className="venue" href={v.url(legs)} target="_blank" rel="noopener noreferrer">
+              <span>{v.name}</span>
+              <span className="hint">{v.note}</span>
+            </a>
+          ))}
       </div>
       <p className="hint">
-        Each opens in a new tab, signed in as you; you confirm the bet there. Prices move, so check the price against the
-        fair price above before you confirm.
+        Links open in a new tab, signed in as you, and you confirm the bet there. &ldquo;Add at DraftKings&rdquo; puts
+        that leg in DraftKings&rsquo; bet slip; add each leg to build the parlay. Check the price against the fair price
+        before you confirm.
       </p>
     </div>
   );

@@ -2,8 +2,10 @@ import type { SlipLeg } from "./slip";
 
 // Where a slip can be placed. No venue lets an outside app place a bet for you,
 // so each entry opens the venue's NBA board in a new tab, where the bettor
-// confirms. `props`: the venue offers player props (exchanges and prediction
-// markets mostly list game results).
+// confirms. (DraftKings game lines get direct bet-slip links from ESPN's feed;
+// see VenueLinks.) `props`: whether to show the venue for a slip with player
+// props. Polymarket's US exchange is polymarket.us (polymarket.com blocks US
+// users); Kalshi and Novig face state challenges, so availability varies.
 export interface Venue {
   id: string;
   name: string;
@@ -32,20 +34,20 @@ export const VENUES: Venue[] = [
     name: "Novig",
     note: "exchange",
     props: true,
-    url: () => "https://novig.us",
+    url: () => "https://novig.com",
   },
   {
     id: "kalshi",
     name: "Kalshi",
     note: "prediction market",
-    props: false,
-    url: () => "https://kalshi.com/sports/basketball",
+    props: true,
+    url: () => "https://kalshi.com/markets/kxnbagame",
   },
   {
     id: "polymarket",
     name: "Polymarket",
     note: "prediction market",
-    props: false,
-    url: () => "https://polymarket.com/sports/nba/games",
+    props: true,
+    url: () => "https://polymarket.us/sports/nba",
   },
 ];

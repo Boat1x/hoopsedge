@@ -6,13 +6,14 @@ import { american } from "@/lib/format";
 import { sameLeg, type Leg } from "@/lib/legs";
 import { decodePack, type SimPack } from "@/lib/simpack";
 import { matchPick, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
-import type { Pick } from "@/lib/types";
+import type { BookLinks, Pick } from "@/lib/types";
 
 const STORE = "hoopsedge:slip:v2";
 export const MAX_LEGS = 10;
 
 export interface SlipSettings {
   date: string;
+  bookLinks: Record<string, BookLinks>;
   weights: Record<string, number>;
   minEdge: number;
   bankroll: number;

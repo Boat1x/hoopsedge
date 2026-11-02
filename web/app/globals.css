@@ -1121,6 +1121,22 @@ main.with-slip {
   gap: 12px;
 }
 
+.dk-legs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dk-legs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
 .venue-row {
   display: flex;
   flex-wrap: wrap;

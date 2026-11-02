@@ -11,6 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     viewer && viewer.groups.length > 0 && slate
       ? {
           date: slate.slate_date,
+          bookLinks: slate.meta?.book_links ?? {},
           weights: slate.blend_weights ?? {},
           minEdge: slate.min_edge,
           bankroll: viewer.profile.bankroll,

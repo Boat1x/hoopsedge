@@ -270,7 +270,7 @@ export default function GlobalSlip() {
                     <p className="hint">Worth taking at {american(fair)} or better.</p>
                   )}
 
-                  <VenueLinks legs={legs} />
+                  <VenueLinks legs={legs} bookLinks={s.bookLinks} />
 
                   <div style={{ display: "grid", gridTemplateColumns: s.groups.length > 1 ? "1fr 1fr" : "1fr", gap: 10 }}>
                     <label className="field">

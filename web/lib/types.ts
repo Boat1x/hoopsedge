@@ -26,7 +26,20 @@ export interface Slate {
   min_edge: number;
   blend_weights: Record<string, number>;
   injury_notes: InjuryNote[];
-  meta: { n_priced_legs?: number; n_picks?: number; odds_sources?: string[]; data_stale_days?: number };
+  meta: {
+    n_priced_legs?: number;
+    n_picks?: number;
+    odds_sources?: string[];
+    data_stale_days?: number;
+    book_links?: Record<string, BookLinks>;
+  };
+}
+
+/** A book's bet-slip links for one game: the event page, and one link per leg ('spread:home:-4.5'). */
+export interface BookLinks {
+  book: string;
+  event: string | null;
+  legs: Record<string, string>;
 }
 
 /** [mean, fair line, P(over fair line)] */

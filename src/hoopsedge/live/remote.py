@@ -207,7 +207,8 @@ def slate_payload(date: str) -> dict:
              "n_sims": meta["n_sims"], "min_edge": meta["min_edge"], "blend_weights": meta.get("blend_weights", {}),
              "injury_notes": notes.to_dict("records") if len(notes) else [],
              "meta": {k: meta.get(k) for k in ("n_games", "n_priced_legs", "n_picks", "odds_sources",
-                                                "odds_api_remaining", "data_stale_days", "kelly_mult")}}
+                                                "odds_api_remaining", "data_stale_days", "kelly_mult",
+                                                "book_links")}}
     return _clean({"slate": slate, "games": games, "projections": projections, "picks": pick_rows,
                    "parlays": parlay_rows})
 
