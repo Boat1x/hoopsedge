@@ -1,4 +1,4 @@
-import { getPicks, getViewer } from "@/lib/data";
+import { getPicksForGames, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // The slate's priced legs (every side the model priced, with the book's price
@@ -11,7 +11,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ date: string }>
     return Response.json({ error: "bad request" }, { status: 400 });
   }
   if (!DEMO && !(await getViewer())) return Response.json({ error: "sign in first" }, { status: 401 });
-  const want = new Set(games);
-  const rows = (await getPicks(date)).filter((p) => want.has(p.game_id));
+  const rows = await getPicksForGames(date, [...new Set(games)]);
   return Response.json(rows, { headers: { "cache-control": "private, max-age=300" } });
 }

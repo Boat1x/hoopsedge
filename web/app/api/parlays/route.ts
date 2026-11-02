@@ -1,0 +1,26 @@
+import { buildParlays, ToolState, type BuildInput } from "@/lib/assistant/tools";
+import { getLatestSlate, getViewer } from "@/lib/data";
+import { DEMO } from "@/lib/env";
+
+// The parlay builder without the chat: the same search, driven by a form.
+
+export const maxDuration = 30;
+
+export async function POST(req: Request) {
+  const viewer = DEMO ? null : await getViewer();
+  if (!DEMO && (!viewer || viewer.groups.length === 0)) return Response.json({ error: "Join a group first." }, { status: 401 });
+  const slate = await getLatestSlate();
+  if (!slate) return Response.json({ error: "No slate yet." }, { status: 404 });
+  let q: BuildInput;
+  try {
+    q = (await req.json()) as BuildInput;
+  } catch {
+    return Response.json({ error: "bad request" }, { status: 400 });
+  }
+  try {
+    const st = new ToolState({ date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip: [] });
+    return Response.json(await buildParlays(st, q));
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 500 });
+  }
+}

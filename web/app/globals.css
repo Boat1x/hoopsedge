@@ -234,7 +234,7 @@ main.shell {
 
   .tabbar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 0;
     right: 0;
@@ -1280,7 +1280,7 @@ main.with-slip {
 
 @media (max-width: 720px) {
   main.with-slip {
-    padding-bottom: 72px;
+    padding-bottom: calc(var(--tabbar-h) + 52px + 40px + env(safe-area-inset-bottom, 0px));
   }
 
   .gslip {
@@ -1307,6 +1307,106 @@ main.with-slip {
     padding-left: var(--gutter-l);
     padding-right: var(--gutter-r);
   }
+}
+
+/* ------------------------------------------------------------------ ask */
+
+.ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.build-form {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.choice {
+  display: grid;
+  gap: 6px;
+}
+
+.choice-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.built {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.built-card {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.built-card ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 3px;
+}
+
+.built-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-log {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.turn {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.turn.user {
+  justify-items: end;
+}
+
+.bubble {
+  max-width: min(100%, 640px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font-size: 0.95rem;
+}
+
+.turn.user .bubble {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+
+.turn.error .bubble {
+  border-color: var(--loss);
+  color: var(--loss);
+}
+
+.chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
 }
 
 /* ------------------------------------------------------------------ auth */

@@ -4,7 +4,7 @@ import { NoGroup } from "@/components/NoGroup";
 import { Led } from "@/components/Led";
 
 import { favoriteLine, favoriteWin, hasStarted, outsByGame } from "@/lib/board";
-import { getGames, getLatestSlate, getPicks, requireViewer } from "@/lib/data";
+import { getGames, getLatestSlate, getStraightPicks, requireViewer } from "@/lib/data";
 import { line, pct, shortDay, slateDay, tipTime } from "@/lib/format";
 
 export const metadata = { title: "Board" };
@@ -21,8 +21,8 @@ export default async function BoardPage() {
       </div>
     );
   }
-  const [games, picks] = await Promise.all([getGames(slate.slate_date), getPicks(slate.slate_date)]);
-  const nPicks = picks.filter((p) => p.is_pick).length;
+  const [games, picks] = await Promise.all([getGames(slate.slate_date), getStraightPicks(slate.slate_date)]);
+  const nPicks = picks.length;
   const outs = outsByGame(slate.injury_notes);
   const now = Date.now();
 

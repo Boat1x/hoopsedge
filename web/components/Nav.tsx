@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/", label: "Board", icon: BoardIcon },
   { href: "/picks", label: "Picks", icon: PicksIcon },
+  { href: "/ask", label: "Ask", icon: AskIcon },
   { href: "/bets", label: "Bets", icon: BetsIcon },
   { href: "/you", label: "You", icon: YouIcon },
 ];
@@ -41,7 +42,7 @@ export function TabBar() {
   );
 }
 
-// Small line icons drawn for this app: a scoreboard, a ticket, a ledger, a person.
+// Small line icons drawn for this app: a scoreboard, a ticket, a speech bubble, a ledger, a person.
 function BoardIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -56,6 +57,15 @@ function PicksIcon() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
       <path d="M5 4h14v16l-2.3-1.5L14.3 20 12 18.5 9.7 20l-2.4-1.5L5 20z" />
       <path d="M8.5 9h7M8.5 12.5h7" />
+    </svg>
+  );
+}
+
+function AskIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M4 5.5h16v10H10l-4 3.5v-3.5H4z" />
+      <path d="M8.5 9.5h7M8.5 12h4.5" />
     </svg>
   );
 }

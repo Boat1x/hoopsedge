@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Led } from "@/components/Led";
 import Workbench from "@/components/Workbench";
 import { favoriteLine, flaggedByGame, outsByGame } from "@/lib/board";
-import { getGame, getLatestSlate, getPicks, getProjections, getSlate, requireViewer } from "@/lib/data";
+import { getGame, getLatestSlate, getPicksForGames, getProjections, getSlate, requireViewer } from "@/lib/data";
 import { american, line, pct, tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
 
@@ -37,8 +37,7 @@ export default async function GamePage({
   if (!date) notFound();
   const [slate, game] = await Promise.all([getSlate(date), getGame(date, id)]);
   if (!game || !slate) notFound();
-  const [projections, allPicks] = await Promise.all([getProjections(date, id), getPicks(date)]);
-  const picks = allPicks.filter((p) => p.game_id === id);
+  const [projections, picks] = await Promise.all([getProjections(date, id), getPicksForGames(date, [id])]);
   const addId = Number(sp.add);
   const initial = Number.isInteger(addId)
     ? picks.filter((p) => p.id === addId).map((p) => legFromPick(p, { home: game.home_abbr, away: game.away_abbr }))

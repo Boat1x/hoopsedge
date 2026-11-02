@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AddPick, LoadParlay } from "@/components/AddToSlip";
 import { NoGroup } from "@/components/NoGroup";
 
-import { getGames, getLatestSlate, getParlays, getPicks, requireViewer } from "@/lib/data";
+import { getGames, getLatestSlate, getParlays, getStraightPicks, getTopPicks, requireViewer } from "@/lib/data";
 import { american, money, pct, signedPct, slateDay } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { STAKE_CAPS } from "@/lib/odds";
@@ -43,14 +43,15 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   }
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
-  const [picks, gamesList, parlays] = await Promise.all([
-    getPicks(slate.slate_date),
+  const SHOWN = 150;
+  const [straight, shown, gamesList, parlays] = await Promise.all([
+    getStraightPicks(slate.slate_date),
+    getTopPicks(slate.slate_date, filter.markets, SHOWN),
     getGames(slate.slate_date),
     getParlays(slate.slate_date),
   ]);
   const games = new Map(gamesList.map((g) => [g.game_id, g]));
-  const straight = picks.filter((p) => p.is_pick);
-  const shown = picks.filter((p) => !filter.markets || (filter.markets as readonly string[]).includes(p.market));
+  const nPriced = slate.meta?.n_priced_legs ?? shown.length;
   const scale = viewer.profile.kelly_mult / 0.25; // the pipeline sizes at quarter Kelly
   const label = (p: Pick) => legLabel(p as unknown as Leg, teamsOf(games, p.game_id));
 
@@ -172,7 +173,10 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
       <section className="section" aria-labelledby="all-h">
         <div className="section-head">
           <h2 id="all-h">Every priced line</h2>
-          <p>{picks.length} lines from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}, best EV first.</p>
+          <p>
+            {nPriced.toLocaleString()} lines priced from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}; the{" "}
+            {Math.min(SHOWN, shown.length)} best by EV are below. Every player line is on its game&rsquo;s page.
+          </p>
         </div>
         <nav className="chip-row" aria-label="Filter by market">
           {FILTERS.map((f) => (

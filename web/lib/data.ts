@@ -90,17 +90,57 @@ export async function getProjections(date: string, gameId: string): Promise<Proj
   return (data ?? []).map((p) => ({ ...p, minutes: p.minutes == null ? null : Number(p.minutes) })) as unknown as Projection[];
 }
 
-export const getPicks = cache(async (date: string): Promise<Pick[]> => {
-  if (DEMO) return demo.picks();
+// A slate prices every DraftKings prop (thousands of rows) and the API returns at
+// most 1,000 rows per request, so reads page through and filter in the query.
+const PICK_PAGE = 1000;
+
+interface PickQuery {
+  games?: string[];
+  onlyPicks?: boolean;
+  markets?: readonly string[] | null;
+  limit?: number;
+}
+
+async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
+  if (DEMO) {
+    let rows = demo.picks();
+    if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
+    if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
+    if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));
+    return q.limit ? rows.slice(0, q.limit) : rows;
+  }
   const sb = await supabaseServer();
-  const { data } = await sb
-    .from("picks")
-    .select("*")
-    .eq("slate_date", date)
-    .eq("is_current", true)
-    .order("ev", { ascending: false });
-  return (data ?? []).map(numericPick);
-});
+  const out: Pick[] = [];
+  const cap = q.limit ?? Infinity;
+  for (let from = 0; from < cap; from += PICK_PAGE) {
+    const to = Math.min(from + PICK_PAGE, cap) - 1;
+    let req = sb.from("picks").select("*").eq("slate_date", date).eq("is_current", true);
+    if (q.games) req = req.in("game_id", q.games);
+    if (q.onlyPicks) req = req.eq("is_pick", true);
+    if (q.markets) req = req.in("market", [...q.markets]);
+    const { data } = await req.order("ev", { ascending: false }).order("id", { ascending: true }).range(from, to);
+    const rows = (data ?? []) as Pick[];
+    out.push(...rows);
+    if (rows.length < to - from + 1) break;
+  }
+  return out.map(numericPick);
+}
+
+/** Every priced leg on the slate (paged). Prefer the narrower helpers below. */
+export const getPicks = cache(async (date: string): Promise<Pick[]> => queryPicks(date, {}));
+
+/** Priced legs for some games: what the game page and the slip need. */
+export async function getPicksForGames(date: string, games: string[]): Promise<Pick[]> {
+  return queryPicks(date, { games });
+}
+
+/** The legs that clear the EV floor. */
+export const getStraightPicks = cache(async (date: string): Promise<Pick[]> => queryPicks(date, { onlyPicks: true }));
+
+/** The best-EV priced legs, optionally for some markets. */
+export async function getTopPicks(date: string, markets: readonly string[] | null, limit: number): Promise<Pick[]> {
+  return queryPicks(date, { markets, limit });
+}
 
 export async function getParlays(date: string): Promise<Parlay[]> {
   if (DEMO) return demo.parlays();
