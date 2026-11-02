@@ -29,6 +29,7 @@ export interface Slate {
   injury_notes: InjuryNote[];
   meta: {
     market_details?: Record<string, MarketDetail>;
+    market_details_gzip?: string;
     recommendation_status?: string;
     books?: string[];
     n_priced_legs?: number;

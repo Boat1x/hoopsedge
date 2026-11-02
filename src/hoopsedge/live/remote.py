@@ -221,9 +221,13 @@ def slate_payload(date: str) -> dict:
                                                 "n_games_started", "odds_api_credits_this_run", "n_prop_lines",
                                                 "n_prop_lines_skipped")}}
     from ..pricing.market import market_key
-    slate["meta"]["market_details"] = {market_key(r): json.loads(r["extra"]) for r in allp.to_dict("records")
-                                        if isinstance(r.get("extra"), str) and r["extra"]}
-    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books"):
+    details = {market_key(r): json.loads(r["extra"]) for r in allp.to_dict("records")
+               if isinstance(r.get("extra"), str) and r["extra"]}
+    # Thousands of repeated JSON keys caused the publish transaction to time out.
+    # Keep the exact data, compressed, in both the slate and immutable run ledger.
+    slate["meta"]["market_details_gzip"] = base64.b64encode(gzip.compress(
+        json.dumps(details, allow_nan=False, separators=(",", ":")).encode(), mtime=0)).decode()
+    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive"):
         slate["meta"][key] = meta.get(key)
     inputs = d / "run_inputs.json"
     if inputs.exists():
@@ -350,6 +354,8 @@ def combine(results: list[int | None]) -> int | None:
 
 
 def bet_payout(result: int, price: int, stake: float, legs: list[dict], leg_results: list[int]) -> float | None:
+    if len(legs) > 1 and any(r == 0 for r in leg_results) and not all(r == 0 for r in leg_results):
+        return None  # a void can reprice OR cancel a ticket, including one with a losing leg
     if result == -1:
         return 0.0
     if result == 0:

@@ -1,5 +1,7 @@
 """Offline source-to-published-payload check; no API credits or database writes."""
 import argparse
+import gzip
+import base64
 import json
 from pathlib import Path
 
@@ -21,7 +23,7 @@ def verify(date: str):
             source.add(tuple(_clean([row["event_id"], row["book"], row["market"], row["outcome"],
                                     row["player"], row["point"], row["price"], row["last_update"]])))
     payload = slate_payload(date)
-    details = payload["slate"]["meta"]["market_details"]
+    details = json.loads(gzip.decompress(base64.b64decode(payload["slate"]["meta"]["market_details_gzip"])))
     checked = 0
     books = set()
     for detail in details.values():

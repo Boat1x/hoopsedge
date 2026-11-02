@@ -26,6 +26,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,8 +126,8 @@ def credits_upper_bound(snaps: list[Snapshot], n_markets: int = len(PILOT_MARKET
             "credits_upper_bound": int(total)}
 
 
-class BudgetExceeded(RuntimeError):
-    pass
+from .credit_ledger import BudgetExceeded, LocalLedger, GitHubLedger
+from .oddsapi import LIVE_BOOKMAKERS
 
 
 class HistoryClient:
@@ -138,11 +139,13 @@ class HistoryClient:
                  regions: str = "us"):
         if not api_key:
             raise RuntimeError("ODDS_API_KEY is not set")
-        if budget <= 0:
-            raise ValueError("budget must be a positive number of credits")
+        if budget <= 0 or budget > 6100:
+            raise ValueError("budget must be between 1 and the lifetime cap of 6100 credits")
         self.key, self.budget, self.floor, self.regions = api_key, budget, floor, regions
         self.out = out_dir or (PATHS.raw / "oddsapi_history")
         self.out.mkdir(parents=True, exist_ok=True)
+        branch = os.environ.get("HOOPSEDGE_PILOT_BRANCH")
+        self.ledger = GitHubLedger(os.environ.get("GITHUB_REPOSITORY", "Boat1x/hoopsedge"), branch, budget) if branch else LocalLedger(self.out, budget)
         self.spent = 0
         self.remaining: int | None = None
         self.client = httpx.Client(timeout=30)
@@ -153,35 +156,55 @@ class HistoryClient:
 
     def get(self, path: str, params: dict, max_cost: int) -> dict:
         f = self._path(path, params)
-        if f.exists():  # already paid for: never fetch twice
-            return json.loads(gzip.decompress(f.read_bytes()))["response"]
-        if self.spent + max_cost > self.budget:
-            raise BudgetExceeded(f"next call could cost {max_cost}; spent {self.spent} of {self.budget}")
-        if self.remaining is not None and self.remaining - max_cost < self.floor:
-            raise BudgetExceeded(f"account has {self.remaining} credits left; floor {self.floor}")
-        r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
-        if r.status_code in (401, 403):
-            raise RuntimeError(f"The Odds API refused the key ({r.status_code}): {r.text[:200]}")
-        r.raise_for_status()
-        cost = int(r.headers.get("x-requests-last", 0) or 0)
-        self.spent += cost
-        self.remaining = int(r.headers.get("x-requests-remaining", 0) or 0)
-        record = {"requested_at": datetime.now(timezone.utc).isoformat(), "path": path,
-                  "params": {k: v for k, v in params.items()},
-                  "quota": {k: r.headers.get(k) for k in ("x-requests-used", "x-requests-remaining", "x-requests-last")},
-                  "response": r.json()}
-        f.write_bytes(gzip.compress(json.dumps(record).encode(), mtime=0))
-        return record["response"]
+        blob = self.ledger.cached(f.name)
+        if blob is not None:
+            f.write_bytes(blob)
+            return json.loads(gzip.decompress(blob))["response"]
+        if self.ledger.reserved + max_cost > self.budget:
+            raise BudgetExceeded("Next request would exceed the lifetime pilot cap")
+        if self.remaining is None:
+            # Free quota discovery, never rely on a previous runner's balance.
+            try:
+                q = self.client.get(f"{BASE}/sports", params={"apiKey": self.key})
+            except httpx.HTTPError:
+                raise RuntimeError("Quota discovery failed; no paid request made") from None
+            if q.status_code != 200 or not q.headers.get("x-requests-remaining", "").isdigit():
+                raise RuntimeError("Quota unavailable; no paid request made")
+            self.remaining = int(q.headers["x-requests-remaining"])
+        if self.remaining - max_cost < self.floor:
+            raise BudgetExceeded(f"Account reserve of {self.floor} credits would be crossed")
+        self.ledger.reserve(f.name, max_cost)
+        requested = datetime.now(timezone.utc).isoformat()
+        try:
+            r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
+        except httpx.HTTPError:
+            raise RuntimeError("Historical request failed; reservation retained, no automatic retry") from None
+        quota = {k: r.headers.get(k) for k in ("x-requests-used", "x-requests-remaining", "x-requests-last")}
+        self.remaining = int(quota["x-requests-remaining"]) if str(quota["x-requests-remaining"]).isdigit() else None
+        self.spent += int(quota["x-requests-last"]) if str(quota["x-requests-last"]).isdigit() else max_cost
+        if r.status_code != 200:
+            # Never include provider bodies/URLs: these can echo the API key.
+            raise RuntimeError(f"Historical provider HTTP {r.status_code}; reservation retained")
+        response = r.json()
+        if not response.get("timestamp") or pd.Timestamp(response["timestamp"]) > pd.Timestamp(params["date"]):
+            raise RuntimeError("Historical snapshot timestamp is missing or after the requested decision time")
+        record = {"requested_at": requested, "received_at": datetime.now(timezone.utc).isoformat(),
+                  "path": path, "params": params, "quota": quota, "response": response}
+        blob = gzip.compress(json.dumps(record).encode(), mtime=0)
+        f.write_bytes(blob)
+        self.ledger.archive(f.name, blob)
+        print(f"Archived {f.name}: actual {self.spent}, lifetime reserved {self.ledger.reserved}, remaining {self.remaining}", flush=True)
+        return response
 
     def events(self, at_iso: str) -> dict:
         return self.get(f"/historical/sports/{SPORT}/events", {"date": at_iso}, max_cost=1)
 
     def featured(self, at_iso: str) -> dict:
-        p = {"date": at_iso, "regions": self.regions, "markets": ",".join(FEATURED_MARKETS), "oddsFormat": "american"}
+        p = {"date": at_iso, "bookmakers": LIVE_BOOKMAKERS, "markets": ",".join(FEATURED_MARKETS), "oddsFormat": "american"}
         return self.get(f"/historical/sports/{SPORT}/odds", p, max_cost=10 * len(FEATURED_MARKETS))
 
     def event_odds(self, event_id: str, at_iso: str, markets: tuple[str, ...]) -> dict:
-        p = {"date": at_iso, "regions": self.regions, "markets": ",".join(markets), "oddsFormat": "american"}
+        p = {"date": at_iso, "bookmakers": LIVE_BOOKMAKERS, "markets": ",".join(markets), "oddsFormat": "american"}
         return self.get(f"/historical/sports/{SPORT}/events/{event_id}/odds", p, max_cost=10 * len(markets))
 
 
@@ -242,7 +265,7 @@ def stored_props(out_dir: Path | None = None) -> pd.DataFrame:
                     rows.append({"requested_at": rec["params"].get("date"), "snapshot": resp.get("timestamp"),
                                  "event_id": ev.get("id"), "home_team": ev.get("home_team"),
                                  "away_team": ev.get("away_team"), "commence_time": ev.get("commence_time"),
-                                 "book": bk.get("key"), "market": mk.get("key"), "last_update": mk.get("last_update"),
+                                 "book": bk.get("key"), "market": mk.get("key"), "last_update": mk.get("last_update") or bk.get("last_update"),
                                  "side": oc.get("name"), "player": oc.get("description"), "line": oc.get("point"),
                                  "price": oc.get("price")})
     return pd.DataFrame(rows)

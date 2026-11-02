@@ -99,3 +99,8 @@ def test_live_quota_unknown_fails_closed_before_spending(tmp_path):
     api.client = httpx.Client(transport=httpx.MockTransport(lambda _: pytest.fail("must not spend without quota")))
     with pytest.raises(RuntimeError, match="quota"):
         api.game_odds()
+
+
+def test_market_keys_match_web_null_conventions():
+    from hoopsedge.pricing.market import market_key
+    assert market_key({"game_id":"g", "market":"moneyline", "selection":"home", "line":float("nan"), "stat":float("nan"), "athlete_id":None}) == "g|moneyline|home|||"

@@ -39,3 +39,7 @@ reports/slates/*/raw_odds/
 reports/slates/*/run_inputs.json
 reports/slates/*/verification.json
 odds_probe_out/
+
+reports/slates/*/fitted_models.pkl
+reports/slates/*/decision_features.parquet
+reports/odds_history_pilot*

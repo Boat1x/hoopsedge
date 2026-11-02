@@ -80,6 +80,7 @@ def test_combine_and_payout():
     # A pushed ticket needs its venue's settlement/repricing rules, not a synthetic reduced price.
     assert remote.bet_payout(1, 264, 10, legs, [1, 0]) is None
     assert remote.bet_payout(-1, 264, 10, legs, [1, -1]) == 0.0
+    assert remote.bet_payout(-1, 264, 10, legs, [0, -1]) is None
 
 
 def test_slate_payload_shape(tmp_path, monkeypatch):
@@ -107,6 +108,7 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
          "athlete_id": "12", "book": "FanDuel", "price": 120.0, "p_model": 0.55, "p_market": 0.45, "p_fair": 0.5,
          "ev": 0.1, "fair_price": 100, "stake_frac": 0.01, "bet": "A B over 4.5 pts (+120)",
          "quoted_at": "2026-11-02T19:40Z"}])
+    priced["extra"] = json.dumps({"offers": [{"book": "FanDuel", "price": 120, "quoted_at": "2026-11-02T19:40Z"}]})
     priced.to_csv(d / "all_priced.csv", index=False)
     priced.iloc[[1]].to_csv(d / "picks.csv", index=False)
     pd.DataFrame([{"game_id": "401", "team_id": "5", "athlete_id": "12", "name": "A B", "status": "Questionable",
@@ -115,6 +117,9 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
     json.dump([], open(d / "sgp.json", "w"))
 
     p = remote.slate_payload("2026-11-02")
+    import gzip, base64
+    details = json.loads(gzip.decompress(base64.b64decode(p["slate"]["meta"]["market_details_gzip"])))
+    assert len(details) == 2 and all(v["offers"][0]["price"] == 120 for v in details.values())
     json.dumps(p, allow_nan=False)                       # strict JSON
     assert p["slate"]["slate_date"] == "2026-11-02"
     g = p["games"][0]
