@@ -1,6 +1,7 @@
 name: daily
-# Grades yesterday, prices tonight, publishes to the app. Runs twice a day: a
-# morning slate and a pre-tip re-run after injury news. Publishing needs no
+# Grades yesterday, prices tonight, publishes to the app. Runs three times a
+# day: a morning slate, an early-evening re-run after injury news, and one at
+# 6:41 PM ET when most 7 PM inactives are posted. Publishing needs no
 # stored secret: the job mints a GitHub OIDC token (audience hoopsedge-ingest)
 # and the app's ingest function accepts tokens only from this workflow on main.
 
@@ -8,6 +9,7 @@ on:
   schedule:
     - cron: "41 15 * * *"   # 10:41 ET in winter, 11:41 in summer
     - cron: "17 22 * * *"   # 17:17 ET in winter, 18:17 in summer
+    - cron: "41 23 * * *"   # 18:41 ET in winter, 19:41 in summer
   workflow_dispatch:
   push:
     branches: [main]
