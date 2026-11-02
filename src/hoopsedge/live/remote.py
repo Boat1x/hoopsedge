@@ -220,6 +220,11 @@ def slate_payload(date: str) -> dict:
                                                 "book_links", "prices_at", "props_prices_at", "n_games_priced",
                                                 "n_games_started", "odds_api_credits_this_run", "n_prop_lines",
                                                 "n_prop_lines_skipped")}}
+    from ..pricing.market import market_key
+    slate["meta"]["market_details"] = {market_key(r): json.loads(r["extra"]) for r in allp.to_dict("records")
+                                        if isinstance(r.get("extra"), str) and r["extra"]}
+    for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books"):
+        slate["meta"][key] = meta.get(key)
     # the run's ledger entry: when the prices were taken and how the run can be reproduced
     ledger = {"prices_at": _iso_or_none(meta.get("prices_at")), "seed": meta.get("seed"),
               "n_candidates": len(pick_rows)}

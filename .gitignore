@@ -35,3 +35,7 @@ web/*.tsbuildinfo
 .ingest_token
 reports/slates/*/sims/
 reports/*.log
+reports/slates/*/raw_odds/
+reports/slates/*/run_inputs.json
+reports/slates/*/verification.json
+odds_probe_out/

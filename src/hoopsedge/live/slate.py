@@ -265,87 +265,82 @@ def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
 
 def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], api=None, featured: bool = True
                        ) -> tuple[list[tuple[Leg, float | None]], int | None, int | None]:
-    """Legs from The Odds API: player props one game at a time, and (unless the
-    run already has them) moneylines and totals. Returns the legs, the credits
-    left on the account, and the credits this call used."""
-    from ..data.oddsapi import BOOK_NAMES, GAME_MARKETS, LIVE_PROP_MARKETS, PROP_MARKETS, OddsAPI, flatten, norm_name
-
-    from ..data.oddsapi_history import team_abbr
+    """Normalize exact event/market/line/side quotes, preserving one-sided offers."""
+    from ..data.oddsapi import BOOK_NAMES, GAME_MARKETS, LIVE_PROP_MARKETS, PROP_MARKETS, OddsAPI, flatten, match_player
+    from ..data.oddsapi_history import match_events
+    from ..pricing.market import fresh_quote
 
     api = api or OddsAPI()
-    # match on team nicknames: ESPN says "LA Clippers", The Odds API "Los Angeles Clippers"
-    abbr_to_game = {(g.home_abbr, g.away_abbr): g.game_id for g in games_today.itertuples(index=False)}
-    evs = api.events()                     # free; cached for the run
-    ev_map = {}
-    for ev in evs:
-        gid = abbr_to_game.get((team_abbr(ev.get("home_team")), team_abbr(ev.get("away_team"))))
-        if gid:
-            ev_map[ev["id"]] = gid
-    frames = [flatten(api.game_odds(GAME_MARKETS))] if featured else []
-    # a credit floor, so a busy month can't run the plan dry: props cost about
-    # one credit per market per game, so stop asking for them below the floor
+    evs = api.events()
+    if games_today.empty:
+        return [], api.quota.remaining, 0
+    ev_map = match_events(evs, games_today)
+    starts = games_today.set_index("game_id")["start_utc"]
+    ev_map = {eid: gid for eid, gid in ev_map.items() if gid in sims and
+              pd.to_datetime(starts.loc[gid], utc=True) > pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2)}
+    fetched_at = pd.Timestamp.now(tz="UTC").isoformat()
+    frames = [flatten(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
     floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
-    for ev_id in ev_map:
+    for eid, gid in ev_map.items():
+        if pd.to_datetime(starts.loc[gid], utc=True) <= pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2):
+            continue
         left = api.quota.remaining
-        if left is not None and left < floor + len(LIVE_PROP_MARKETS):
-            print(f"  Odds API: {left} credits left (floor {floor}); skipping the remaining games' props")
+        if left is None or left < floor + len(LIVE_PROP_MARKETS):
             break
-        frames.append(flatten(api.event_odds(ev_id, LIVE_PROP_MARKETS)))
+        frames.append(flatten(api.event_odds(eid, LIVE_PROP_MARKETS)))
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     if df.empty:
         return [], api.quota.remaining, 0
     df = df[df["event_id"].isin(ev_map)].copy()
     df["game_id"] = df["event_id"].map(ev_map)
-    df["book"] = df["book"].map(lambda b: BOOK_NAMES.get(str(b), str(b).replace("_", " ").title()))
-    # a market the book hasn't touched in 12 hours is a stale quote
-    upd = pd.to_datetime(df["last_update"], utc=True, errors="coerce")
-    df = df[upd.isna() | (upd > pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=12))]
-    out: list[tuple[Leg, float | None]] = []
-
-    def add_pair(gid, market, a, b, sel_a, sel_b, line_a, line_b, stat=None, pid=None, pname=None):
-        pa, pb = devig_two_way(american_to_prob(a.price), american_to_prob(b.price))
-        qa, qb = (str(x["last_update"]) if isinstance(x.get("last_update"), str) else None for x in (a, b))
-        out.append((Leg(gid, market, sel_a, line_a, float(a.price), stat=stat, player_id=pid, player_name=pname,
-                        book=a.book, quoted_at=qa), float(pa[0])))
-        out.append((Leg(gid, market, sel_b, line_b, float(b.price), stat=stat, player_id=pid, player_name=pname,
-                        book=b.book, quoted_at=qb), float(pb[0])))
-
+    now = pd.Timestamp.now(tz="UTC")
+    df = df[df["last_update"].map(lambda t: fresh_quote(t, now))]
+    df["price"] = pd.to_numeric(df["price"], errors="coerce")
+    df = df[np.isfinite(df["price"]) & (df["price"].abs() >= 100)]
+    out = []
     for (gid, book, market), d in df.groupby(["game_id", "book", "market"]):
-        g = games_today.set_index("game_id").loc[gid]
-        res = sims.get(gid)
-        if market == "h2h":  # spreads aren't priced (the group doesn't bet them)
-            h = d[d["outcome"] == d["home_team"]]   # the feed's own team names
-            a = d[d["outcome"] == d["away_team"]]
-            if len(h) and len(a):
-                add_pair(gid, "moneyline", h.iloc[0], a.iloc[0], "home", "away", None, None)
-        elif market == "totals":
-            o, u = d[d["outcome"] == "Over"], d[d["outcome"] == "Under"]
-            for pt in set(o["point"]) & set(u["point"]):
-                add_pair(gid, "total", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under", float(pt), float(pt))
-        elif market == "team_totals":
-            for team_name, side in ((d["home_team"].iloc[0], "home"), (d["away_team"].iloc[0], "away")):
-                dd = d[d["player"] == team_name] if d["player"].notna().any() else d
-                o, u = dd[dd["outcome"] == "Over"], dd[dd["outcome"] == "Under"]
-                for pt in set(o["point"]) & set(u["point"]):
-                    add_pair(gid, "team_total", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0],
-                             f"{side}_over", f"{side}_under", float(pt), float(pt))
-        elif market in PROP_MARKETS and res is not None:
-            stat = PROP_MARKETS[market]
-            idx = {norm_name(n): pid for n, pid in zip(res.player_names, res.player_ids)}
-            for pname, dp in d.groupby("player"):
-                pid = idx.get(norm_name(pname))
-                if pid is None:
+        if pd.to_datetime(starts.loc[gid], utc=True) <= now + pd.Timedelta(minutes=2):
+            continue
+        if market not in {"h2h", "totals", *PROP_MARKETS}:
+            continue
+        res = sims[gid]
+        groups = list(d.groupby("player")) if market in PROP_MARKETS else [(None, d)]
+        for pname, dp in groups:
+            stat = PROP_MARKETS.get(market)
+            pid = match_player(pname, res.player_names, res.player_ids) if pname else None
+            if pname and pid is None:
+                continue
+            if market == "h2h":
+                dp = dp.copy()
+                dp["point"] = 0.0
+            for point, pair in dp.groupby("point"):
+                if not np.isfinite(float(point)):
                     continue
-                if stat in ("dd", "td"):
-                    y, n = dp[dp["outcome"] == "Yes"], dp[dp["outcome"] == "No"]
-                    if len(y) and len(n):
-                        add_pair(gid, "player", y.iloc[0], n.iloc[0], "yes", "no", 0.5, 0.5, stat, pid, pname)
+                if market == "h2h":
+                    selections = {pair.iloc[0]["home_team"]: "home", pair.iloc[0]["away_team"]: "away"}
+                else:
+                    selections = {"Over": "over", "Under": "under"} if stat not in ("dd", "td") else {"Yes": "yes", "No": "no"}
+                pair = pair[pair["outcome"].isin(selections)]
+                # Conflicting duplicate rows are ambiguous: do not silently pick a price.
+                if pair["outcome"].duplicated().any():
                     continue
-                o, u = dp[dp["outcome"] == "Over"], dp[dp["outcome"] == "Under"]
-                for pt in set(o["point"]) & set(u["point"]):
-                    add_pair(gid, "player", o[o.point == pt].iloc[0], u[u.point == pt].iloc[0], "over", "under",
-                             float(pt), float(pt), stat, pid, pname)
-    return out, api.quota.remaining, None  # the caller measures credits across the whole run
+                pm = {}
+                if len(pair) == 2:
+                    pa, pb = devig_two_way(american_to_prob(pair.iloc[0].price), american_to_prob(pair.iloc[1].price))
+                    pm = {pair.iloc[0].outcome: float(pa[0]), pair.iloc[1].outcome: float(pb[0])}
+                for _, r in pair.iterrows():
+                    def text_value(k):
+                        v = r.get(k)
+                        return str(v) if isinstance(v, str) and v else None
+                    leg = Leg(str(gid), "moneyline" if market == "h2h" else "player" if stat else "total",
+                              selections[r.outcome], None if market == "h2h" else float(point), float(r.price),
+                              stat=stat, player_id=pid, player_name=pname,
+                              book=BOOK_NAMES.get(book, text_value("book_title") or book), book_key=book,
+                              quoted_at=text_value("last_update"), fetched_at=fetched_at,
+                              link=text_value("link"), source_id=text_value("source_id"), source_event_id=text_value("event_id"),
+                              source_market=market, source_outcome=r.outcome)
+                    out.append((leg, pm.get(r.outcome)))
+    return out, api.quota.remaining, None
 
 
 def _legs_from_espn_props(game_ids: list[str], sims: dict[str, SimResult]) -> list[tuple[Leg, float | None]]:
@@ -452,7 +447,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     api = None
     if source == "oddsapi":
         from ..data.oddsapi import OddsAPI
-        api = OddsAPI()
+        api = OddsAPI(archive_dir=PATHS.reports / "slates" / str(d.date()) / "raw_odds")
         api.events()                    # free: sets the credit baseline from the response headers
     credits_before = api.quota.used if api is not None else None
     # the model only learns from games before the slate date, so that's the cutoff to report
@@ -543,7 +538,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             fair_rows.append(row)
 
     # ---- odds -> legs
-    legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines) if len(lines) else []
+    legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines) if len(lines) and source != "oddsapi" else []
     # simulating takes a minute or two: re-check which games are still open when props are fetched,
     # and price nothing that has tipped since
     props_at = pd.Timestamp.now(tz="UTC")
@@ -551,38 +546,25 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     quota, api_credits = None, None
     if source == "oddsapi":
         prop_legs, quota, _ = _legs_from_oddsapi(today[today["game_id"].isin(open_ids)], sims, api=api,
-                                                 featured=False)
+                                                 featured=True)
         if api.quota.used is not None and credits_before is not None:
-            api_credits = int(api.quota.used - credits_before)
+            api_credits = api.spent
     else:
         prop_legs = _legs_from_espn_props([g for g in sims if g in open_ids], sims) if use_espn_props else []
     legs.extend(prop_legs)
+    open_ids &= still_open(pd.Timestamp.now(tz="UTC"))
     legs = [(leg, p) for leg, p in legs if leg.game_id in open_ids]
-    cons = consensus_by_key(legs)
+    from ..pricing.market import price_quotes
     weights = _blend_weights()
-    picks: list[Pick] = []
-    n_wrong = 0
-    for leg in best_offers(legs):
-        res = sims.get(leg.game_id)
-        if res is None:
-            continue
-        try:
-            pk = price_leg(leg, res, cons.get(leg.key()), model_weight(weights, leg), policy)
-        except KeyError:
-            continue
-        if leg.market == "player" and looks_wrong(pk.p_model, pk.p_market):
-            n_wrong += 1  # a feed error, not an edge (see props.ABSURD_GAP)
-            continue
-        picks.append(pk)
-    if n_wrong:
-        print(f"  skipped {n_wrong} prop lines too far from the model to be what they say they are")
-    straight = [p for p in picks if p.ev >= policy.min_edge]
-    straight.sort(key=lambda p: -p.ev)
-    stakes = policy.scale_to_daily_cap(np.array([p.stake for p in straight])) if straight else np.array([])
-    for p, s in zip(straight, stakes):
-        p.stake = float(s)
-    parlays = build_cross_game(picks, policy)[:10]
-    sgps = build_sgp(picks)[:15]
+    picks, n_wrong = price_quotes(legs, sims, weights, policy)
+    # Valid decision-time calibration and a real ticket quote are prerequisites
+    # for recommendations. Existing retrospective fits do not establish either.
+    straight, parlays, sgps = [], [], []
+    (out_dir / "run_inputs.json").write_text(json.dumps({
+        "run": lines_at.isoformat(), "seed": seed, "n_sims": n_sims,
+        "data_through": str(latest.date()), "weights": weights,
+        "games": today.to_dict("records"), "injuries": inj.to_dict("records"),
+        "projected_roster": proj.to_dict("records")}, default=str))
 
     projections = pd.DataFrame(proj_rows)
     props_fair = pd.DataFrame(fair_rows)
@@ -604,6 +586,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
+            "recommendation_status": "unvalidated_live_calibration",
+            "quote_max_age_seconds": 1200, "n_source_quotes": len(legs),
+            "books": sorted({leg.book for leg, _ in legs if leg.book}),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
     (out_dir / "slate.json").write_text(json.dumps(meta, indent=2))
     return SlateResult(date=d, projections=projections, props_fair=props_fair, picks=picks_df,
