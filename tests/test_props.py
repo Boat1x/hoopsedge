@@ -110,7 +110,7 @@ def test_cross_game_parlays_use_one_book():
     mixed = build_cross_game([pk("g1", "DraftKings"), pk("g2", "FanDuel")], StakePolicy())
     assert mixed == []  # best prices at two books aren't one ticket
     same = build_cross_game([pk("g1", "DraftKings"), pk("g2", "DraftKings")], StakePolicy())
-    assert len(same) == 1 and same[0].decimal == pytest_approx(2.2 * 2.2)
+    assert same == []  # even one book needs an actual complete-ticket quote
 
 
 def test_feed_errors_are_flagged():
@@ -129,7 +129,7 @@ def test_same_game_parlays_use_one_book():
     from hoopsedge.parlay.builder import Pick, build_sgp
     from hoopsedge.parlay.legs import Leg
 
-    out = np.array([1, 1, 0, 1, 1, 1, 0, 1] * 50)  # the two legs win together: lift > 1
+    out = np.array([1, 1, -1, 1, 1, 1, -1, 1] * 50)  # the two legs win together: lift > 1
 
     def pk(sel, book, o):
         leg = Leg("g1", "player", sel, 20.5, 100.0, stat="pts" if sel == "over" else "reb", player_id="a", book=book)
@@ -198,3 +198,14 @@ def test_odds_api_props_and_lines_match_on_team_nicknames(monkeypatch):
     assert len(lines) == 1 and lines.iloc[0]["game_id"] == "g" and lines.iloc[0]["home_ml"] == -120
     ml = slate._legs_from_espn(lines)
     assert {(l.selection, l.price, l.book) for l, _ in ml} == {("home", -120.0, "FanDuel"), ("away", 100.0, "FanDuel")}
+
+
+def test_sgp_uses_joint_model_not_blended_marginal_product():
+    from hoopsedge.parlay.builder import Pick, build_sgp
+    from hoopsedge.parlay.legs import Leg
+    o = np.array([1, 1, 1, -1])
+    picks = [Pick(Leg("g", "player", "over", 10.5, 100, stat=stat, player_id="a", book="DraftKings"),
+                  0.75, 0.5, 0.55, 0, 0.1, -122, 0, o) for stat in ("pts", "reb")]
+    assert build_sgp(picks, min_lift=1)[0].p_hit == 0.75
+    picks[0].out = np.array([1, 1, 0, -1])
+    assert build_sgp(picks, min_lift=1) == []

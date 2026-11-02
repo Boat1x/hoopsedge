@@ -136,7 +136,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         <h2 id="build-h">Build parlays</h2>
         <p>
           Search current markets by team, leg count and payout target. Joint probabilities come from the simulations.
-          A current sportsbook quote for the entire ticket is required to verify a payout or recommend a bet.
+          A current sportsbook quote for the entire ticket is required to verify a payout. Recommendations also require validated live calibration.
         </p>
       </div>
       <div className="build-form">
@@ -151,7 +151,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         <label className="field">Desired amount ($)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <Choice label="Amount means" value={returnKind} options={[{key: "total_return", label: "Total return (includes stake)"}, {key: "profit", label: "Profit (excludes stake)"}]} onChange={(v) => setReturnKind(v as typeof returnKind)} />
         <Choice label="Legs" value={String(legsN)} options={["2", "3", "4"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
-        <Choice label="Price" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
+        <Choice label="Sportsbook payout odds" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />
         <Choice label="Bets" value={kind} options={KINDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setKind(v as typeof kind)} />
         <Choice
           label="Same game"
@@ -180,7 +180,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
             )}
           {out.near_misses.length > 0 && (
             <>
-              <h3 className="built-sub">Closest that don&rsquo;t clear the floor (not recommended)</h3>
+              <h3 className="built-sub">Verified quotes without a recommendation</h3>
               {out.near_misses.map((p) => (
                 <BuiltCard key={`m${p.rank}`} p={p} canLoad={canLoad} onLoad={onLoad} />
               ))}
@@ -233,7 +233,7 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
         <span className={p.ev_per_dollar > 0 ? "pos" : "neg"}>EV {signedPct(p.ev_per_dollar)}</span>
       </div>
       {!p.recommended && (
-        <p className="hint">Not recommended: needs {american(p.clears_floor_at_or_better)} or better to clear the floor.</p>
+        <p className="hint">No recommendation: calibration or edge requirements have not been met.</p>
       )}
       {canLoad && (
         <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>

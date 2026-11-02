@@ -54,14 +54,14 @@ describe("sim pack reader", () => {
     }
   });
 
-  it("keeps the model's correlation when legs carry market prices", async () => {
+  it("uses coherent joint draws even when legs carry different marginal market prices", async () => {
     const e = expected[0];
     const p = await pack(e.game_id);
     const legs = e.legs.map((l) => ({ ...l, game_id: e.game_id }) as Leg);
     const base = priceParlay(p, legs, [], {});
     const withMarket = priceParlay(p, legs, [{ slateFair: 0.5 }, { slateFair: 0.5 }], {});
     expect(withMarket.lift).toBeCloseTo(base.lift, 12);
-    expect(withMarket.pHit).toBeCloseTo(Math.min(0.25 * base.lift, 0.5), 12);
+    expect(withMarket.pHit).toBeCloseTo(base.pJointModel, 12);
   });
 
   it("voids a player's props in draws where he sits", async () => {

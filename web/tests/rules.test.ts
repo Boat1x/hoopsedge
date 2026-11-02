@@ -68,7 +68,7 @@ async function pick(leg: Leg, book: string, edge: number): Promise<Pick> {
   return {
     id: nextId++, slate_date: "2026-11-02", game_id: leg.game_id, market: leg.market, selection: leg.selection, line: leg.line,
     stat: leg.stat ?? null, athlete_id: leg.athlete_id ?? null, player: leg.athlete_id ? `P${leg.athlete_id}` : null,
-    book, price, p_model: win, p_market: win, p_fair: win, fair_price: null, ev: edge, is_pick: edge >= 0.02,
+    source_run: RUN, book, price, p_model: win, p_market: win, p_fair: win, fair_price: null, ev: edge, is_pick: edge >= 0.02,
   } as unknown as Pick;
 }
 
@@ -152,7 +152,6 @@ describe("chat tools", () => {
     const ok = await priceParlayTool(new ToolState(env()), { legs: ids() });
     expect(ok.hit_chance).toBeGreaterThan(0);
     expect(ok.book_parlay_price).toBeNull();
-    expect(ok.ev_per_dollar).toBeNull();
 
     fx.packRun = { [G1]: "2026-11-02T15:02:00+00:00", [G2]: RUN };
     await expect(priceParlayTool(new ToolState(env()), { legs: ids() })).rejects.toThrow(/different run/);
@@ -160,8 +159,11 @@ describe("chat tools", () => {
     await expect(priceParlayTool(new ToolState(env()), { legs: ids() })).rejects.toThrow(/different run/);
     // the demo's slate has no stamp, and its packs none either
     fx.packRun = {};
+    const savedPicks = fx.picks;
+    fx.picks = (fx.picks as Pick[]).map((p) => ({ ...p, source_run: null }));
     const demo = await priceParlayTool(new ToolState(env({ packRun: null })), { legs: ids() });
     expect(demo.hit_chance).toBeGreaterThan(0);
+    fx.picks = savedPicks;
   });
 
   it("leave a game with another run's simulations out of built parlays", async () => {
@@ -192,17 +194,13 @@ describe("chat tools", () => {
       game_id: G1, market: "spread", selection: "home", line: -4.5, price: -110, priceText: "-110", pickId: null,
       teams: { home: "AAA", away: "BBB" }, book: "DraftKings",
     } as unknown as SlipLeg;
-    const only = await mySlip(new ToolState(env({ slip: [spread] })));
-    expect(only.legs).toEqual([]);
+    await expect(mySlip(new ToolState(env({ slip: [spread] })))).rejects.toThrow(/unsupported leg/);
     const p = fx.picks[1] as Pick;
     const total = {
       game_id: p.game_id, market: "total", selection: "over", line: p.line, price: p.price, priceText: String(p.price),
       pickId: p.id, teams: { home: "CCC", away: "DDD" }, book: "DraftKings",
     } as unknown as SlipLeg;
-    const mixed = (await mySlip(new ToolState(env({ slip: [spread, total] })))) as { legs: { bet: string }[]; left_out?: string };
-    expect(mixed.legs).toHaveLength(1);
-    expect(mixed.legs[0].bet).not.toMatch(/-4\.5/);
-    expect(mixed.left_out).toMatch(/spread/);
+    await expect(mySlip(new ToolState(env({ slip: [spread, total] })))).rejects.toThrow(/unsupported leg/);
   });
 });
 

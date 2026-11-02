@@ -4,8 +4,7 @@
 // overtime, and every rotation player's box line in the same simulated game.
 // Pricing a same-game parlay is counting the draws where every leg wins.
 
-import { modelWeight, type Leg } from "./legs";
-import { blend, devigSingle } from "./odds";
+import type { Leg } from "./legs";
 
 export interface PackPlayer {
   id: string;
@@ -117,7 +116,7 @@ function didPlay(pack: SimPack, playerIndex: number, i: number): boolean {
 
 /** Per-draw outcome of a leg: 1 win, 0 push, -1 loss. Same rules as the pipeline. */
 export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
-  if (pack.gameId !== leg.game_id) throw new Error("Simulation belongs to a different game");
+  if (pack.gameId !== leg.game_id || !Number.isInteger(pack.n) || pack.n <= 0) throw new Error("Simulations do not match this game");
   const selections: Record<string, string[]> = { moneyline: ["home", "away"], total: ["over", "under"],
     team_total: ["home_over", "home_under", "away_over", "away_under"], player: ["over", "under"] };
   if (!selections[leg.market]?.includes(leg.selection)) throw new Error("Unsupported market or selection; spreads are excluded");
@@ -205,7 +204,7 @@ export interface MarketHint {
 }
 
 /** Decimal price assumed for a leg with no known price when a push takes it out of a parlay (-110). */
-export const DEFAULT_LEG_DECIMAL = 1 + 100 / 110;
+export const DEFAULT_LEG_DECIMAL = NaN; // unknown prices never become a quote
 
 export function priceParlay(
   pack: SimPack,
@@ -214,6 +213,7 @@ export function priceParlay(
   weights: Record<string, number> | null | undefined,
   legDecimals?: (number | null | undefined)[],
 ): ParlayPrice {
+  if (!legs.length) throw new Error("An empty ticket cannot be priced.");
   const n = pack.n;
   const outs = legs.map((l) => legOutcomes(pack, l));
   const dec = legs.map((_, k) => {
@@ -263,10 +263,7 @@ export function priceParlay(
       if (h.slateFair < 0 || h.slateFair > 1) throw new Error("Invalid market probability");
       pFair = h.slateFair;
       marketSource = "slate";
-    } else if (h.price != null && Number.isFinite(h.price)) {
-      const cond = pWin / Math.max(1e-9, 1 - pPush);
-      pFair = blend(cond, devigSingle(h.price), modelWeight(legs[k].market, weights, legs[k].stat)) * (1 - pPush);
-      marketSource = "your price";
+
     }
     return { pWin, pPush, pFair, marketSource };
   });
@@ -274,11 +271,8 @@ export function priceParlay(
   const pIndependent = legPrices.reduce((a, l) => a * l.pWin, 1);
   const pIndependentFair = legPrices.reduce((a, l) => a * l.pFair, 1);
   const lift = pIndependent > 0 ? pJointModel / pIndependent : NaN;
-  let pHit = pJointModel;
-  if (legPrices.some((l) => l.marketSource) && Number.isFinite(lift)) {
-    pHit = Math.min(pIndependentFair * lift, ...legPrices.map((l) => l.pFair));
-  }
-  pHit = Math.min(pHit, 1 - anyPush / n);
+  // Preserve the verified joint draws; do not synthesize a joint distribution from a lift.
+  const pHit = legs.length === 1 ? Math.min(legPrices[0].pFair, 1 - anyPush / n) : pJointModel;
   return {
     legs: legPrices,
     pJointModel,

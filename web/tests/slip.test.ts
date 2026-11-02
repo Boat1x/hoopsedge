@@ -65,7 +65,7 @@ describe("slip pricing", () => {
     expect(v.pushPay).toBeLessThan(v.pPush);
   });
 
-  it("never calls a product of single-leg prices a full-ticket quote", async () => {
+  it("never turns single-leg prices into a verified ticket quote", async () => {
     const pk = await packs();
     // the slate: DraftKings prices both home moneylines at +150
     const slate = (book: string, price: number) =>
@@ -73,7 +73,7 @@ describe("slip pricing", () => {
         stat: null, athlete_id: null, player: null, book, price, p_fair: 0.4 } as unknown as Pick]]));
     const dk = slate("DraftKings", 150);
     const same = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, dk, {});
-    expect(same.bookParlay).toBeNull(); // Even 2.5 x 2.5 is not a verified ticket.
+    expect(same.bookParlay).toBeNull(); // one venue still does not supply a ticket quote
     expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {}).bookParlay).toBeNull();
     expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], null)], pk, dk, {}).bookParlay).toBeNull();
     // a price from an earlier run (the slate now says +130) is never multiplied

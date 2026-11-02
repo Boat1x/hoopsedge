@@ -67,8 +67,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
       <div className="page-head">
         <h1>Picks</h1>
         <p className="sub">
-          {slateDay(slate.slate_date)}. A pick is a bet where the model, blended with the market, beats the book&rsquo;s
-          price by {pct(slate.min_edge)} or more.
+          {slateDay(slate.slate_date)}. Recommendations require a fresh executable price and validated evidence of positive expected value.
           {nStarted > 0 &&
             ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started or tips within two minutes; pricing closes two minutes before tip, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
         </p>
@@ -76,10 +75,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
       {straight.length === 0 ? (
         <div className="empty">
-          <strong>Nothing clears the {pct(slate.min_edge)} floor tonight.</strong>
+          <strong>No qualifying bets</strong>
           <p>
-            That&rsquo;s the usual answer against closing-style lines: in the backtest the model only had a real edge on
-            opening lines in games without lineup news. Early numbers and shopping between books are where it pays.
+            Live calibration has not been validated at the app&rsquo;s decision times. Prices and estimated value are available for research; no stakes are recommended.
           </p>
         </div>
       ) : (

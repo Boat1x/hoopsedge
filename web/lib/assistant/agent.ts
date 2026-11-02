@@ -5,6 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { SlipLeg } from "../slip";
 import { unsupportedNumbers } from "./numbers";
 import { parseParlayIntent } from "./intent";
+import { priceWasSupplied } from "./verified";
 import { renderBuild, renderGames, renderLines, renderPrice } from "./responses";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState, type ToolEnv } from "./tools";
 
@@ -157,6 +158,9 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
     const res = await client.messages.create({ model: CHAT_MODEL, max_tokens: MAX_TOKENS, system: system(env), tools: TOOLS, messages });
     if (res.stop_reason !== "tool_use") {
       // Never let the LLM rewrite a tool number or relabel fair odds as bookmaker odds.
+      for (const gid of new Set([...st.packs.keys(), ...env.slip.map((l) => l.game_id)])) {
+        if (await st.started(gid)) return result("A game closed for pricing during the answer. Refresh before analyzing this ticket.", used);
+      }
       if (verifiedReply) return result(verifiedReply, used);
       const reply = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
       if (unsupportedNumbers(reply).length) return result("I couldn't verify that numerical answer. Ask for a specific market or ticket so I can calculate it from the current data.", used);
@@ -169,6 +173,10 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
       used.push(block.name);
       try {
         const input = block.input as Record<string, unknown>;
+        if (block.name === "price_parlay") {
+          if (input.book_price != null && !priceWasSupplied(input.book_price, lastUser)) throw new Error("Unverified user price");
+          if (Array.isArray(input.legs) && input.legs.some((l) => l.price != null && !priceWasSupplied(l.price, lastUser))) throw new Error("Unverified leg price");
+        }
         const rendered = await runTool(st, block.name, input);
         verifiedReply = rendered;
         results.push({ type: "tool_result", tool_use_id: block.id, content: rendered });

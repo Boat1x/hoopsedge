@@ -42,7 +42,7 @@ beforeEach(() => {
   fx.pack = new Uint8Array(gzipSync(pack()));
   fx.games = [{ game_id: "g1", home_abbr: "NY", away_abbr: "CLE", start_utc: "2099-11-03T00:00:00Z" }];
   fx.picks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, game_id: "g1", slate_date: "2026-11-02", is_current: true,
-    market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
+    source_run: RUN, market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
     selection: "over", line: 20.5, price: 200, book: "Fixture Book", p_model: 0.1, p_fair: 0.1, p_market: 0.1, ev: -0.7, fair_price: 900 } as Pick));
 });
 
@@ -112,8 +112,9 @@ describe("full ticket quote gate", () => {
   });
   it("matches full quote odds, not model fair odds, against the payout target", async () => {
     const out = await buildParlays(new ToolState({ ...env(), ticketQuotes: [quote()] }), { ...q, target: payoutTarget(5, 500, "total_return") });
-    expect(out.parlays).toHaveLength(1); expect(out.parlays[0].book_price).toBe(9900);
-    expect(out.parlays[0].fair_price).toBe(900); expect(out.parlays[0].ev_per_dollar).toBeCloseTo(9);
+    expect(out.parlays).toHaveLength(0); // Current model calibration does not authorize recommendations.
+    expect(out.near_misses).toHaveLength(1); expect(out.near_misses[0].book_price).toBe(9900);
+    expect(out.near_misses[0].fair_price).toBe(900); expect(out.near_misses[0].ev_per_dollar).toBeCloseTo(9);
     const no = await buildParlays(new ToolState({ ...env(), ticketQuotes: [quote({ american: 900 })] }), { ...q, target: payoutTarget(5, 500, "total_return") });
     expect(no.parlays).toHaveLength(0);
   });
