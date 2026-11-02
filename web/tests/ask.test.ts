@@ -77,6 +77,18 @@ describe("request interpretation", () => {
 });
 
 describe("team membership, market search and simulation provenance", () => {
+  it("withholds individual EV when a quote expires during simulation loading", async () => {
+    const st = new ToolState(env());
+    const load = st.loadPacks.bind(st), now = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    st.loadPacks = async (...args) => { await load(...args); clock.mockReturnValue(now + 21 * 60_000); };
+    try {
+      const result = await findLines(st, { game_id: "g1" });
+      expect(result.lines).toHaveLength(8);
+      expect(result.lines.every((p) => p.ev_at_book_price == null && !p.clears_the_floor)).toBe(true);
+      expect(result.lines.every((p) => p.model_chance > 0)).toBe(true);
+    } finally { clock.mockRestore(); }
+  });
   it("find_lines defaults to the team's own players; game scope explicitly permits opponents", async () => {
     const own = await findLines(new ToolState(env()), { team: "Knicks" });
     expect(own.lines).toHaveLength(4); expect(own.lines.every((p) => p.player_team === "NYK")).toBe(true);

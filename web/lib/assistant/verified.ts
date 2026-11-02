@@ -10,10 +10,11 @@ export function verifiedAnswer(results: VerifiedToolResult[]): string {
   const data = last.data as Record<string, unknown>;
   if (last.name === "price_parlay" || last.name === "my_slip") {
     if (!num(data.hit_chance)) return "This ticket cannot be analyzed. Every leg needs compatible simulations and complete model inputs.";
+    const single = Array.isArray(data.legs) && data.legs.length === 1;
     return [
       `Model-estimated hit chance: ${pct(data.hit_chance, 1)}.`,
       num(data.fair_price) ? `Model fair odds: ${american(data.fair_price)}.` : "Fair payout unavailable: settlement terms are missing.",
-      num(data.price_used_for_ev) ? `Price supplied for comparison: ${american(data.price_used_for_ev)}; confirm the complete ticket at one venue.` : "No verified ticket quote is available.",
+      num(data.price_used_for_ev) ? `Exact ${single ? "individual-market" : "ticket"} quote used for comparison: ${american(data.price_used_for_ev)}.` : single ? "No fresh exact individual-market quote is available; a full-parlay quote is not needed for a single." : "No verified ticket quote is available.",
       num(data.ev_per_dollar) ? `Estimated return: ${signedPct(data.ev_per_dollar)} per dollar.` : "Expected return is unavailable.",
       "Live calibration is unvalidated. No recommended stake.",
       typeof data.note === "string" ? data.note : "",
@@ -27,7 +28,7 @@ export function verifiedAnswer(results: VerifiedToolResult[]): string {
     ).join("\n");
   }
   if (last.name === "build_parlays") return typeof data.note === "string" ? data.note : "Research candidates require compatible simulations. Executable EV also requires a real ticket quote. Validated recommendations are not enabled.";
-  if (last.name === "track_record") return "The historical results use tip-time roster information and cannot establish performance at earlier decision times. Recent live profitability and calibration remain unproven. The historical pilot must use inputs available at each decision time before reporting ROI.";
+  if (last.name === "track_record") return "The historical pilot established coverage only. Historical results use tip-time roster information and cannot establish performance at earlier decision times. The existing prospective forward test must establish calibration on immutable decision-time records. Profitability remains unproven.";
   if (last.name === "list_games" && Array.isArray(data.games)) return (data.games as Record<string, unknown>[]).map((g) => `${g.matchup} · ${g.tip_et} ET · ${g.can_be_priced ? "pregame" : "pricing closed"}`).join("\n");
   return "A verified calculation is not available for that request.";
 }

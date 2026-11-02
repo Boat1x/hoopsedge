@@ -185,8 +185,8 @@ function pickRow(p: Pick, teams: Teams, st: ToolState) {
     market_chance_no_vig: p.p_market == null ? null : r3(p.p_market),
     blended_chance: v.pHit,
     fair_price: fairAmerican(v.fairDecimal),
-    ev_at_book_price: ticketEV(v, p.price, 1),
-    clears_the_floor: p.extra?.recommendation_eligible === true && (ticketEV(v, p.price, 1) ?? -Infinity) >= st.env.minEdge,
+    ev_at_book_price: v.quoteEligible[0] ? ticketEV(v, p.price, 1) : null,
+    clears_the_floor: false, // Global recommendations remain disabled.
   };
 }
 
@@ -229,7 +229,8 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   const selectedIds = [...new Set(rows.map((p) => p.game_id))];
   await st.loadPacks(selectedIds, true);
   await st.loadPicks(selectedIds);
-  rows = rows.filter((p) => st.packs.has(p.game_id) && p.is_current !== false);
+  rows = rows.filter((p) => st.packs.has(p.game_id) && p.is_current !== false
+    && isPriceable(games.find((g) => g.game_id === p.game_id)!, st.now));
   const out = [];
   for (const p of rows) out.push(pickRow(p, await st.teams(p.game_id), st));
   return {
