@@ -136,6 +136,14 @@ export async function runChat(env: ToolEnv, history: ChatTurn[]): Promise<ChatRe
   const st = new ToolState(env);
   const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
   if (/\bspreads?\b/i.test(lastUser)) return result("The app excludes point spreads. Choose player props, moneylines or totals.");
+  // The saved slip is explicit user context. A previous conversation topic must
+  // not cause the model to choose an unrelated tool or reconstruct different legs.
+  const savedSlip = /\b(my|current|saved)\s+(?:(?:current|saved)\s+)?(?:slip|ticket)\b/i.test(lastUser)
+    && !/\b(build|make|create|replace|add|remove|change)\b/i.test(lastUser);
+  if (savedSlip) {
+    const out = await mySlip(st);
+    return result("hit_chance" in out ? renderPrice(out) : out.note, ["my_slip"]);
+  }
   const intent = parseParlayIntent(lastUser);
   // Server-owned constraints for the common build flow. The model cannot substitute a team,
   // misinterpret a payout, or relax the requested leg count after an empty search.

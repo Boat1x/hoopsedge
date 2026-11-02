@@ -18,6 +18,7 @@ import { parseParlayIntent, payoutTarget } from "@/lib/assistant/intent";
 import { resolveTeam } from "@/lib/teams";
 import { validTicketQuote } from "@/lib/ticketQuote";
 import { parsePack } from "@/lib/simpack";
+import { legFromPick } from "@/lib/slip";
 
 const RUN = "2026-11-02T22:00:00Z";
 const env = () => ({ date: "2026-11-02", weights: {}, minEdge: 0.02, slip: [], packRun: RUN });
@@ -162,6 +163,21 @@ describe("full ticket quote gate", () => {
 });
 
 describe("chat regression", () => {
+  it("prices the current slip after an unrelated performance question without LLM tool selection", async () => {
+    const slip = fx.picks.slice(0, 2).map((p) => legFromPick(p, { home: "NYK", away: "CLE" }));
+    const out = await runChat({ ...env(), slip }, [
+      { role: "user", content: "How has the model actually done?" },
+      { role: "assistant", content: "The historical backtests are retrospective." },
+      { role: "user", content: "Analyze my current slip. What is its joint probability and verified executable price?" },
+    ]);
+    expect(out.tools).toEqual(["my_slip"]);
+    expect(out.reply).toContain("Knicks Player 0");
+    expect(out.reply).toContain("Knicks Player 1");
+    expect(out.reply).toContain("10.00%");
+    expect(out.reply).toContain("No verified full-ticket sportsbook quote");
+    expect(out.reply).not.toContain("backtests");
+    expect(fx.create).not.toHaveBeenCalled();
+  });
   it.each([
     ["Make me a 4 leg Knicks parlay that pays $5 to $500.", "100.0 decimal (+9900)"],
     ["Make me a 4 leg Knicks game parlay that pays $5 to $500.", "both teams"],
