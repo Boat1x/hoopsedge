@@ -1,0 +1,19 @@
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./tests/browser",
+  testMatch: "**/*.spec.ts",
+  snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{testName}/{arg}-{platform}{ext}",
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 3,
+  timeout: 60_000,
+  expect: { timeout: 8_000, toHaveScreenshot: { animations: "disabled", maxDiffPixelRatio: .002 } },
+  reporter: [["list"], ["html", { open: "never" }]],
+  use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  webServer: {
+    command: "node tests/browser/server.mjs",
+    url: "http://127.0.0.1:3100/game/401909910?d=2026-11-02",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

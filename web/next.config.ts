@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: process.env.HOOPSEDGE_UI_FIXTURE === "1" ? false : undefined,
   // demo fixtures are read from disk by server code in demo mode only
   outputFileTracingIncludes: { "/**": ["./fixtures/**/*"] },
   async headers() {

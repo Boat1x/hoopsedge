@@ -91,6 +91,7 @@
 }
 
 html {
+  scroll-padding-bottom: var(--slip-clearance, 0px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -495,6 +496,7 @@ main.shell {
 .score-panel {
   padding: 22px 24px 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -535,6 +537,17 @@ main.shell {
   padding-bottom: 10px;
 }
 
+/* Browser zoom can make the layout viewport narrower than a phone. Reflow
+   the score panel instead of allowing its intrinsic columns to widen the page. */
+@media (max-width: 360px) {
+  .score-panel { padding: 16px; }
+  .score-line { grid-template-columns: minmax(0, 1fr); }
+  .score-side, .score-side.home { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: stretch; text-align: left; }
+  .score-side .name { grid-column: 1 / -1; }
+  .score-mid { padding: 0; }
+  .score-facts .v { white-space: normal; overflow-wrap: anywhere; }
+}
+
 .score-facts {
   display: flex;
   flex-wrap: wrap;
@@ -561,6 +574,10 @@ main.shell {
 /* ------------------------------------------------------------------ tables */
 
 .table-wrap {
+  /* Keep absolutely positioned accessible labels inside the scroll container. */
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-top: 1px solid var(--line);
@@ -829,6 +846,7 @@ label.field {
 }
 
 input[type="text"],
+input[type="search"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -964,6 +982,8 @@ form.stack {
   min-width: 0;
 }
 
+.game-page, .workbench, .section { min-width: 0; max-width: 100%; }
+
 .quick-lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -995,7 +1015,7 @@ form.stack {
 /* ------------------------------------------------------------------ the slip (every page) */
 
 main.with-slip {
-  padding-bottom: 88px;
+  padding-bottom: max(88px, var(--slip-clearance, 0px));
 }
 
 .gslip {
@@ -1010,8 +1030,9 @@ main.with-slip {
   border-radius: var(--r-md);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  max-height: calc(100dvh - 120px);
+  max-height: min(65dvh, 720px);
 }
 
 .gslip-bar {
@@ -1059,6 +1080,8 @@ main.with-slip {
 }
 
 .gslip-body {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 16px 18px;
@@ -1070,6 +1093,7 @@ main.with-slip {
 
 .gslip-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
@@ -1170,7 +1194,7 @@ main.with-slip {
 
 .slip-leg {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -1179,6 +1203,7 @@ main.with-slip {
 .slip-leg .what {
   font-weight: 600;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .slip-leg .meta {
@@ -1292,7 +1317,7 @@ main.with-slip {
 
 @media (max-width: 720px) {
   main.with-slip {
-    padding-bottom: calc(var(--tabbar-h) + 52px + 40px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(var(--slip-clearance, 0px), calc(var(--tabbar-h) + 52px + 40px + env(safe-area-inset-bottom, 0px)));
   }
 
   .gslip {
@@ -1305,7 +1330,7 @@ main.with-slip {
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
-    max-height: calc(100dvh - var(--tabbar-h) - 60px);
+    max-height: min(55dvh, calc(100dvh - var(--tabbar-h) - 120px));
   }
 
   .gslip-bar,
@@ -1624,7 +1649,3 @@ main.with-slip {
 .turn.assistant .bubble { white-space: normal; }
 .bubble p + p, .bubble ul, .bubble ol { margin-top: 0.75rem; }
 .bubble ul, .bubble ol { padding-left: 1.4rem; }
-/* Exact-line sportsbook comparison remains scrollable on narrow screens. */
-.quote-comparison { border-bottom: 1px solid #343434; padding: 14px 0; min-width: 0; }
-.quote-comparison summary { cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }
-.quote-comparison table { min-width: 600px; }

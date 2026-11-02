@@ -4,7 +4,7 @@ export interface Offer {
   book: string;
   book_key: string;
   price: number;
-  quoted_at: string;
+  quoted_at: string | null;
   fetched_at: string;
   estimated_ev: number;
   link: string | null;
@@ -27,6 +27,39 @@ export function freshQuote(at: string | null | undefined, now = Date.now()): boo
   if (!at) return false;
   const age = now - Date.parse(at);
   return Number.isFinite(age) && age >= -60_000 && age < 20 * 60_000;
+}
+
+export function quoteStatus(at: string | null | undefined, now: number): string {
+  if (!at) return "Time unavailable";
+  const time = Date.parse(at);
+  if (!Number.isFinite(time)) return "Invalid timestamp";
+  if (time > now + 60_000) return "Future timestamp";
+  return freshQuote(at, now) ? "Fresh" : "Stale";
+}
+
+export function quoteTime(at: string | null | undefined): string {
+  if (!at || !Number.isFinite(Date.parse(at))) return "Quote time unavailable";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
+  }).format(new Date(at));
+}
+
+export function eligibleOffer(o: Offer, now: number): boolean {
+  return !!o.book?.trim() && !!o.book_key?.trim() && Number.isFinite(o.price)
+    && Math.abs(o.price) >= 100 && freshQuote(o.quoted_at, now);
+}
+
+export function bestOffer(offers: Offer[], now: number): Offer | undefined {
+  const decimal = (price: number) => price > 0 ? 1 + price / 100 : 1 + 100 / -price;
+  return offers.filter((o) => eligibleOffer(o, now))
+    .sort((a, b) => decimal(b.price) - decimal(a.price) || a.book.localeCompare(b.book))[0];
+}
+
+/** Select a venue without changing the modeled event or the model-run identity. */
+export function pickAtOffer(p: Pick, o: Offer): Pick {
+  return { ...p, book: o.book, book_key: o.book_key, price: o.price,
+    ev: o.estimated_ev, quoted_at: o.quoted_at };
 }
 
 export function safeBookLink(link: string | null | undefined): string | null {

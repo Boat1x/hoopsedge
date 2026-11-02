@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { logBet } from "@/app/actions";
 import { Led } from "@/components/Led";
@@ -8,6 +8,7 @@ import { useSlip } from "@/components/SlipProvider";
 import { VenueLinks } from "@/components/VenueLinks";
 import { american, line as fmtLine, money, pct, signedPct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
+import { quoteTime } from "@/lib/market";
 import { americanToDecimal, decimalToAmerican, parseOdds, stakeFraction } from "@/lib/odds";
 import { priceSlip, ticketEV, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
@@ -69,6 +70,25 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
 export default function GlobalSlip() {
   const s = useSlip();
   const { legs } = s;
+  const panel = useRef<HTMLElement>(null);
+  const visible = legs.length > 0 || s.open;
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const measure = () => {
+      const bottom = parseFloat(getComputedStyle(el).bottom) || 0;
+      document.documentElement.style.setProperty("--slip-clearance", `${Math.ceil(el.getBoundingClientRect().height + bottom + 24)}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      document.documentElement.style.removeProperty("--slip-clearance");
+    };
+  }, [visible]);
   const [ticketText, setTicketText] = useState("");
   const [stakeText, setStakeText] = useState("");
   const [groupId, setGroupId] = useState(s.groups[0]?.id ?? "");
@@ -155,7 +175,7 @@ export default function GlobalSlip() {
         }`;
 
   return (
-    <aside className={`gslip${s.open ? " open" : ""}`} aria-label="Bet slip">
+    <aside ref={panel} className={`gslip${s.open ? " open" : ""}`} aria-label="Bet slip">
       <button type="button" className="gslip-bar" aria-expanded={s.open} onClick={() => s.setOpen(!s.open)}>
         <span className="gslip-title">Slip</span>
         <span className="gslip-sum">{summary}</span>
@@ -242,6 +262,7 @@ export default function GlobalSlip() {
                                 />
                               </label>
                               {l.book && l.priceText && <span className="hint">{l.book}</span>}
+                              {l.book && l.quoted_at && <span className="hint">Quote: {quoteTime(l.quoted_at)}</span>}
                               {l.moved && (
                                 <span className="hint warn-text">
                                   {l.moved.to
