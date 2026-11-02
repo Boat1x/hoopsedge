@@ -23,7 +23,7 @@ with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
 blob = buffer.getvalue()
 if len(blob) > 30_000_000:
     raise RuntimeError("Archive exceeds bootstrap storage limit; configure object storage before publishing")
-key = f"{date}-{run_id}.tar.gz"
+key = f"{date}-{run_id}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.tar.gz"
 GitHubLedger(repo, "data-odds-snapshots", 6100).archive(key, blob)
 meta["source_archive"] = {"url": f"https://github.com/{repo}/blob/data-odds-snapshots/raw/{key}",
                           "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}

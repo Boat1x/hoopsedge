@@ -47,6 +47,16 @@ def test_one_sided_and_mismatched_lines_are_not_false_pairs():
     assert sum(p for _, p in legs) == pytest.approx(1)
 
 
+def test_rejected_quotes_keep_the_duplicate_reason():
+    game, data, api = fixture()
+    outcomes = data["bookmakers"][0]["markets"][0]["outcomes"]
+    outcomes.append({**outcomes[0], "price": 150})
+    audit = []
+    legs, _, _ = _legs_from_oddsapi(game, {"g": simulation()}, api, audit=audit)
+    assert not any(l.selection == "over" for l, _ in legs)
+    assert len(audit) == 2 and all(r["reason"] == "duplicate_or_conflicting_source_outcomes" for r in audit)
+
+
 @pytest.mark.parametrize("minutes", [-21, 2])
 def test_stale_or_future_quotes_are_not_priced(minutes):
     game, _, api = fixture(stamp=(pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=minutes)).isoformat())
