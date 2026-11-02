@@ -4,8 +4,7 @@
 // overtime, and every rotation player's box line in the same simulated game.
 // Pricing a same-game parlay is counting the draws where every leg wins.
 
-import { modelWeight, type Leg } from "./legs";
-import { blend, devigSingle } from "./odds";
+import type { Leg } from "./legs";
 
 export interface PackPlayer {
   id: string;
@@ -35,12 +34,21 @@ export async function gunzip(data: ArrayBuffer | Uint8Array): Promise<Uint8Array
 }
 
 export function parsePack(raw: Uint8Array): SimPack {
+  if (raw.length < 4) throw new Error("Truncated simulation pack");
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const m = dv.getUint32(0, true);
+  if (m > raw.length - 4) throw new Error("Truncated simulation manifest");
   const manifest = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + m)));
   if (manifest.v !== 2) throw new Error(`Unsupported sim pack version ${manifest.v}`);
   const n: number = manifest.n;
   const P: number = manifest.players.length;
+  if (!Number.isInteger(n) || n <= 0 || n > 1_000_000 || !Array.isArray(manifest.players)
+    || !Array.isArray(manifest.stats) || !manifest.home || !manifest.away
+    || manifest.players.some((p: PackPlayer) => typeof p.id !== "string" || !p.id || ![0, 1].includes(p.team))
+    || new Set(manifest.players.map((p: PackPlayer) => p.id)).size !== P
+    || new Set(manifest.stats).size !== manifest.stats.length) throw new Error("Invalid simulation manifest");
+  const expected = 4 + m + 5 * n + P * Math.ceil(n / 8) + manifest.stats.length * P * n;
+  if (raw.length !== expected) throw new Error("Simulation pack length does not match its manifest");
   let off = 4 + m;
   const homePts = new Int16Array(n);
   const awayPts = new Int16Array(n);
@@ -108,10 +116,11 @@ function didPlay(pack: SimPack, playerIndex: number, i: number): boolean {
 
 /** Per-draw outcome of a leg: 1 win, 0 push, -1 loss. Same rules as the pipeline. */
 export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
+  if (pack.gameId !== leg.game_id || !Number.isInteger(pack.n) || pack.n <= 0) throw new Error("Simulations do not match this game");
+  const selections: Record<string, string[]> = { moneyline: ["home", "away"], total: ["over", "under"],
+    team_total: ["home_over", "home_under", "away_over", "away_under"], player: ["over", "under"] };
+  if (!selections[leg.market]?.includes(leg.selection)) throw new Error("Unsupported market or selection; spreads are excluded");
   const n = pack.n;
-  if (pack.gameId !== leg.game_id || !Number.isInteger(n) || n <= 0) throw new Error("Simulations do not match this game.");
-  const allowed = (leg.market === "moneyline" || leg.market === "spread") ? ["home", "away"] : leg.market === "team_total" ? ["home_over", "home_under", "away_over", "away_under"] : ["over", "under"];
-  if (!allowed.includes(leg.selection)) throw new Error("Unknown market selection.");
   const out = new Int8Array(n);
   const sign = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0);
   if (leg.market !== "moneyline" && (leg.line == null || !Number.isFinite(leg.line))) {
@@ -119,12 +128,8 @@ export function legOutcomes(pack: SimPack, leg: Leg): Int8Array {
   }
   const L = leg.line ?? 0;
   switch (leg.market) {
-    case "spread": // internal margin-model verification only; blocked by priceSlip and all user tools
-      for (let i = 0; i < n; i++) {
-        const m = pack.homePts[i] - pack.awayPts[i];
-        out[i] = sign((leg.selection === "home" ? m : -m) + L);
-      }
-      return out;
+    case "spread":
+      throw new Error("Point spreads are excluded");
     case "moneyline":
       for (let i = 0; i < n; i++) {
         const m = pack.homePts[i] - pack.awayPts[i];
@@ -170,6 +175,8 @@ export interface ParlayPrice {
   pJointModel: number;
   /** model: no leg loses but at least one pushes (treated as a push) */
   pPushModel: number;
+  /** Any leg voids/pushes, even if another loses: for full-refund ticket rules. */
+  pAnyPushModel: number;
   /** product of the legs' model win chances, as if the legs were unrelated */
   pIndependent: number;
   /** the same product using each leg's market-blended chance */
@@ -197,7 +204,7 @@ export interface MarketHint {
 }
 
 /** Decimal price assumed for a leg with no known price when a push takes it out of a parlay (-110). */
-export const DEFAULT_LEG_DECIMAL = NaN; // unknown prices must never become a quote
+export const DEFAULT_LEG_DECIMAL = NaN; // unknown prices never become a quote
 
 export function priceParlay(
   pack: SimPack,
@@ -216,7 +223,9 @@ export function priceParlay(
   let all = 0;
   let pushOnly = 0;
   let pushPaySum = 0;
+  let anyPush = 0;
   for (let i = 0; i < n; i++) {
+    if (outs.some((o) => o[i] === 0)) anyPush++;
     let win = true;
     let lost = false;
     let pushedDec = 1;
@@ -251,9 +260,10 @@ export function priceParlay(
     let pFair = pWin;
     let marketSource: LegPrice["marketSource"] = null;
     if (h.slateFair != null && Number.isFinite(h.slateFair)) {
+      if (h.slateFair < 0 || h.slateFair > 1) throw new Error("Invalid market probability");
       pFair = h.slateFair;
       marketSource = "slate";
-    // A one-sided typed price does not identify the no-vig market probability.
+
     }
     return { pWin, pPush, pFair, marketSource };
   });
@@ -261,13 +271,13 @@ export function priceParlay(
   const pIndependent = legPrices.reduce((a, l) => a * l.pWin, 1);
   const pIndependentFair = legPrices.reduce((a, l) => a * l.pFair, 1);
   const lift = pIndependent > 0 ? pJointModel / pIndependent : NaN;
-  // A coherent same-game joint distribution comes directly from the draws.
-  // Multiplying calibrated marginals by a raw correlation lift is not one.
-  const pHit = legs.length === 1 ? legPrices[0].pFair : pJointModel;
+  // Preserve the verified joint draws; do not synthesize a joint distribution from a lift.
+  const pHit = legs.length === 1 ? Math.min(legPrices[0].pFair, 1 - anyPush / n) : pJointModel;
   return {
     legs: legPrices,
     pJointModel,
     pPushModel: pushOnly / n,
+    pAnyPushModel: anyPush / n,
     pIndependent,
     pIndependentFair,
     lift,

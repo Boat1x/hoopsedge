@@ -55,7 +55,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
       <p className={age >= 20 ? "warn" : "hint"}>
         Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
         {age >= 20
-          ? "Prices move: type the price your book shows now and the verdict updates."
+          ? "Prices move: confirm the full ticket at your sportsbook. Typed prices remain unverified."
           : "Check the price at the book before you bet."}
       </p>
       <p className="hint">
@@ -109,7 +109,7 @@ export default function GlobalSlip() {
   // fair price and EV count a voided leg the way it's paid: it drops out and the rest pays
   const fair = v?.fairDecimal != null ? decimalToAmerican(v.fairDecimal) : NaN;
   const dec = ticketPrice != null ? americanToDecimal(ticketPrice) : NaN;
-  const ev = v && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
+  const ev = single && v && ticketPrice != null ? ticketEV(v, ticketPrice, legs.length) : null;
   // Kelly sees the voids as their equivalent in refunds, which keeps its EV equal to the one shown
   const pushEq = v && Number.isFinite(dec) ? Math.min(Math.max(0, dec * (v.pPay - v.pHit)), 1 - v.pHit) : 0;
   // the worst price that still clears the floor
@@ -315,7 +315,7 @@ export default function GlobalSlip() {
                       <span className="hint">Books price same-game parlays their own way, so type in the price your book shows.</span>
                     )}
                   </label>
-                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at your entered price. ` : "Enter the ticket price for an estimated return. "}
+                  <p className="hint">{ev != null ? `Estimated return ${signedPct(ev)} per dollar at your entered price. ` : single ? "Enter a single-leg price for an illustrative comparison. " : "A verified full-ticket sportsbook quote is required for executable EV. Typed prices are for logging only. "}
                     Live calibration is unvalidated. No recommended stake.</p>
                   {!v.settlementKnown && <p className="warn">A leg may push or void. Payout and EV require the book&rsquo;s settlement rules or remaining-ticket quotes.</p>}
                   {v.games.length > 1 && <p className="hint">Across-game estimate assumes conditional independence. Possible joint chance allowing unknown shared dependence: {v.dependenceBounds.map((p) => pct(p, 1)).join(" to ")}. These are mathematical bounds, not a confidence interval.</p>}
@@ -328,7 +328,7 @@ export default function GlobalSlip() {
                       Stake ($)
                       <input
                         inputMode="decimal"
-                        placeholder={suggested >= 1 ? String(suggested) : "10"}
+                        placeholder={suggested >= 1 ? String(suggested) : "Your stake"}
                         value={stakeText}
                         onChange={(e) => setStakeText(e.target.value)}
                       />

@@ -1,6 +1,6 @@
 import { freshQuote } from "./market";
 import { american } from "./format";
-import { sameLeg, type Leg } from "./legs";
+import { conflicts, sameLeg, type Leg } from "./legs";
 import { americanToDecimal, decimalToAmerican, parseOdds } from "./odds";
 import { priceParlay, type MarketHint, type ParlayPrice, type SimPack } from "./simpack";
 import type { Pick } from "./types";
@@ -71,6 +71,7 @@ export interface SlipPrice {
   pHit: number;
   /** no leg loses but one is void or pushes (the leg drops out and the parlay pays the rest) */
   pPush: number;
+  pAnyPush: number;
   /**
    * Expected payout per unit of the ticket's decimal price: P(every leg wins)
    * plus what void/pushed legs pay back. EV at a decimal price d is d x pPay - 1,
@@ -101,6 +102,7 @@ export function priceSlip(
 ): SlipPrice {
   if (legs.some((l) => l.market === "spread")) throw new Error("The app does not price spreads.");
   if (!legs.length) throw new Error("An empty ticket cannot be priced.");
+  if (legs.some((l, i) => legs.slice(0, i).some((p) => conflicts(p, l)))) throw new Error("Conflicting or duplicate legs cannot be priced together.");
   const runs = new Set(legs.map((l) => packs.get(l.game_id)?.run ?? null));
   if (runs.size > 1) throw new Error("The simulations come from different model runs.");
   const byGame = new Map<string, number[]>();
@@ -113,6 +115,7 @@ export function priceSlip(
   let pNoLoss = 1;
   let pModel = 1;
   let pPay = 1;
+  let pNoPush = 1;
   for (const [gid, idx] of byGame) {
     const pack = packs.get(gid);
     if (!pack) throw new Error("Still loading the simulations for one of the games.");
@@ -139,6 +142,7 @@ export function priceSlip(
     pNoLoss *= v.pHit + v.pPush;
     pModel *= v.pJointModel;
     pPay *= v.pHit + v.pushPay;
+    pNoPush *= 1 - v.pAnyPushModel;
   }
   const sameGameGroups = games.filter((g) => g.idx.length > 1).length;
   const pPush = Math.max(0, pNoLoss - pHit);
@@ -158,6 +162,7 @@ export function priceSlip(
     legPush,
     pHit,
     pPush,
+    pAnyPush: 1 - pNoPush,
     pPay,
     pModel,
     bookParlay: null, // Single-leg quotes never establish an executable ticket quote.

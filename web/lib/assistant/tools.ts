@@ -10,6 +10,9 @@ import { decodePack, type SimPack } from "../simpack";
 import { matchPick, priceSlip, ticketEV, type SlipLeg, type Teams } from "../slip";
 import { packFitsRun } from "../slipData";
 import type { Game, Pick } from "../types";
+import { belongsToTeam, playerTeam, resolveTeam, sameTeam, teamName } from "../teams";
+import { validTicketQuote, type TicketQuote } from "../ticketQuote";
+import { payoutTarget, type PayoutTarget } from "./intent";
 
 // Everything the assistant says about a price comes out of these functions:
 // the slate's priced legs (book price, model, market, blended chance, EV) and
@@ -24,6 +27,8 @@ export interface ToolEnv {
   pricesAt?: string | null;
   /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
   packRun?: string | null;
+  /** Trusted provider responses only. Never populated from chat or HTTP request bodies. */
+  ticketQuotes?: readonly TicketQuote[];
 }
 
 export class ToolState {
@@ -79,6 +84,11 @@ export class ToolState {
         continue;
       }
       const pack = await decodePack(bytes);
+      const game = (await this.allGames()).find((x) => x.game_id === g);
+      if (pack.gameId !== g || !game || !sameTeam(pack.home, game.home_abbr) || !sameTeam(pack.away, game.away_abbr)) {
+        this.missing.add(g);
+        continue;
+      }
       // simulations from another run would price the wrong rosters against these prices
       if (!packFitsRun(pack.run, this.env.packRun)) {
         this.missing.add(g);
@@ -138,6 +148,7 @@ export async function listGames(st: ToolState) {
 export interface FindLinesInput {
   game_id?: string;
   team?: string;
+  scope?: "team_players" | "game";
   player?: string;
   market?: Market;
   stat?: string;
@@ -145,27 +156,30 @@ export interface FindLinesInput {
   limit?: number;
 }
 
-function pickRow(p: Pick, teams: Teams) {
+function pickRow(p: Pick, teams: Teams, st: ToolState) {
+  const pack = st.packs.get(p.game_id);
+  const v = priceSlip([pickToSlip(p, teams)], st.packs, st.picks, st.env.weights);
   return {
     pick_id: p.id,
     game_id: p.game_id,
     game: `${teams.away} at ${teams.home}`,
     bet: legLabel(p as unknown as Leg, teams),
     market: p.market,
+    player_team: playerTeam(pack, p.athlete_id),
     stat: p.stat,
     line: p.line,
     book: p.book,
     book_price: p.price,
-    model_chance: r3(p.p_model),
-    market_chance_no_vig: p.p_market == null ? null : r3(p.p_market),
-    blended_chance: r3(p.p_fair),
-    fair_price: p.fair_price,
-    ev_at_book_price: r3(p.ev),
-    clears_the_floor: p.is_pick,
     quoted_at: p.quoted_at,
     source: p.extra?.source ?? "legacy",
     uncertainty: p.extra?.uncertainty ?? "Live calibration unvalidated",
     sportsbook_comparison: p.extra?.offers ?? [],
+    model_chance: v.pModel,
+    market_chance_no_vig: p.p_market == null ? null : r3(p.p_market),
+    blended_chance: v.pHit,
+    fair_price: v.pHit > 0 && v.pHit < 1 ? Math.round(decimalToAmerican(1 / v.pHit)) : null,
+    ev_at_book_price: ticketEV(v, p.price, 1),
+    clears_the_floor: p.extra?.recommendation_eligible === true && (ticketEV(v, p.price, 1) ?? -Infinity) >= st.env.minEdge,
   };
 }
 
@@ -174,10 +188,11 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   let ids = games.map((g) => g.game_id);
   if (q.game_id) ids = ids.filter((g) => g === q.game_id);
   if (q.team) {
-    const t = q.team.trim().toUpperCase();
+    const t = resolveTeam(q.team);
+    if (!t) throw new Error("Unknown or ambiguous team. Use a full team name or NBA abbreviation.");
     ids = ids.filter((id) => {
       const g = games.find((x) => x.game_id === id)!;
-      return [g.home_abbr, g.away_abbr, g.home_name ?? "", g.away_name ?? ""].some((v) => v.toUpperCase().includes(t));
+      return sameTeam(g.home_abbr, t) || sameTeam(g.away_abbr, t);
     });
   }
   let rows: Pick[];
@@ -186,6 +201,11 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   } else {
     await st.loadPicks(ids);
     rows = ids.flatMap((g) => st.picks.get(g) ?? []);
+  }
+  rows = rows.filter((p) => p.market !== "spread");
+  if (q.team) {
+    await st.loadPacks(ids, true);
+    if (q.scope !== "game") rows = rows.filter((p) => belongsToTeam(p as Leg, st.packs.get(p.game_id), resolveTeam(q.team!)!));
   }
   if (q.market) rows = rows.filter((p) => p.market === q.market);
   if (q.stat) rows = rows.filter((p) => p.stat === q.stat);
@@ -196,11 +216,15 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   if (q.min_ev != null) rows = rows.filter((p) => p.ev >= q.min_ev!);
   const before = rows.length;
   const openIds = new Set(games.filter((g) => isPriceable(g, st.now)).map((g) => g.game_id));
-  rows = rows.filter((p) => p.market !== "spread" && openIds.has(p.game_id) && (!p.extra || freshQuote(p.quoted_at, st.now)));
+  rows = rows.filter((p) => openIds.has(p.game_id) && (!p.extra || freshQuote(p.quoted_at, st.now)));
   const droppedStarted = before - rows.length;
   rows = rows.sort((a, b) => b.ev - a.ev).slice(0, Math.min(q.limit ?? 25, 60));
+  const selectedIds = [...new Set(rows.map((p) => p.game_id))];
+  await st.loadPacks(selectedIds, true);
+  await st.loadPicks(selectedIds);
+  rows = rows.filter((p) => st.packs.has(p.game_id) && p.is_current !== false);
   const out = [];
-  for (const p of rows) out.push(pickRow(p, await st.teams(p.game_id)));
+  for (const p of rows) out.push(pickRow(p, await st.teams(p.game_id), st));
   return {
     count: out.length,
     note:
@@ -290,7 +314,6 @@ async function resolveLegs(st: ToolState, legs: LegInput[]): Promise<SlipLeg[]> 
 }
 
 export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: number | null) {
-  if (!legs.length || legs.some((l) => l.market === "spread")) throw new Error("This ticket contains an unsupported or missing leg.");
   for (const l of legs) {
     if (await st.started(l.game_id)) {
       const t = await st.teams(l.game_id);
@@ -300,44 +323,35 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
   await st.loadPacks(legs.map((l) => l.game_id));
   await st.loadPicks(legs.map((l) => l.game_id));
   const v = priceSlip(legs, st.packs, st.picks, st.env.weights);
-  // A void or pushed leg drops out and the rest pays, so the fair price and EV use pPay.
-  const fair = v.fairDecimal != null ? decimalToAmerican(v.fairDecimal) : NaN;
-  const ticket = bookPrice ?? (legs.length === 1 ? parseOdds(legs[0].priceText) : v.bookParlay);
-  const ev = ticket != null ? ticketEV(v, ticket, legs.length) : null;
-  const takeAt = null; // No recommendation threshold without validated model uncertainty.
-  const books = [...new Set(legs.map((l) => l.book ?? "a price typed in by hand"))];
+  const quote = st.env.ticketQuotes?.find((q) => validTicketQuote(q, legs, st.env.packRun, st.now));
+  const single = legs.length === 1;
+  const current = single ? matchPick(st.picks.get(legs[0].game_id), legs[0]) : null;
+  const ticket = single && current && current.book === legs[0].book && current.price === parseOdds(legs[0].priceText)
+    ? current.price : quote?.american ?? null;
+  // Typed prices are user claims. They never unlock executable EV or a recommendation.
+  const ev = ticket == null ? null : single
+    ? ticketEV(v, ticket, 1)
+    : americanToDecimal(ticket) * v.pHit + v.pAnyPush - 1;
+  const fair = v.pHit > 0 && v.pHit < 1 ? Math.round(decimalToAmerican(1 / v.pHit)) : null;
   return {
-    game_ids: [...new Set(legs.map((l) => l.game_id))],
     legs: legs.map((l, i) => ({
-      bet: `${l.teams!.away} at ${l.teams!.home}: ${legLabel(l, l.teams!)}`,
+      bet: `${l.teams?.away} at ${l.teams?.home}: ${legLabel(l, l.teams ?? { home: "Home", away: "Away" })}`,
+      player_team: playerTeam(st.packs.get(l.game_id), l.athlete_id),
       book: l.book ?? null,
       book_price: l.priceText || null,
-      blended_chance: r3(v.legFair[i]),
-      model_chance: r3(v.legModel[i]),
-      void_or_push_chance: r3(v.legPush[i]),
+      blended_chance: v.legFair[i], model_chance: v.legModel[i], void_or_push_chance: v.legPush[i],
     })),
-    same_game_groups: v.games
-      .filter((g) => g.idx.length > 1)
-      .map((g) => ({
-        game_id: g.game_id,
-        legs_together: g.idx.length,
-        correlation_lift: r3(g.v.lift),
-        meaning:
-          g.v.lift > 1.03 ? "these legs tend to land together" : g.v.lift < 0.97 ? "these legs work against each other" : "about independent",
-      })),
-    hit_chance: r3(v.pHit),
-    model_alone_chance: r3(v.pModel),
-    fair_price: Math.round(fair),
-    clears_floor_at_or_better: takeAt,
-    book_parlay_price: v.bookParlay,
-    price_used_for_ev: ticket,
-    ev_per_dollar: ev == null ? null : r3(ev),
-    verdict: "Research estimate only. Live calibration is unvalidated; no recommended stake.",
-    settlement_known: v.settlementKnown,
-    cross_game_dependence_bounds: v.dependenceBounds,
-    note: !v.settlementKnown
-      ? "A leg can push or void. The book's repricing rules or remaining-ticket quotes are required for fair payout and EV."
-      : "Same-game probability uses joint simulated outcomes. Across-game point estimates assume conditional independence; dependence bounds allow shared uncertainty. Ticket prices must be confirmed at one venue.",
+    game_ids: [...new Set(legs.map((l) => l.game_id))],
+    settlement_known: v.settlementKnown, cross_game_dependence_bounds: v.dependenceBounds,
+    hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fair,
+    book_parlay_price: quote?.american ?? null, quote_id: quote?.id ?? null,
+    quote_book: quote?.book ?? null,
+    quote_expires_at: quote?.expiresAt ?? null, price_used_for_ev: ticket,
+    user_reported_price: bookPrice ?? null, ev_per_dollar: ev,
+    recommended: false, needs_quote: !single && !quote,
+    verdict: ev == null ? "No verified full-ticket sportsbook quote. No executable EV or stake recommendation."
+      : ev >= st.env.minEdge ? "The calculated return clears the edge floor at the verified price." : "The calculated return does not clear the edge floor.",
+    note: "Estimated probabilities use joint simulated outcomes within each game. Across-game estimates assume conditional independence. Live calibration is unvalidated; no recommended stake. Fair odds describe the all-legs-win model estimate, not a sportsbook payout. Void settlement requires the full ticket's rules.",
   };
 }
 
@@ -355,196 +369,153 @@ export interface BuildInput {
   legs_min?: number;
   legs_max?: number;
   games?: string[];
+  team?: string;
+  opponent?: string;
+  scope?: "team_players" | "game";
   markets?: Market[];
   stats?: string[];
   same_game?: "any" | "only" | "never";
   odds_min?: number;
   odds_max?: number;
+  target?: PayoutTarget;
   count?: number;
 }
-
-interface Cand {
-  legs: Pick[];
-  pHit: number;
-  /** expected payout per unit of decimal price (voids drop out and the rest pays) */
-  pPay: number;
-  dec: number;
-  ev: number;
-  sameGame: boolean;
-}
-
-/** A parlay across games at one book: the book pays its leg prices multiplied, so the price is real. */
 export interface BuiltParlay {
   rank: number;
   legs: string[];
   book: string;
   hit_chance: number;
-  fair_price: number;
-  /** the book's leg prices multiplied: what it pays for this ticket */
+  fair_price: number | null;
   book_price: number;
-  /** the worst price at which the parlay still clears the floor */
-  clears_floor_at_or_better: number;
+  clears_floor_at_or_better: number | null;
   ev_per_dollar: number;
   recommended: boolean;
+  quote_id: string;
+  quote_expires_at: string;
   slip_legs: SlipLeg[];
 }
-
-/** Same-game legs at one book. The book sets its own same-game price, which the
- * app doesn't have, so there's no EV here and nothing is recommended: these are
- * worth checking at the book against clears_floor_at_or_better. */
 export interface SameGameCandidate {
   rank: number;
   legs: string[];
   book: string;
   hit_chance: number;
+  model_alone_chance: number;
   fair_price: number | null;
-  clears_floor_at_or_better: null;
-  correlation_lift: number;
+  clears_floor_at_or_better: number | null;
+  correlation_lift: number | null;
   needs_quote: true;
+  same_game: boolean;
+  payout_match: "unverified";
   slip_legs: SlipLeg[];
 }
-
 function pickToSlip(p: Pick, teams: Teams): SlipLeg {
-  return {
-    game_id: p.game_id,
-    market: p.market as Market,
-    selection: p.selection,
-    line: p.line,
-    stat: p.stat,
-    athlete_id: p.athlete_id,
-    player: p.player,
-    price: p.price,
-    priceText: american(p.price),
-    pickId: p.id,
-    teams,
-    book: p.book,
-  };
+  return { game_id: p.game_id, market: p.market as Market, selection: p.selection, line: p.line,
+    stat: p.stat, athlete_id: p.athlete_id, player: p.player, price: p.price,
+    priceText: american(p.price), pickId: p.id, teams, book: p.book };
 }
 
-/**
- * Search the slate for the parlays with the best expected return at the book's
- * prices. Candidates are the legs closest to (or above) fair; combinations are
- * grown a leg at a time (beam search), each priced with the same-game
- * simulations where legs share a game.
- *
- * Every parlay is one ticket at one book: legs priced at different books are
- * never combined, because no book pays another book's prices multiplied.
- * Only parlays that clear the floor come back as `parlays`; the best of the
- * rest come back as `near_misses`, marked as not recommended.
- */
+/** Search all eligible current markets and all available full-ticket quotes.
+ * Candidate exploration is bounded and cannot establish a sportsbook payout. */
 export async function buildParlays(st: ToolState, q: BuildInput) {
-  const kMin = Math.max(2, Math.min(q.legs_min ?? 2, 6));
-  const kMax = Math.max(kMin, Math.min(q.legs_max ?? 3, 6));
-  const want = Math.max(1, Math.min(q.count ?? 5, 10));
-  const floor = st.env.minEdge;
-  const games = await st.allGames();
-  let pool = await getTopPicks(st.env.date, q.markets?.length ? q.markets : null, 400);
-  if (q.games?.length) pool = pool.filter((p) => q.games!.includes(p.game_id));
-  if (q.stats?.length) pool = pool.filter((p) => p.market !== "player" || q.stats!.includes(p.stat ?? ""));
-  const openIds = new Set(games.filter((g) => isPriceable(g, st.now)).map((g) => g.game_id));
-  pool = pool.filter((p) => p.market !== "spread" && openIds.has(p.game_id) && !!p.book && p.ev > -0.03 && p.p_fair > 0.2 && (!p.extra || freshQuote(p.quoted_at, st.now)));
-  // same game only: keep each game's best legs so every game gets a look
-  if (q.same_game === "only") {
-    const per = new Map<string, number>();
-    pool = pool.filter((p) => {
-      const n = per.get(p.game_id) ?? 0;
-      per.set(p.game_id, n + 1);
-      return n < 8;
-    });
-    pool = pool.slice(0, 64);
-  } else {
-    pool = pool.slice(0, 40);
+  // Never trust a browser/LLM-supplied derived decimal price or profit.
+  if (q.target) q = { ...q, target: payoutTarget(q.target.stake,
+    q.target.interpretation === "profit" ? q.target.profit : q.target.total_return, q.target.interpretation) };
+  const kMin = q.legs_min ?? 2, kMax = q.legs_max ?? q.legs_min ?? 3, want = q.count ?? 5;
+  if (![kMin, kMax, want].every(Number.isInteger) || kMin < 2 || kMax > 6 || kMax < kMin || want < 1 || want > 10) {
+    throw new Error("Choose two to six legs and up to ten results.");
   }
-  const empty = (note: string) => ({
-    count: 0,
-    note,
-    parlays: [] as BuiltParlay[],
-    near_misses: [] as BuiltParlay[],
-    same_game_to_check: [] as SameGameCandidate[],
-  });
-  if (pool.length < kMin) return empty("Not enough priced legs match those filters to build a parlay.");
-  await st.loadPacks([...new Set(pool.map((p) => p.game_id))], true);
-  pool = pool.filter((p) => !st.missing.has(p.game_id));
-  if (pool.length < kMin) return empty("Not enough simulated games with priced legs to build a parlay.");
-  await st.loadPicks([...new Set(pool.map((p) => p.game_id))]);
+  for (const a of [q.odds_min, q.odds_max]) if (a != null && !Number.isFinite(americanToDecimal(a))) throw new Error("Use valid American odds for the payout range.");
+  const minDec = q.target?.decimal ?? (q.odds_min == null ? 1 : americanToDecimal(q.odds_min));
+  const maxDec = q.target?.decimal ?? (q.odds_max == null ? Infinity : americanToDecimal(q.odds_max));
+  if (minDec > maxDec) throw new Error("The minimum price must not exceed the maximum price.");
+  const team = q.team ? resolveTeam(q.team) : null;
+  const opponent = q.opponent ? resolveTeam(q.opponent) : null;
+  if (q.team && !team) throw new Error("Unknown or ambiguous team. Use a full team name or NBA abbreviation.");
+  if (q.opponent && !opponent) throw new Error("Unknown opponent.");
+  const games = (await st.allGames()).filter((g) => isPriceable(g, st.now)
+    && (!q.games?.length || q.games.includes(g.game_id))
+    && (!team || sameTeam(g.home_abbr, team) || sameTeam(g.away_abbr, team))
+    && (!opponent || sameTeam(g.home_abbr, opponent) || sameTeam(g.away_abbr, opponent)));
+  const ids = games.map((g) => g.game_id);
+  await st.loadPicks(ids);
+  await st.loadPacks(ids, true);
   const teamsOf = new Map(games.map((g) => [g.game_id, { home: g.home_abbr, away: g.away_abbr }]));
-  const toSlip = (ps: Pick[]) => ps.map((p) => pickToSlip(p, teamsOf.get(p.game_id) ?? { home: "Home", away: "Away" }));
-
-  const evalCombo = (ps: Pick[]): Cand => {
-    const v = priceSlip(toSlip(ps), st.packs, st.picks, st.env.weights);
-    // Candidate ranking uses the legs' research EV, never a synthetic ticket quote.
-    const score = ps.reduce((a, p) => a + p.ev, 0);
-    return { legs: ps, pHit: v.pHit, pPay: v.pPay, dec: NaN, ev: score, sameGame: v.sameGameGroups > 0 };
-  };
-  // can p join c? one known book, the same-game rule, no conflicting legs
-  const fits = (c: Cand, p: Pick) => {
-    const first = c.legs[0];
-    if (!first.book || p.book !== first.book) return false;
-    if (q.same_game === "only" && p.game_id !== first.game_id) return false;
-    if (q.same_game === "never" && c.legs.some((x) => x.game_id === p.game_id)) return false;
-    return !c.legs.some((x) => x.id === p.id || conflicts(x as unknown as Leg, p as unknown as Leg));
-  };
-  // the price filter: the ticket price across games, the fair price for same-game candidates
-  const inRange = (c: Cand) => {
-    const a = decimalToAmerican(1 / c.pHit); // filter research probability by fair all-or-nothing odds
-    if (q.odds_min != null && a < q.odds_min) return false;
-    if (q.odds_max != null && a > q.odds_max) return false;
-    return true;
-  };
-  const key = (ps: Pick[]) => ps.map((p) => p.id).sort((a, b) => a - b).join(",");
-
-  // The search ranks by expected return; for same-game combos that uses an
-  // internal estimate (see evalCombo) that is never shown or acted on.
-  let beam: Cand[] = pool.map((p) => evalCombo([p]));
-  const results = new Map<string, Cand>();
-  for (let k = 2; k <= kMax; k++) {
-    const next = new Map<string, Cand>();
-    for (const c of beam.sort((a, b) => b.ev - a.ev).slice(0, 30)) {
-      for (const p of pool) {
-        if (!fits(c, p)) continue;
-        const ps = [...c.legs, p];
-        const kk = key(ps);
-        if (next.has(kk)) continue;
-        next.set(kk, evalCombo(ps));
-      }
+  // Expand every current book offer for the exact market; never mix books in a ticket.
+  const pool = ids.flatMap((id) => st.picks.get(id) ?? []).flatMap((p) => p.extra?.offers?.length
+    ? p.extra.offers.map((o) => ({ ...p, book: o.book, price: o.price, quoted_at: o.quoted_at, ev: o.estimated_ev })) : [p]).filter((p) => p.market !== "spread"
+    && p.is_current !== false && !!p.book && Number.isFinite(americanToDecimal(p.price))
+    && !st.missing.has(p.game_id) && (!p.extra || freshQuote(p.quoted_at, st.now))
+    && (!q.markets?.length || q.markets.includes(p.market as Market))
+    && (!q.stats?.length || p.market === "player" && q.stats.includes(p.stat ?? ""))
+    && (p.market !== "player" || playerTeam(st.packs.get(p.game_id), p.athlete_id) != null)
+    && (!team || q.scope === "game" || belongsToTeam(p as Leg, st.packs.get(p.game_id), team)));
+  const toSlip = (ps: Pick[]) => ps.map((p) => pickToSlip(p, teamsOf.get(p.game_id)!));
+  const labels = (ls: SlipLeg[]) => ls.map((l) => {
+    const pt = playerTeam(st.packs.get(l.game_id), l.athlete_id);
+    return `${legLabel(l, l.teams!)}${pt ? ` (${pt})` : ""} — ${l.teams!.away} at ${l.teams!.home}`;
+  });
+  const fits = (ps: Pick[], p: Pick) => (!ps.length || p.book === ps[0].book)
+    && (q.same_game !== "only" || !ps.length || ps[0].game_id === p.game_id)
+    && (q.same_game !== "never" || ps.every((x) => x.game_id !== p.game_id))
+    && ps.every((x) => !conflicts(x as Leg, p as Leg));
+  const fair = (p: number) => p > 0 && p < 1 ? Math.round(decimalToAmerican(1 / p)) : null;
+  const takeAt = (_p: number) => null; // No threshold recommendation without validated live calibration.
+  const quoted: BuiltParlay[] = [];
+  // Match full quotes against the ENTIRE market pool, without EV/probability pruning.
+  for (const quote of st.env.ticketQuotes ?? []) {
+    const ps: Pick[] = [];
+    for (const l of quote.legs) {
+      const p = pool.find((p) => p.book === quote.book && matchPick([p], l));
+      if (!p || !fits(ps, p)) break;
+      ps.push(p);
     }
-    beam = [...next.values()];
-    if (k >= kMin) for (const c of beam) if (inRange(c)) results.set(key(c.legs), c);
+    const ls = toSlip(ps);
+    if (ps.length !== quote.legs.length || ps.length < kMin || ps.length > kMax || !validTicketQuote(quote, ls, st.env.packRun, st.now)) continue;
+    const d = americanToDecimal(quote.american);
+    if (d + 1e-9 < minDec || d - 1e-9 > maxDec) continue;
+    const v = priceSlip(ls, st.packs, st.picks, st.env.weights);
+    const ev = d * v.pHit + v.pAnyPush - 1;
+    quoted.push({ rank: quoted.length + 1, legs: labels(ls), book: quote.book, hit_chance: v.pHit,
+      fair_price: fair(v.pHit), book_price: quote.american, clears_floor_at_or_better: takeAt(v.pHit),
+      ev_per_dollar: ev, recommended: ev >= st.env.minEdge && ps.every((p) => p.extra?.recommendation_eligible === true), quote_id: quote.id,
+      quote_expires_at: quote.expiresAt, slip_legs: ls });
   }
-  const all = [...results.values()];
-  const labels = (slip: SlipLeg[]) => slip.map((l) => `${l.teams!.away} at ${l.teams!.home}: ${legLabel(l, l.teams!)} (${l.priceText})`);
-  const cross = all.filter((c) => !c.sameGame).sort((a, b) => b.ev - a.ev);
-  const top: BuiltParlay[] = [];
-  const near: BuiltParlay[] = [];
-  // same-game: the legs' own value at the book, best first; no price is assumed for the ticket
-  const legValue = (c: Cand) => c.legs.reduce((a, p) => a * (1 + p.ev), 1);
-  const sgp = all
-    .filter((c) => Number.isFinite(c.pHit) && c.pHit > 0)
-    .sort((a, b) => legValue(b) - legValue(a))
-    .slice(0, want)
-    .map((c, i): SameGameCandidate => {
-      const slip = toSlip(c.legs);
-      const v = priceSlip(slip, st.packs, st.picks, st.env.weights);
-      const lift = v.games.find((g) => g.idx.length > 1)?.v.lift ?? 1;
-      return {
-        rank: i + 1,
-        legs: labels(slip),
-        book: c.legs[0].book ?? "the book",
-        hit_chance: r3(c.pHit),
-        fair_price: v.fairDecimal == null ? null : Math.round(decimalToAmerican(v.fairDecimal)),
-        clears_floor_at_or_better: null,
-        correlation_lift: r3(lift),
-        needs_quote: true,
-        slip_legs: slip,
-      };
-    });
-  const pct = (floor * 100).toFixed(0);
+  const candidates: SameGameCandidate[] = [];
+  const maxVisits = 20_000, maxCandidates = Math.max(want * 3, 15);
+  let visits = 0, truncated = false;
+  const explore = (ps: Pick[], start: number) => {
+    if (visits >= maxVisits || candidates.length >= maxCandidates) { truncated = true; return; }
+    if (ps.length >= kMin) {
+      const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights);
+      const lift = v.games.find((g) => g.idx.length > 1)?.v.lift;
+      candidates.push({ rank: candidates.length + 1, legs: labels(ls), book: ps[0].book!,
+        hit_chance: v.pHit, model_alone_chance: v.pModel, fair_price: fair(v.pHit), clears_floor_at_or_better: takeAt(v.pHit),
+        correlation_lift: lift != null && Number.isFinite(lift) ? lift : null,
+        needs_quote: true, same_game: v.sameGameGroups > 0, payout_match: "unverified", slip_legs: ls });
+    }
+    if (ps.length === kMax) return;
+    for (let i = start; i < pool.length; i++) {
+      if (++visits > maxVisits || candidates.length >= maxCandidates) { truncated = true; break; }
+      if (fits(ps, pool[i])) explore([...ps, pool[i]], i + 1);
+    }
+  };
+  explore([], 0);
+  const fresh = quoted.filter((p) => p.slip_legs.every((l) => isPriceable(games.find((g) => g.game_id === l.game_id)!, st.now))
+    && st.env.ticketQuotes?.some((q) => q.id === p.quote_id && validTicketQuote(q, p.slip_legs, st.env.packRun, st.now)));
+  const shown = candidates.filter((p) => p.slip_legs.every((l) => isPriceable(games.find((g) => g.game_id === l.game_id)!, st.now))).slice(0, want);
+  const top = fresh.filter((p) => p.recommended).sort((a, b) => b.ev_per_dollar - a.ev_per_dollar).slice(0, want);
   return {
-    count: top.length,
-    note: "No qualifying bets. These are research candidates without verified ticket quotes or live calibration. Fair prices assume all-or-nothing payout; voids require the book's settlement rules. No recommended stake.",
-    parlays: top,
-    near_misses: near,
-    same_game_to_check: sgp,
+    count: top.length, status: fresh.length ? "quoted_tickets" : "no_verified_ticket",
+    team: team ? teamName(team) : null, scope: q.scope ?? "team_players", target: q.target ?? null,
+    eligible_markets: pool.length, candidate_search_complete: !truncated,
+    note: (fresh.length ? "Matching full-ticket quotes were verified. " : "No valid sportsbook-quoted ticket could be verified for these constraints. ")
+      + (pool.length < kMin ? "Not enough eligible current market legs with verified simulations. " : "")
+      + (team && q.scope !== "game" ? `${teamName(team)} players only, verified by athlete ID in this run's simulation. ` : "")
+      + "Live calibration remains unvalidated; no recommended stake. "
+      + "Candidate fair odds and estimated probabilities are model calculations, not bookmaker payout quotes. "
+      + (truncated ? "Candidate exploration is bounded; this is not proof that no sportsbook offers such a ticket." : "A full current sportsbook quote is required before executable EV or a stake recommendation."),
+    parlays: top, near_misses: fresh.filter((p) => !p.recommended).slice(0, want),
+    candidates: shown, same_game_to_check: shown.filter((p) => p.same_game),
   };
 }
 
