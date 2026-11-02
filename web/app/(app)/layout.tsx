@@ -36,8 +36,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <TopNav />
         </div>
       </header>
-      <main className={`shell${settings ? " with-slip" : ""}`}>{children}</main>
-      {settings && <GlobalSlip />}
+      <div className="shell app-content">
+        <main className={settings ? "with-slip" : undefined}>{children}</main>
+        {settings && <GlobalSlip />}
+      </div>
       <TabBar />
     </>
   );
