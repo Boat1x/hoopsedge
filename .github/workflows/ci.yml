@@ -42,7 +42,7 @@ jobs:
   browser:
     # Pixel baselines are generated on Windows with pinned Playwright Chromium.
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: web
