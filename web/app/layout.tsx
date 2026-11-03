@@ -30,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {DEMO && <div className="demo-flag">{process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1"
           ? "SAVED LIVE SNAPSHOT · November 2, 2026 · Fixed test clock · Not current offers"
+          : process.env.HOOPSEDGE_UI_FIXTURE === "1" ? "LOCAL UI FIXTURE · Synthetic offers · Fixed clock · No real wagers"
           : "Demo data from web/fixtures. Nothing here is saved."}</div>}
         {children}
       </body>

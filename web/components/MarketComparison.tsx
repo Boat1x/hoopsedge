@@ -22,7 +22,7 @@ export function MarketComparison({ picks, market, now, disabled, run, onSelect, 
       <h5>{legLabel(p as unknown as Leg, { home: "Home", away: "Away" })}</h5>
       <div className={styles.offers}>{p.extra!.offers.map((o, i) => {
         const fresh = eligibleOffer(o, now);
-        const consistent = !!run && p.source_run === run;
+        const consistent = !!run && p.source_run === run && (!p.estimate_status || p.estimate_status === "compatible");
         const usable = !disabled && fresh && consistent;
         const url = safeBookLink(o.link) ?? bookHome(o.book_key);
         return <article className={styles.offer} key={`${o.book_key}-${i}`} aria-label={`${o.book} ${p.selection} ${p.line}`}>

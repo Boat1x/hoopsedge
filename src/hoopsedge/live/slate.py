@@ -285,7 +285,11 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
     ev_map = {eid: gid for eid, gid in ev_map.items() if gid in sims and
               pd.to_datetime(starts.loc[gid], utc=True) > pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2)}
     fetched_at = pd.Timestamp.now(tz="UTC").isoformat()
-    frames = [flatten(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
+    def frame(payload):
+        df = flatten(payload)
+        df["fetched_at"] = getattr(api, "last_received_at", None) or fetched_at
+        return df
+    frames = [frame(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
     floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
     for eid, gid in ev_map.items():
         if pd.to_datetime(starts.loc[gid], utc=True) <= pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2):
@@ -293,7 +297,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
         left = api.quota.remaining
         if left is None or left < floor + len(LIVE_PROP_MARKETS):
             break
-        frames.append(flatten(api.event_odds(eid, LIVE_PROP_MARKETS)))
+        frames.append(frame(api.event_odds(eid, LIVE_PROP_MARKETS)))
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     if df.empty:
         return [], api.quota.remaining, 0
@@ -359,7 +363,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
                               selections[r.outcome], None if market == "h2h" else float(point), float(r.price),
                               stat=stat, player_id=pid, player_name=pname,
                               book=BOOK_NAMES.get(book, text_value("book_title") or book), book_key=book,
-                              quoted_at=text_value("last_update"), fetched_at=fetched_at,
+                              quoted_at=text_value("last_update"), fetched_at=text_value("fetched_at"),
                               link=text_value("link"), source_id=text_value("source_id"), source_event_id=text_value("event_id"),
                               source_market=market, source_outcome=r.outcome)
                     out.append((leg, pm.get(r.outcome)))
@@ -541,6 +545,8 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                                 float(ar["team_b2b"].iloc[0] or 0), n_sims, rng, adj=adj)
         res = simulate(gi, params, n_sims, rng)
         sims[g.game_id] = res
+        from .records import write_decision_pack
+        write_decision_pack(out_dir, res, g.home_abbr, g.away_abbr, lines_at.isoformat())
         (out_dir / "sims" / f"{g.game_id}.bin.gz").write_bytes(
             simpack.encode(res, g.home_abbr, g.away_abbr, run=lines_at.isoformat()))
         m, t = res.margin, res.total
@@ -601,8 +607,21 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     # Valid decision-time calibration and a real ticket quote are prerequisites
     # for recommendations. Existing retrospective fits do not establish either.
     straight, parlays, sgps = [], [], []
+    from .remote import model_version
+    from .records import digest, canonical
+    quote_snapshot_id = digest(canonical(sorted(f.name for f in (out_dir / "raw_odds").glob("*.json"))))
+    for p in picks:
+        p.extra.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id, estimate_status="compatible")
+        for offer in p.extra["offers"]:
+            offer.update(prediction_run_id=lines_at.isoformat(), quote_snapshot_id=quote_snapshot_id)
+    from .forward import file_hash
+    training_inputs = {name: {"sha256": file_hash(P / name), "loaded_at": loaded, "original_provider_received_at": None}
+                       for name, loaded in (("games.parquet", games_loaded_at), ("player_games.parquet", pg_loaded_at),
+                           ("team_games.parquet", tg_loaded_at), ("closing.parquet", closing_loaded_at),
+                           ("sim_params.json", params_loaded_at), ("sim_cov.npy", params_loaded_at))}
     (out_dir / "run_inputs.json").write_text(json.dumps({
         "run": lines_at.isoformat(), "seed": seed, "n_sims": n_sims,
+        "model_inputs": {name: info["sha256"] for name, info in training_inputs.items()},
         "data_through": str(latest.date()), "weights": weights,
         "games": today.to_dict("records"), "injuries": inj.to_dict("records"),
         "projected_roster": proj.to_dict("records")}, default=str))
@@ -627,7 +646,11 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "n_games_started": len(set(sims) - open_ids), "odds_api_credits_this_run": api_credits,
             "book_links": {g: BOOK_LINKS[g] for g in sims if g in BOOK_LINKS},
             "odds_api_remaining": quota, "blend_weights": weights, "n_priced_legs": len(picks),
-            "recommendation_status": "unvalidated_live_calibration",
+            "recommendation_status": "disabled_unvalidated", "analysis_status": "research_available",
+            "prediction_run_id": lines_at.isoformat(), "quote_snapshot_id": quote_snapshot_id,
+            "quote_fetched_at": max((leg.fetched_at for leg, _ in legs if leg.fetched_at), default=None),
+            "decision_at": decision_at.isoformat(), "model_version": model_version(),
+            "code_commit": os.environ.get("GITHUB_SHA"), "estimates_invalidated": {},
             "quote_max_age_seconds": 1200, "n_source_quotes": len(legs),
             "books": sorted({leg.book for leg, _ in legs if leg.book}),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
@@ -641,11 +664,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         "training_data_cutoff": {"exclusive_date": str(d.date()), "latest_played_date": str(latest.date()),
                                  "calibration_seasons": json.loads((P / "sim_params.json").read_text()).get("calib_seasons"),
                                  "calibration_metadata": "calibration_configuration.json"},
-        "training_inputs": {name: {"sha256": file_hash(P / name), "loaded_at": loaded,
-                                    "original_provider_received_at": None}
-                            for name, loaded in (("games.parquet", games_loaded_at), ("player_games.parquet", pg_loaded_at),
-                                ("team_games.parquet", tg_loaded_at), ("closing.parquet", closing_loaded_at),
-                                ("sim_params.json", params_loaded_at), ("sim_cov.npy", params_loaded_at))},
+        "training_inputs": training_inputs,
         "ratings_configuration": asdict(RatingsConfig()), "simulation_configuration": clean(asdict(params)),
         "weights": weights, "games": clean(today.to_dict("records")),
     }, now=decision_at.isoformat())

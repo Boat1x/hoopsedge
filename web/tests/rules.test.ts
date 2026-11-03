@@ -226,12 +226,10 @@ describe("API routes", () => {
     const r = await picksRoute(req(`/api/picks/2026-11-02?g=${G1}`), params({ date: "2026-11-02" }));
     expect(r.status).toBe(200);
     expect(r.headers.get("x-prices-at")).toBe(RUN);
-    const age = Number(/max-age=(\d+)/.exec(r.headers.get("cache-control") ?? "")?.[1]);
-    expect(age).toBeGreaterThan(90);
-    expect(age).toBeLessThanOrEqual(100);
+    expect(r.headers.get("cache-control")).toBe("private, no-store");
     const s = await packRoute(req(`/api/simpack/2026-11-02/${G2}`), params({ date: "2026-11-02", game: G2 }));
     expect(s.status).toBe(200);
-    expect(s.headers.get("cache-control")).toBe("private, max-age=600");
+    expect(s.headers.get("cache-control")).toBe("private, no-store");
   });
 });
 

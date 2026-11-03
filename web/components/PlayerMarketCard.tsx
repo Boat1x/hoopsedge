@@ -27,7 +27,7 @@ export function PlayerMarketCard({ player, stat, picks, note, now, run, disabled
   const leg: Leg = { game_id: player.game_id, market: "player", athlete_id: player.athlete_id, player: player.player, stat, line, selection: "over" };
   const probabilities = lineProbabilities(picks, leg);
   const availability = note ? `${note.status} · ${note.action === "excluded" ? "excluded from simulation" : "included with uncertainty"}` : player.status_note || "No availability flag recorded; lineup unconfirmed";
-  const current = (p: Pick | undefined) => !!p && !!run && p.source_run === run && !disabled &&
+  const current = (p: Pick | undefined) => !!p && !!run && p.source_run === run && (!p.estimate_status || p.estimate_status === "compatible") && !disabled &&
     !!p.extra?.offers.some(o => o.book_key === p.book_key && o.book === p.book && o.price === p.price && o.quoted_at === p.quoted_at && eligibleOffer(o, now));
   return <article className={styles.playerCard} aria-label={`${player.player} ${statName(stat)} analysis`}>
     <header className={styles.cardTop}><div className={styles.identity}><h3>{player.player}</h3><span className={styles.muted}>{player.team} · {statName(stat)} · {finite(player.minutes) ? `${player.minutes.toFixed(1)} projected minutes` : "Minutes unavailable"}</span></div><span className={styles.tag}>Model analysis</span></header>

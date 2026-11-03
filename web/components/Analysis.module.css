@@ -53,3 +53,10 @@
 @container (max-width: 28rem) { .facts { grid-template-columns: 1fr; gap: .75rem; } .detailsGrid { grid-template-columns: 1fr; } }
 @media (max-width: 540px) { .gameCard, .playerCard { padding: 1rem; } .filters { grid-template-columns: 1fr; } .overview .score { padding: 1rem; gap: .5rem; } .overview .score strong { font-size: 2rem; } .facts { gap: .5rem; } .facts dd { font-size: 1.1rem; } }
 @media (max-width: 360px) { .sides { grid-template-columns: 1fr; } .score { gap: .5rem; } }
+@media (max-width: 340px) {
+  .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score > small { grid-column: 1 / -1; order: -1; text-align: center; }
+  .score strong, .overview .score strong { font-size: 1.75rem; }
+  .facts { grid-template-columns: 1fr; gap: .75rem; }
+  .status, .notice, .takeaway, .availability { overflow-wrap: anywhere; }
+}

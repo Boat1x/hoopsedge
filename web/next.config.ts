@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   distDir: process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1" && !process.env.VERCEL ? ".next-analysis" : ".next",
-  devIndicators: process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1" ? false : undefined,
+  devIndicators: process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1" || process.env.HOOPSEDGE_UI_FIXTURE === "1" ? false : undefined,
   // demo fixtures are read from disk by server code in demo mode only
   outputFileTracingIncludes: { "/**": ["./fixtures/**/*"] },
   async headers() {

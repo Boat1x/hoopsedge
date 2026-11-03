@@ -4,6 +4,7 @@ import GlobalSlip from "@/components/GlobalSlip";
 import { TabBar, TopNav } from "@/components/Nav";
 import { SlipProvider, type SlipSettings } from "@/components/SlipProvider";
 import { getGames, getLatestSlate, getViewer } from "@/lib/data";
+import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [viewer, slate] = await Promise.all([getViewer(), getLatestSlate()]);
@@ -18,8 +19,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           bankroll: viewer.profile.bankroll,
           kellyMult: viewer.profile.kelly_mult,
           groups: viewer.groups.map((g) => ({ id: g.id, name: g.name })),
-          pricesAt: slate.meta?.prices_at ?? slate.run_at ?? null,
-          packRun: slate.meta?.prices_at ?? null,
+          pricesAt: slate.meta?.quote_fetched_at ?? slate.meta?.prices_at ?? slate.run_at ?? null,
+          quoteSnapshotId: quoteSnapshot(slate),
+          packRun: predictionRun(slate),
+          invalidated: slate.meta?.estimates_invalidated ?? {},
           starts: Object.fromEntries(games.map((g) => [g.game_id, g.start_utc])),
           modelVersion: slate.model_version ?? null,
           dataThrough: slate.data_through ?? null,

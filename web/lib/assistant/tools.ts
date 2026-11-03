@@ -27,6 +27,7 @@ export interface ToolEnv {
   pricesAt?: string | null;
   /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
   packRun?: string | null;
+  invalidated?: Record<string, string>;
   /** Trusted provider responses only. Never populated from chat or HTTP request bodies. */
   ticketQuotes?: readonly TicketQuote[];
 }
@@ -77,6 +78,10 @@ export class ToolState {
   /** Load the games' simulations; with `lenient`, a game without usable ones is noted instead of failing. */
   async loadPacks(gameIds: string[], lenient = false): Promise<void> {
     for (const g of new Set(gameIds)) {
+      if (this.env.invalidated?.[g]) {
+        this.missing.add(g);
+        continue;
+      }
       if (this.packs.has(g) || this.missing.has(g)) continue;
       const bytes = await getSimPack(this.env.date, g);
       if (!bytes) {
@@ -180,8 +185,8 @@ function pickRow(p: Pick, teams: Teams, st: ToolState) {
     market_chance_no_vig: p.p_market == null ? null : r3(p.p_market),
     blended_chance: v.pHit,
     fair_price: fairAmerican(v.fairDecimal),
-    ev_at_book_price: ticketEV(v, p.price, 1),
-    clears_the_floor: p.extra?.recommendation_eligible === true && (ticketEV(v, p.price, 1) ?? -Infinity) >= st.env.minEdge,
+    ev_at_book_price: v.quoteEligible[0] ? ticketEV(v, p.price, 1) : null,
+    clears_the_floor: false, // Global recommendations remain disabled.
   };
 }
 
@@ -224,7 +229,8 @@ export async function findLines(st: ToolState, q: FindLinesInput) {
   const selectedIds = [...new Set(rows.map((p) => p.game_id))];
   await st.loadPacks(selectedIds, true);
   await st.loadPicks(selectedIds);
-  rows = rows.filter((p) => st.packs.has(p.game_id) && p.is_current !== false);
+  rows = rows.filter((p) => st.packs.has(p.game_id) && p.is_current !== false
+    && isPriceable(games.find((g) => g.game_id === p.game_id)!, st.now));
   const out = [];
   for (const p of rows) out.push(pickRow(p, await st.teams(p.game_id), st));
   return {
@@ -325,11 +331,11 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
   await st.loadPacks(legs.map((l) => l.game_id));
   await st.loadPicks(legs.map((l) => l.game_id));
   for (const l of legs) if (await st.started(l.game_id)) throw new Error("A game reached the two-minute pregame cutoff while loading this ticket.");
-  const v = priceSlip(legs, st.packs, st.picks, st.env.weights);
+  const v = priceSlip(legs, st.packs, st.picks, st.env.weights, st.now);
   const quote = st.env.ticketQuotes?.find((q) => validTicketQuote(q, legs, st.env.packRun, st.now));
   const single = legs.length === 1;
   const current = single ? matchPick(st.picks.get(legs[0].game_id), legs[0]) : null;
-  const ticket = single && current && current.book === legs[0].book && current.price === parseOdds(legs[0].priceText)
+  const ticket = single && v.quoteEligible[0] && current && current.book === legs[0].book && current.price === parseOdds(legs[0].priceText)
     ? current.price : quote?.american ?? null;
   // Typed prices are user claims. They never unlock executable EV or a recommendation.
   const ev = ticket == null ? null : single
@@ -352,7 +358,7 @@ export async function priceLegs(st: ToolState, legs: SlipLeg[], bookPrice?: numb
     quote_expires_at: quote?.expiresAt ?? null, price_used_for_ev: ticket,
     user_reported_price: bookPrice ?? null, ev_per_dollar: ev,
     recommended: false, needs_quote: !single && !quote,
-    verdict: ev == null ? "No verified full-ticket sportsbook quote. No executable EV or stake recommendation."
+    verdict: ev == null ? single ? "No fresh exact-market sportsbook quote. Model analysis is available, but single-bet EV is withheld; no parlay quote is needed." : "No verified full-ticket sportsbook quote. No executable EV or stake recommendation."
       : ev >= st.env.minEdge ? "The calculated return clears the edge floor at the verified price." : "The calculated return does not clear the edge floor.",
     note: "Estimated probabilities use joint simulated outcomes within each game. Across-game estimates assume conditional independence. Live calibration is unvalidated; no recommended stake. Fair odds account for refunds under known settlement rules and are withheld when subset payouts are unknown. A sportsbook quote is still required to establish the available payout.",
   };
@@ -450,7 +456,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const pool = ids.flatMap((id) => st.picks.get(id) ?? []).flatMap((p) => p.extra?.offers?.length
     ? p.extra.offers.map((o) => ({ ...p, book: o.book, price: o.price, quoted_at: o.quoted_at, ev: o.estimated_ev })) : [p]).filter((p) => p.market !== "spread"
     && p.is_current !== false && !!p.book && Number.isFinite(americanToDecimal(p.price))
-    && !st.missing.has(p.game_id) && (modelOnly || !(p.extra || p.source_run) || freshQuote(p.quoted_at, st.now))
+    && !st.missing.has(p.game_id) && p.estimate_status !== "invalidated"
     && (!q.markets?.length || q.markets.includes(p.market as Market))
     && (!q.stats?.length || p.market === "player" && q.stats.includes(p.stat ?? ""))
     && (p.market !== "player" || playerTeam(st.packs.get(p.game_id), p.athlete_id) != null)
@@ -471,7 +477,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     const ps: Pick[] = [];
     for (const l of quote.legs) {
       const p = pool.find((p) => p.book === quote.book && matchPick([p], l));
-      if (!p || !fits(ps, p)) break;
+      if (!p || !fits(ps, p) || !freshQuote(p.quoted_at, st.now)) break;
       ps.push(p);
     }
     const ls = toSlip(ps);
@@ -482,7 +488,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     const ev = d * v.pHit + v.pAnyPush - 1;
     quoted.push({ rank: quoted.length + 1, legs: labels(ls), book: quote.book, hit_chance: v.pHit,
       fair_price: fairAmerican(v.pHit > 0 ? (1 - v.pAnyPush) / v.pHit : null), book_price: quote.american, clears_floor_at_or_better: takeAt(v.pHit),
-      ev_per_dollar: ev, recommended: ev >= st.env.minEdge && ps.every((p) => p.extra?.recommendation_eligible === true), quote_id: quote.id,
+        ev_per_dollar: ev, recommended: false, quote_id: quote.id,
       quote_expires_at: quote.expiresAt, slip_legs: ls });
   }
   const candidates: SameGameCandidate[] = [];
@@ -491,7 +497,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const explore = (ps: Pick[], start: number) => {
     if (visits >= maxVisits || candidates.length >= maxCandidates) { truncated = true; return; }
     if (ps.length >= kMin) {
-      const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights, { modelOnly });
+      const ls = toSlip(ps), v = priceSlip(ls, st.packs, st.picks, st.env.weights, { modelOnly, now: st.now });
       const lift = v.games.find((g) => g.idx.length > 1)?.v.lift;
       candidates.push({ rank: candidates.length + 1, legs: labels(ls), book: ps[0].book!,
         hit_chance: modelOnly ? v.pModel : v.pHit, model_alone_chance: v.pModel, fair_price: fairAmerican(modelOnly ? (v.pModel > 0 ? 1 / v.pModel : null) : v.fairDecimal), clears_floor_at_or_better: takeAt(v.pHit),
@@ -514,10 +520,10 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
     team: team ? teamName(team) : null, scope: q.scope ?? "team_players", target: q.target ?? null,
     eligible_markets: pool.length, candidate_search_complete: !truncated,
     note: (modelOnly ? "Candidate exploration uses model probabilities without requiring a full-ticket quote. " : fresh.length ? "Matching full-ticket quotes were verified. " : "No valid sportsbook-quoted ticket could be verified for these constraints. ")
-      + (pool.length < kMin ? "Not enough eligible current market legs with verified simulations. " : "")
+      + (pool.length < kMin ? "Not enough compatible market legs with verified simulations. " : "")
       + (team && q.scope !== "game" ? `${teamName(team)} players only, verified by athlete ID in this run's simulation. ` : "")
       + "Live calibration remains unvalidated; no recommended stake. "
-      + "Candidate fair odds and estimated probabilities are model calculations, not bookmaker payout quotes. "
+      + "Candidate fair odds and estimated probabilities are model calculations, not bookmaker payout quotes. Stale individual quotes are excluded from calculations; candidate exploration can still use the model. "
       + (truncated ? "Candidate exploration is bounded; this is not proof that no sportsbook offers such a ticket." : "A full current sportsbook quote is required before executable EV or a stake recommendation."),
     parlays: top, near_misses: fresh.filter((p) => !p.recommended).slice(0, want),
     candidates: shown, same_game_to_check: shown.filter((p) => p.same_game),

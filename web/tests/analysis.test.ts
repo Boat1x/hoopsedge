@@ -51,7 +51,7 @@ describe("analysis-first boundaries", () => {
     expect(eligibleOffer(offer("A", "2026-11-02T22:40:00Z"), now)).toBe(false);
     expect(eligibleOffer(offer("A", "2026-11-02T23:02:00Z"), now)).toBe(false);
     expect(eligibleOffer({ ...offer(), price: NaN }, now)).toBe(false);
-    expect(quoteTime(null)).toBe("Time unavailable"); expect(quoteStatus("bad", now)).toBe("Time unavailable");
+    expect(quoteTime(null)).toBe("Quote time unavailable"); expect(quoteStatus("bad", now)).toBe("Invalid timestamp");
     expect(quoteTime(run)).toMatch(/Nov 2, 2026.*EST/);
   });
   it("does not fabricate live game status and closes pricing at two minutes", () => {

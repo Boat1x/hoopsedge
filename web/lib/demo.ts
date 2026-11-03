@@ -10,7 +10,8 @@ import { join } from "node:path";
 import type { Bet, Game, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
 
 const ANALYSIS_FIXTURE = process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1" && !process.env.VERCEL;
-const FIX = ANALYSIS_FIXTURE ? join(process.cwd(), "tests", "fixtures", "analysis") : join(process.cwd(), "fixtures");
+const FIX = ANALYSIS_FIXTURE ? join(process.cwd(), "tests", "fixtures", "analysis")
+  : !process.env.VERCEL && process.env.HOOPSEDGE_UI_FIXTURE === "1" ? join(process.cwd(), "tests", "generated") : join(process.cwd(), "fixtures");
 
 interface Payload {
   slate: Omit<Slate, "run_at">;

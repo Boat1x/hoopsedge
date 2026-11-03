@@ -7,13 +7,14 @@ import type { Game, InjuryNote, Pick, Projection } from "@/lib/types";
 import type { Leg } from "@/lib/legs";
 import styles from "./Analysis.module.css";
 
-export default function Workbench({ date, game, projections, picks, initial, run, notes }: {
-  date: string; game: Game; projections: Projection[]; picks: Pick[]; initial: SlipLeg[]; run: string | null; notes: InjuryNote[];
+export default function Workbench({ date, game, projections, picks, initial, run, snapshot, notes }: {
+  date: string; game: Game; projections: Projection[]; picks: Pick[]; initial: SlipLeg[]; run: string | null; snapshot: string | null; notes: InjuryNote[];
 }) {
   const teams = useMemo(() => ({ home: game.home_abbr, away: game.away_abbr }), [game.home_abbr, game.away_abbr]);
   const slip = useMaybeSlip();
-  const live = !!slip && slip.date === date && slip.packRun === run;
-  const closed = !live || slip.started(game.game_id);
+  const live = !!slip && slip.date === date && slip.packRun === run && (slip.quoteSnapshotId ?? slip.pricesAt) === snapshot;
+  const invalidated = !!slip?.invalidated?.[game.game_id];
+  const closed = !live || invalidated || slip.started(game.game_id);
   const seeded = useRef(false);
   useEffect(() => {
     if (!live || closed || seeded.current || !initial.length) return;
@@ -30,7 +31,7 @@ export default function Workbench({ date, game, projections, picks, initial, run
   };
   return <div className={styles.workbench}>
     {!live && <p className={styles.notice}>This analysis belongs to a different slate or run. Reload the current slate before adding a candidate.</p>}
-    {live && closed && <p className={styles.notice}>Pregame pricing closed two minutes before tip. Recorded model analysis remains visible; current EV and new slip selections are unavailable.</p>}
+    {invalidated ? <p className={styles.notice}>Material inputs changed or could not be verified. Updated predictions are required before analysis.</p> : live && closed && <p className={styles.notice}>Pregame pricing closed two minutes before tip. Recorded model analysis remains visible; current EV and new slip selections are unavailable.</p>}
     <PlayerAnalysis game={game} projections={projections} picks={picks} notes={notes} run={run}
       now={slip?.now ?? 0} disabled={closed} onCandidate={candidate}
       onQuote={p => slip?.addQuote(p, teams) ?? false} selected={slip?.legs ?? []}/>

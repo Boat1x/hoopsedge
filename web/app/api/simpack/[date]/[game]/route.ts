@@ -1,5 +1,5 @@
 import { secondsUntilClose } from "@/lib/board";
-import { getGames, getSimPack, getViewer } from "@/lib/data";
+import { getGames, getLatestSlate, getSimPack, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // The gzip'd sim pack for one game. Membership is enforced by RLS on
@@ -27,6 +27,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ date: string; 
       );
     }
     bytes = await getSimPack(date, game);
+    const slate = await getLatestSlate();
+    if (slate?.meta?.estimates_invalidated?.[game]) return Response.json({ error: "Material model inputs changed or could not be verified; recomputation required." }, { status: 409, headers: noStore });
+    open = secondsUntilClose([g.start_utc]);
+    if (open <= 0) return Response.json({ error: "Pregame analysis closed while loading." }, { status: 409, headers: noStore });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 503, headers: noStore });
   }
@@ -34,7 +38,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ date: string; 
   return new Response(new Blob([bytes as BlobPart]), {
     headers: {
       "content-type": "application/octet-stream",
-      "cache-control": `private, max-age=${Math.min(600, open)}`,
+      "cache-control": "private, no-store",
     },
   });
 }

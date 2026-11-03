@@ -5,7 +5,7 @@ import { Availability, GameFacts, ModelRun, ProjectedScore, RecommendationStatus
 import { GameStatus } from "@/components/GameStatus";
 import Workbench from "@/components/Workbench";
 import styles from "@/components/Analysis.module.css";
-import { gameTakeaway } from "@/lib/analysis";
+import { gameTakeaway, predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { getGame, getLatestSlate, getPicksForGames, getProjections, getSlate, requireViewer } from "@/lib/data";
 import { tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
@@ -47,6 +47,6 @@ export default async function GamePage({ params, searchParams }: Route) {
       <RecommendationStatus/>
     </section>
     <Workbench date={date} game={game} projections={projections} picks={picks} initial={initial}
-      run={slate.meta?.prices_at ?? null} notes={notes}/>
+      run={predictionRun(slate)} snapshot={quoteSnapshot(slate)} notes={notes}/>
   </div>;
 }

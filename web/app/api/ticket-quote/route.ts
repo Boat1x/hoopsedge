@@ -2,7 +2,8 @@ import { ToolState } from "@/lib/assistant/tools";
 import { getLatestSlate, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 import { priceSlip, type SlipLeg } from "@/lib/slip";
-import { validAnalysisLegs, verifyTicket } from "@/lib/verifyTicket";
+import { validAnalysisLegs, verifySingleMarket, verifyTicket } from "@/lib/verifyTicket";
+import { predictionRun } from "@/lib/analysis";
 
 export async function POST(req: Request) {
   const viewer = DEMO ? null : await getViewer();
@@ -14,9 +15,9 @@ export async function POST(req: Request) {
     }
     const slate = await getLatestSlate();
     if (!slate) return Response.json({ error: "No slate yet." }, { status: 404 });
-    const run = slate.meta?.prices_at ?? null;
+    const run = predictionRun(slate);
     if (body.run !== run) return Response.json({ error: "The source run changed. Refresh the ticket before verification." }, { status: 409 });
-    const st = new ToolState({ date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip: [], packRun: run });
+    const st = new ToolState({ date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip: [], packRun: run, invalidated: slate.meta?.estimates_invalidated });
     const legs = body.legs as SlipLeg[], ids = [...new Set(legs.map(l => l.game_id))];
     for (const id of ids) if (await st.started(id)) throw new Error("A game has started or reached the two-minute pregame cutoff.");
     await st.loadPacks(ids);
@@ -25,7 +26,8 @@ export async function POST(req: Request) {
     for (const id of ids) if (await st.started(id)) throw new Error("A game reached the two-minute pregame cutoff during verification.");
     // No full-ticket provider adapter is connected. Never accept a quote from the body
     // and never multiply individual prices to fabricate one.
-    return Response.json(verifyTicket(legs, body.book, run, st.now, []));
+    return Response.json(verifySingleMarket(legs, body.book.trim(), run, Date.now(), st.picks.get(legs[0].game_id) ?? [])
+      ?? verifyTicket(legs, body.book, run, Date.now(), []));
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }

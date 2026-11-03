@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from ..parlay.builder import price_leg
-from ..pricing.odds import consensus_prob
+from ..pricing.odds import consensus_prob, blend
 
 MAX_QUOTE_AGE_SECONDS = 20 * 60
 
@@ -66,6 +66,7 @@ def price_quotes(legs, sims, weights, policy, now=None):
         # The existing historical fit uses tip-time rosters. Neither a Monte Carlo
         # interval nor a positive point estimate establishes a credible live edge.
         pick.stake = 0.0
+        by_book = {l.book: pm for l, pm in pairs}
         pick.extra = {
             "source": "the-odds-api", "p_push": pick.p_push,
             "recommendation_eligible": False,
@@ -75,6 +76,8 @@ def price_quotes(legs, sims, weights, policy, now=None):
                         "fetched_at": l.fetched_at, "link": l.link, "source_id": l.source_id,
                         "event_id": l.source_event_id, "source_market": l.source_market,
                         "source_outcome": l.source_outcome, "source_player": l.player_name, "line": l.line,
+                        "p_model": pick.p_model, "p_market": by_book.get(l.book),
+                        "p_blended": None if by_book.get(l.book) is None else float(blend(pick.p_model, by_book[l.book], model_weight(weights, best))),
                         "estimated_ev": float(pick.p_fair*l.decimal + pick.p_push-1)} for l in offers],
         }
         priced.append(pick)

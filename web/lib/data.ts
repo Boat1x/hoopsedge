@@ -7,6 +7,7 @@ import { cache } from "react";
 import { demo } from "./demo";
 import { DEMO } from "./env";
 import { freshQuote, marketKey } from "./market";
+import { predictionRun, quoteSnapshot, recommendationsEnabled } from "./analysis";
 import { supabaseServer } from "./supabase/server";
 import type { Bet, Game, Group, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
 
@@ -90,7 +91,9 @@ export const getGames = cache(async (date: string): Promise<Game[]> => {
     .order("start_utc", { ascending: true })
     .order("game_id", { ascending: true });
   if (error) fail("tonight's games", error);
-  return (data ?? []).map(numericGame);
+  const slate = await getSlate(date);
+  return (data ?? []).map(numericGame).map((g) => slate?.meta?.estimates_invalidated?.[g.game_id]
+    ? { ...g, proj_home: null, proj_away: null, proj_total: null, p_home_win: null, p_ot: null, fair_home_spread: null } : g);
 });
 
 export async function getGame(date: string, gameId: string): Promise<Game | null> {
@@ -99,6 +102,7 @@ export async function getGame(date: string, gameId: string): Promise<Game | null
 
 export async function getProjections(date: string, gameId: string): Promise<Projection[]> {
   if (DEMO) return demo.projections(gameId);
+  if ((await getSlate(date))?.meta?.estimates_invalidated?.[gameId]) return [];
   const sb = await supabaseServer();
   const { data, error } = await sb
     .from("player_projections")
@@ -126,7 +130,8 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
     const slate = hydrateSlate(demo.slate());
     let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => ({ ...p,
-      extra: slate?.meta?.market_details?.[marketKey(p)], source_run: slate?.meta?.prices_at ?? null, is_pick: false }));
+      extra: slate?.meta?.market_details?.[marketKey(p)], source_run: predictionRun(slate),
+      prediction_run_id: predictionRun(slate), quote_snapshot_id: quoteSnapshot(slate), is_pick: false }));
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
     if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
     if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));
@@ -152,12 +157,14 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   // Direct second read: React's request cache must not hide a publish during pagination.
   const { data: after, error: afterError } = await sb.from("slates").select("meta").eq("slate_date", date).maybeSingle();
   if (afterError) fail("the price run", afterError);
-  const afterRun = (after?.meta as Slate["meta"] | undefined)?.prices_at;
-  if (afterRun !== slate?.meta?.prices_at) throw new Error("Prices changed while loading. Refresh before pricing this ticket.");
+  const afterRun = quoteSnapshot(after as Slate | null);
+  if (afterRun !== quoteSnapshot(slate)) throw new Error("Prices changed while loading. Refresh before pricing this ticket.");
   return out.map(numericPick).map((p) => {
     const extra = slate?.meta?.market_details?.[marketKey(p)];
     const quoted_at = extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.quoted_at ?? p.quoted_at ?? null;
-    return { ...p, extra, quoted_at, source_run: afterRun ?? null, is_pick: p.is_pick && extra?.recommendation_eligible === true && freshQuote(quoted_at) };
+    return { ...p, extra, quoted_at, source_run: predictionRun(slate), prediction_run_id: predictionRun(slate),
+      quote_snapshot_id: afterRun, estimate_status: slate?.meta?.estimates_invalidated?.[p.game_id] ? "invalidated" : extra?.estimate_status ?? "compatible",
+      is_pick: recommendationsEnabled(slate) && p.is_pick && extra?.recommendation_eligible === true && freshQuote(quoted_at) };
   }).filter((p) => !q.onlyPicks || p.is_pick);
 }
 
@@ -173,8 +180,9 @@ export async function getPicksForGames(date: string, games: string[]): Promise<P
 export const getStraightPicks = cache(async (date: string): Promise<Pick[]> => queryPicks(date, { onlyPicks: true }));
 
 /** The best-EV priced legs, optionally for some markets. */
-export async function getTopPicks(date: string, markets: readonly string[] | null, limit: number): Promise<Pick[]> {
-  return queryPicks(date, { markets, limit });
+export async function getTopPicks(date: string, markets: readonly string[] | null, limit: number, games?: string[]): Promise<Pick[]> {
+  if (games && !games.length) return [];
+  return queryPicks(date, { markets, limit, games });
 }
 
 export async function getParlays(date: string): Promise<Parlay[]> {

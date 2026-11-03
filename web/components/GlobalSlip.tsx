@@ -7,6 +7,7 @@ import { TicketAnalysis } from "@/components/TicketAnalysis";
 import { MarketComparison } from "@/components/MarketComparison";
 import { american, line as fmtLine, pct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
+import { quoteTime } from "@/lib/market";
 import { decimalToAmerican } from "@/lib/odds";
 import { priceSlip, thingKey, type SlipLeg, type SlipPrice } from "@/lib/slip";
 
@@ -52,7 +53,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
   return (
     <div className="provenance">
       <p className={age >= 20 ? "warn" : "hint"}>
-        Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
+        Saved quote snapshot fetched {etTime(s.pricesAt)} ({ageText}). Source quote times are listed per bookmaker.{" "}
         {age >= 20
           ? "Prices move: confirm the full ticket at your sportsbook. Typed prices remain unverified."
           : "Check the price at the book before you bet."}
@@ -69,6 +70,26 @@ export default function GlobalSlip() {
   const s = useSlip();
   const { legs } = s;
   const panel = useRef<HTMLElement>(null);
+  const visible = legs.length > 0 || s.open;
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const bottom = parseFloat(style.bottom) || 0;
+      const clearance = style.position === "fixed" && !el.classList.contains("open") ? el.getBoundingClientRect().height + bottom + 24 : 0;
+      document.documentElement.style.setProperty("--slip-clearance", `${Math.ceil(clearance)}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      document.documentElement.style.removeProperty("--slip-clearance");
+    };
+  }, [visible]);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1099px)");
@@ -105,6 +126,7 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
+    if (legs.some((l) => s.invalidated?.[l.game_id])) return { ok: false, error: "Material model inputs changed or could not be verified. Recompute the affected predictions before analysis." };
     // A started game's book prices are in-game; the simulation is pregame. Pricing closes two minutes before tip.
     const tipped = legs.find((l) => s.started(l.game_id));
     if (tipped) {
@@ -125,11 +147,11 @@ export default function GlobalSlip() {
       };
     }
     try {
-      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, { modelOnly: true }) };
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, { modelOnly: legs.length > 1, now: s.now }) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
-  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started]);
+  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started, s.now, s.invalidated]);
 
   const v = priced?.ok ? priced.v : null;
   const fair = v && v.pModel > 0 && v.pModel < 1 ? decimalToAmerican(1 / v.pModel) : NaN;
@@ -235,6 +257,7 @@ export default function GlobalSlip() {
                                 />
                               </label>
                               {l.book && l.priceText && <span className="hint">{l.book}</span>}
+                              {l.book && l.quoted_at && <span className="hint">Quote: {quoteTime(l.quoted_at)}</span>}
                               {l.moved && (
                                 <span className="hint warn-text">
                                   {l.moved.to
@@ -244,7 +267,7 @@ export default function GlobalSlip() {
                               )}
                               {v && Number.isFinite(v.legFair[i]) && (
                                 <span>
-                                  model wins {pct(v.legFair[i], 1)}
+                                  {legs.length === 1 && v.quoteEligible[i] ? "Blended" : "Model"} wins {pct(v.legFair[i], 1)}
                                   {Math.abs(v.legFair[i] / Math.max(1e-9, 1 - v.legPush[i]) - v.legModel[i]) >= 0.02 && (
                                     <span className="hint"> (model {pct(v.legModel[i], 1)})</span>
                                   )}
@@ -254,7 +277,7 @@ export default function GlobalSlip() {
                             <details className="slip-comparison">
                               <summary>Compare odds</summary>
                               <MarketComparison picks={s.picks.get(gid) ?? []} market={l} now={s.now} run={s.packRun}
-                                disabled={s.started(gid) || !!failed} onSelect={p => s.addQuote(p, teams)}/>
+                                disabled={s.started(gid) || !!failed || !!s.invalidated?.[gid]} onSelect={p => s.addQuote(p, teams)}/>
                             </details>
                           </li>
                         );

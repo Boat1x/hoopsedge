@@ -2,9 +2,20 @@ import { pricingClosed } from "./board";
 import { pct } from "./format";
 import { sameLeg, type Leg } from "./legs";
 import { eligibleOffer, pickAtOffer } from "./market";
-import type { Game, Pick, Projection } from "./types";
+import type { Game, Pick, Projection, Slate } from "./types";
 
 export const RECOMMENDATION_STATUS = "Validated recommendations not yet enabled";
+export const ANALYSIS_STATUS = RECOMMENDATION_STATUS;
+/** Capability and prediction identity remain separate from refreshed quotes. */
+export function recommendationsEnabled(slate: Slate | null): boolean {
+  return slate?.meta?.recommendation_status === "validated_enabled";
+}
+export function predictionRun(slate: Slate | null): string | null {
+  return slate?.meta?.prediction_run_id ?? slate?.meta?.prices_at ?? null;
+}
+export function quoteSnapshot(slate: Slate | null): string | null {
+  return slate?.meta?.quote_snapshot_id ?? slate?.meta?.prices_at ?? null;
+}
 export const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 export const probability = (x: unknown): x is number => finite(x) && x >= 0 && x <= 1;
 
