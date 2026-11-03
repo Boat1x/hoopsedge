@@ -215,7 +215,7 @@ export async function POST(req: Request) {
     const activeCandidate = (
       body.artifactId
         ? priorCards.find((c) => c.id === body.artifactId)
-        : /^(add|replace).*slip/i.test(question)
+        : /\b(add|replace)\b.*slip/i.test(question)
           ? latestSelection?.kind === "ticket"
             ? defaultCard
             : latestSelection

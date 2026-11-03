@@ -750,6 +750,8 @@ export async function researchRoute(
       );
     const prepared = await analyzeTicket(st, st.env.activeCandidate);
     if (!prepared.artifacts.length) return prepared;
+    // Preserve the proposed offer's exact provenance; the action endpoint rechecks it.
+    prepared.artifacts[0].legs = st.env.activeCandidate;
     const mode = /\breplace\b/i.test(text) ? "replace" : "add";
     prepared.reply = `I’ve prepared the displayed legs to ${mode === "replace" ? "replace your slip" : "add to your slip"}. The app will recheck this snapshot and the game cutoff before applying the update.`;
     prepared.slipAction = { mode, artifactId: prepared.artifacts[0].id };

@@ -103,6 +103,11 @@ describe('conversation workflows and provider boundaries',()=>{
     try {const out=await runChat(env(),[{role:'user',content:'Help me inspect basketball'}]);expect(out.artifacts[0].kind).toBe('game');expect(out.reply).toContain('completed calculations are retained');}
     finally{vi.unstubAllEnvs();}
   });
+  it('preserves offered price provenance for an explicit add command',async()=>{
+    const offered=legFromPick(fx.picks[0],{home:'NYK',away:'CLE'});
+    const out=await runChat({...env(),activeCandidate:[offered]},[{role:'user',content:'Add this to my slip'}]);
+    expect(out.slipAction?.mode).toBe('add');expect(out.artifacts[0].legs).toEqual([offered]);
+  });
   it('propagates provider timeout, and cancellation prevents provider calls',async()=>{
     vi.stubEnv('ANTHROPIC_API_KEY','fixture');fx.create.mockRejectedValue(new Error('Provider timeout'));
     try {await expect(runChat(env(),[{role:'user',content:'Help me inspect basketball'}])).rejects.toThrow('timeout');fx.create.mockClear();

@@ -27,6 +27,7 @@ Baseline screenshot: [ask-before.png](../ask-before.png). It uses the repository
 - Remove-one-leg joint recalculations distinguish marginal chance from contribution to the ticket. Explicit smaller-ticket comparisons evaluate up to 256 subsets. Hypothetical user-entered prices use the shared settlement evaluator and withhold unsupported EV.
 - Explicit add/replace commands and card actions revalidate snapshot, exact quote identity, simulation compatibility, cutoff, limits and conflicts. Ordinary analysis does not replace the slip. No bets are logged or placed.
 - Supabase history uses the existing authenticated user and group-membership helpers. Admission is serialized per user in the database, bounded at eight new requests/minute; identical request receipts are replayed. Historical cards are retained; snapshot changes require explicit re-analysis. Conversations cap at 30 exchanges.
+- Interrupted-network retries retain the exact submitted context; explicit replacement shows a confirmation preview. Successful cards survive a later provider failure. Labeled verified dates, leg counts and user stakes are permitted in explanatory prose.
 - Provider loop: five rounds, ten tool calls, 1,600 output tokens/round, 25-second provider timeout, no automatic retries, 55-second request deadline. Repeated read tools are cached. Diagnostics include request/run identity and timing, without question text or provider secrets.
 
 ## Verification
@@ -35,11 +36,11 @@ Commands run from `web/`:
 
 | Command | Result |
 | --- | --- |
-| `npm test -- --reporter=dot` | 155 tests across 17 files passed |
+| `npm test -- --reporter=dot` | 254 tests across 29 files passed after integrating current main |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed; production Next build includes `/api/chat` and `/api/chat/slip` |
 | `npm run test:ask` | 7 conversation/browser workflows passed (17.0 seconds) |
-| `npm run test:analysis` | 10 existing Board/player/quote/slip tests passed |
+| `npm run test:analysis` | 15 existing NBA/NHL analysis browser tests passed (20.9 seconds) |
 
 The Ask browser suite uses the actual application and real shared calculations against the already-downloaded November 2 fixture, with fixed clocks. It blocks outbound browser traffic. Provider tests mock only the language-model boundary. This is not a current pregame demonstration or prospective model validation.
 
@@ -67,5 +68,4 @@ Validated recommendations remain disabled. There is no injury-scenario simulator
 
 Current saved production data was still dated November 2 during the original reproduction. The rebuild refuses to substitute it for November 3 “tonight.” Closed-game recorded analysis is available, but fresh pregame ticket creation requires eligible application data. No odds credits were spent to manufacture a demo.
 
-Commit, PR, preview and production verification status are recorded below after deployment inspection. Local/fixture success alone does not establish production acceptance.
-
+Implementation commit: `68daee39a29cb455a01c87d2cfd9009940c296b5`; current-main integration: `314ac60aee9a6a628d01d166275c3d5cb2c6e465` (main `5ca6215`). PR: [#24](https://github.com/Boat1x/hoopsedge/pull/24). Preview: [Ask preview](https://hoopsedge-git-codex-ask-rebuild-procuremate.vercel.app/ask). Vercel deployment `dpl_EW2AUtCLAYgNgJoBjaqpvqcQMDrz` reached READY for the integrated branch. The browser reached the expected application login page; signed-in preview acceptance awaits a user login on this separate origin. No production app deployment has been made from this PR. The additive chat migration is already installed, as described above. CI and signed-in preview must pass before release. Local/fixture success alone does not establish production acceptance.

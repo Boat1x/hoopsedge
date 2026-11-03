@@ -6,7 +6,7 @@
     ],
     "artifacts": [
       {
-        "id": "9775bf21-0f79-434e-ae84-492d1f65e597",
+        "id": "1d859c6a-ed30-480f-b607-24fac3ccac92",
         "kind": "game",
         "title": "BKN at NY",
         "date": "2026-11-02",
@@ -44,7 +44,7 @@
     "proposals": [],
     "unverified": [],
     "revision": 1,
-    "requestId": "61aab14d-9529-4478-b307-6a49e74be423",
+    "requestId": "5f589f87-ce6b-4ce7-8cd3-7c63be33efa5",
     "timingMs": 1
   },
   {
@@ -54,7 +54,7 @@
     ],
     "artifacts": [
       {
-        "id": "df064efd-f631-4815-92cf-01727f28ca72",
+        "id": "9b54f7ee-a928-4a06-b20d-5fd317370e93",
         "kind": "market",
         "title": "Jalen Brunson over 27.5 points",
         "date": "2026-11-02",
@@ -153,8 +153,8 @@
     ],
     "unverified": [],
     "revision": 2,
-    "requestId": "bf1c7bdf-c48d-48f2-8549-14225d1deaba",
-    "timingMs": 11
+    "requestId": "afb599d6-a1e7-45b5-b42a-c332cd782e8d",
+    "timingMs": 9
   },
   {
     "reply": "New York Knicks players only. Here are candidates matching your constraints, ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
@@ -163,7 +163,7 @@
     ],
     "artifacts": [
       {
-        "id": "37ec86c5-6038-464b-abd6-83ef29f18aa2",
+        "id": "bbfd2940-cbdd-44d7-bc81-69f1419be47c",
         "kind": "ticket",
         "title": "4-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -318,7 +318,7 @@
         ]
       },
       {
-        "id": "4d5cd535-fda2-4a99-bf20-07eca2cf18b8",
+        "id": "d74bffb7-09c7-44f9-99e0-b5220d2ea03e",
         "kind": "ticket",
         "title": "4-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -473,7 +473,7 @@
         ]
       },
       {
-        "id": "918f2d9c-193a-4b5b-8dbf-d3755898f575",
+        "id": "997c6e84-326d-4ea5-b6ec-c83a7478202e",
         "kind": "ticket",
         "title": "4-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -899,8 +899,8 @@
     ],
     "unverified": [],
     "revision": 3,
-    "requestId": "225ed869-fb60-470a-827e-28f58a1c6c5c",
-    "timingMs": 70
+    "requestId": "0bc416e0-1a9f-453c-821f-0b1c41d54c66",
+    "timingMs": 52
   },
   {
     "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
@@ -909,7 +909,7 @@
     ],
     "artifacts": [
       {
-        "id": "fb141293-9bdc-4ba8-a748-9e9a454e94b7",
+        "id": "62821eb8-486f-41fd-859b-a8e400b39743",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -1035,7 +1035,7 @@
         ]
       },
       {
-        "id": "dc76083d-1792-441f-a454-56c9944708a1",
+        "id": "365b1627-60f4-41d0-b7bd-e0bf07ebb0b2",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -1161,7 +1161,7 @@
         ]
       },
       {
-        "id": "88e6d2a8-9ceb-4222-bf41-660650033405",
+        "id": "3a4dc354-93a9-494b-a1e3-7c90f28ece6d",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -1495,8 +1495,8 @@
     ],
     "unverified": [],
     "revision": 4,
-    "requestId": "b10735ac-0532-498e-8e2b-d8a1649dc268",
-    "timingMs": 41
+    "requestId": "c8a1e778-ba5e-45e6-93fe-12e3b2b89473",
+    "timingMs": 39
   },
   {
     "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
@@ -1505,7 +1505,7 @@
     ],
     "artifacts": [
       {
-        "id": "5da31e3c-37de-48d7-8e85-593753b0db32",
+        "id": "04132b54-b2bf-4709-8fbf-7f06a20a8763",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -1631,7 +1631,7 @@
         ]
       },
       {
-        "id": "567f4ab4-b41d-495c-92b2-c70cd840f4f6",
+        "id": "ea746011-1ab0-490c-9cf8-b3d305bd0765",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -1757,7 +1757,7 @@
         ]
       },
       {
-        "id": "f66ba1f9-35e3-42bf-959a-c81dd6811968",
+        "id": "4982e04f-ac31-4316-9111-69f82c75b30a",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -2091,8 +2091,8 @@
     ],
     "unverified": [],
     "revision": 5,
-    "requestId": "660d3357-1a7a-412a-99bd-c0053516bd11",
-    "timingMs": 37
+    "requestId": "339a1709-8b3c-40e0-a7c8-7953ab8028f9",
+    "timingMs": 40
   },
   {
     "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
@@ -2101,7 +2101,7 @@
     ],
     "artifacts": [
       {
-        "id": "b2e5eafd-70ce-4300-be2b-e034e1f7f89d",
+        "id": "89a30af9-ab21-490b-94e4-06e626abd6c7",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -2227,7 +2227,7 @@
         ]
       },
       {
-        "id": "1b36cad9-d43f-495f-a910-e824fff4e01d",
+        "id": "c6cb9c53-6064-4a04-b227-7ef9fa857f8f",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -2353,7 +2353,7 @@
         ]
       },
       {
-        "id": "81e0323d-5f00-4624-ad6d-d2005ae732fd",
+        "id": "c27db2d6-d5b5-4fee-b0a6-06431305ee41",
         "kind": "ticket",
         "title": "3-leg New York Knicks candidate",
         "date": "2026-11-02",
@@ -2687,7 +2687,7 @@
     ],
     "unverified": [],
     "revision": 6,
-    "requestId": "ec98aeca-af77-40db-ae5f-2c1b68385c20",
+    "requestId": "4beb6982-1799-44a5-b02a-fd55f22a8321",
     "timingMs": 36
   },
   {
@@ -2697,7 +2697,7 @@
     ],
     "artifacts": [
       {
-        "id": "33b536a0-3846-40bd-aa33-dd24abc7d87e",
+        "id": "8fd3a6c2-68e4-4984-999b-e66eda4e6288",
         "kind": "ticket",
         "title": "Your current ticket",
         "date": "2026-11-02",
@@ -2881,8 +2881,8 @@
     ],
     "unverified": [],
     "revision": 7,
-    "requestId": "4f185ef7-4fe9-4568-9276-22c2970cf91c",
-    "timingMs": 6
+    "requestId": "4720faa6-6372-4394-a948-5cf67d7f7550",
+    "timingMs": 5
   },
   {
     "reply": "Here is how removing each leg changes the ticket’s joint hit chance.",
@@ -2891,7 +2891,7 @@
     ],
     "artifacts": [
       {
-        "id": "b52b041e-9964-4487-bf4e-047f49bdb969",
+        "id": "7daa7c5e-3c25-4e30-a942-1ff63dffc3b5",
         "kind": "ticket",
         "title": "Your current ticket",
         "date": "2026-11-02",
@@ -3006,7 +3006,7 @@
         ]
       },
       {
-        "id": "a3b654a2-e239-4495-98be-b26b05817e30",
+        "id": "2c96f4b0-3782-4d63-bcfc-188dba943c0f",
         "kind": "comparison",
         "title": "Remove-one-leg comparison",
         "date": "2026-11-02",
@@ -3041,7 +3041,7 @@
         ]
       },
       {
-        "id": "20224926-4057-4c76-aae3-2e51055d2e98",
+        "id": "4ac67610-ef9a-4ead-bfa6-be5306bfda8b",
         "kind": "ticket",
         "title": "2-leg comparison variant",
         "date": "2026-11-02",
@@ -3238,7 +3238,7 @@
     ],
     "unverified": [],
     "revision": 8,
-    "requestId": "102b44d0-60a2-4240-b9ae-07875b648861",
-    "timingMs": 6
+    "requestId": "80333722-0656-4250-9b4e-c753a64d38f1",
+    "timingMs": 5
   }
 ]
