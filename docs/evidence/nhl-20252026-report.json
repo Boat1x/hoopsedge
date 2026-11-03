@@ -1,0 +1,284 @@
+{
+  "schemaVersion": "nhl-retrospective-v1",
+  "mode": "retrospective_reconstruction",
+  "source": "real",
+  "season": "20252026",
+  "modelVersion": "nhl-poisson-baseline-v1",
+  "benchmark": "symmetric-3-goal-poisson",
+  "candidateParameters": {
+    "maxTeamGames": 8,
+    "maxPlayerGames": 8,
+    "teamPriorGames": 8,
+    "teamGoalsPrior": 3,
+    "homeAdvantage": 1
+  },
+  "period": {
+    "from": "2025-10-07",
+    "through": "2026-04-16"
+  },
+  "gamesAvailable": 1312,
+  "gamesEvaluated": 1259,
+  "skippedWarmup": 53,
+  "evaluationPeriod": {
+    "from": "2025-10-14",
+    "through": "2026-04-16"
+  },
+  "game": {
+    "winLogLoss": 0.6920341985596473,
+    "baselineWinLogLoss": 0.6931471805599453,
+    "winBrier": 0.2494424788120302,
+    "baselineWinBrier": 0.25,
+    "rollingHomeWinLogLoss": 0.6935978697626266,
+    "rollingHomeWinBrier": 0.2502235702133024,
+    "winnerAccuracy": 0.5210484511517077,
+    "observedHomeWinRate": 0.5258141382049245,
+    "regulationLogLoss": 1.0997509976746773,
+    "baselineRegulationLogLoss": 1.1047289224904446,
+    "pairedLogLossDifference95": [
+      -0.00817532320551981,
+      0.006110554657143433
+    ],
+    "bootstrap": {
+      "method": "paired-day-block",
+      "draws": 1000,
+      "seed": 2032026
+    },
+    "calibration": [
+      {
+        "lower": 0,
+        "upper": 0.1,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      },
+      {
+        "lower": 0.1,
+        "upper": 0.2,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      },
+      {
+        "lower": 0.2,
+        "upper": 0.3,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      },
+      {
+        "lower": 0.3,
+        "upper": 0.4,
+        "n": 63,
+        "predicted": 0.37884291737219505,
+        "observed": 0.42857142857142855
+      },
+      {
+        "lower": 0.4,
+        "upper": 0.5,
+        "n": 565,
+        "predicted": 0.4602754316416099,
+        "observed": 0.5168141592920354
+      },
+      {
+        "lower": 0.5,
+        "upper": 0.6,
+        "n": 576,
+        "predicted": 0.5387736709344734,
+        "observed": 0.5381944444444444
+      },
+      {
+        "lower": 0.6,
+        "upper": 0.7,
+        "n": 55,
+        "predicted": 0.6235470777250695,
+        "observed": 0.6
+      },
+      {
+        "lower": 0.7,
+        "upper": 0.8,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      },
+      {
+        "lower": 0.8,
+        "upper": 0.9,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      },
+      {
+        "lower": 0.9,
+        "upper": 1,
+        "n": 0,
+        "predicted": null,
+        "observed": null
+      }
+    ]
+  },
+  "rollingHomeComparison": {
+    "pairedLogLossDifference95": [
+      -0.009262149659550134,
+      0.0059463091124811835
+    ]
+  },
+  "totals": {
+    "candidate": {
+      "n": 1259,
+      "countLogLoss": 2.161651490552392,
+      "thresholdBrier": 0.24960784815912224,
+      "mae": 1.8387826919507313,
+      "crps": 1.2812111005444662,
+      "central80Coverage": 0.9015091342335186,
+      "predictedMean": 6.167684932223922,
+      "observedMean": 6.259729944400318
+    },
+    "baseline": {
+      "n": 1259,
+      "countLogLoss": 2.1598011581633907,
+      "thresholdBrier": 0.24962743345113675,
+      "mae": 1.844452690372155,
+      "crps": 1.2788707526726566,
+      "central80Coverage": 0.8983320095313742,
+      "predictedMean": 6.166657432639963,
+      "observedMean": 6.259729944400318
+    },
+    "threshold": 6.5
+  },
+  "players": {
+    "shots_on_goal": {
+      "candidate": {
+        "n": 44510,
+        "countLogLoss": 1.571823899105345,
+        "thresholdBrier": 0.1524139198436178,
+        "mae": 1.048015408522029,
+        "crps": 0.7086531045744874,
+        "central80Coverage": 0.9147607279263087,
+        "predictedMean": 1.5631122593669788,
+        "observedMean": 1.552437654459672
+      },
+      "baseline": {
+        "n": 44510,
+        "countLogLoss": 1.8963132423724849,
+        "thresholdBrier": 0.15784072629037663,
+        "mae": 1.078729926929211,
+        "crps": 0.7398202642208795,
+        "central80Coverage": 0.8874634913502584,
+        "predictedMean": 1.5630103989472728,
+        "observedMean": 1.552437654459672
+      },
+      "threshold": 2.5
+    },
+    "goals": {
+      "candidate": {
+        "n": 44510,
+        "countLogLoss": 0.48132570162305965,
+        "thresholdBrier": 0.1267313864770905,
+        "mae": 0.276014353716607,
+        "crps": 0.1460913148941602,
+        "central80Coverage": 0.9505504381037969,
+        "predictedMean": 0.17401685883621668,
+        "observedMean": 0.1721635587508425
+      },
+      "baseline": {
+        "n": 44510,
+        "countLogLoss": 1.65062505123467,
+        "thresholdBrier": 0.13413966264411809,
+        "mae": 0.26955266874217254,
+        "crps": 0.15462841558987417,
+        "central80Coverage": 0.9503482363513817,
+        "predictedMean": 0.17428044527179481,
+        "observedMean": 0.1721635587508425
+      },
+      "threshold": 0.5
+    },
+    "assists": {
+      "candidate": {
+        "n": 44510,
+        "countLogLoss": 0.6721356118351695,
+        "thresholdBrier": 0.17860765779987178,
+        "mae": 0.41179795111390033,
+        "crps": 0.22481312451079588,
+        "central80Coverage": 0.9495169624803415,
+        "predictedMean": 0.29526920405708323,
+        "observedMean": 0.2913951920916648
+      },
+      "baseline": {
+        "n": 44510,
+        "countLogLoss": 1.8254016241330613,
+        "thresholdBrier": 0.18980487127103596,
+        "mae": 0.4031176782103525,
+        "crps": 0.23814469490735424,
+        "central80Coverage": 0.9379914625926759,
+        "predictedMean": 0.29179416610498976,
+        "observedMean": 0.2913951920916648
+      },
+      "threshold": 0.5
+    },
+    "points": {
+      "candidate": {
+        "n": 44510,
+        "countLogLoss": 0.8657973106399888,
+        "thresholdBrier": 0.21228584076466808,
+        "mae": 0.5442097088437866,
+        "crps": 0.31286230400254467,
+        "central80Coverage": 0.9527971242417435,
+        "predictedMean": 0.46928606289330166,
+        "observedMean": 0.4635587508425073
+      },
+      "baseline": {
+        "n": 44510,
+        "countLogLoss": 1.7936316428624541,
+        "thresholdBrier": 0.22492140297111685,
+        "mae": 0.5348876656931081,
+        "crps": 0.3298138944872045,
+        "central80Coverage": 0.9307346663671086,
+        "predictedMean": 0.46607461137679396,
+        "observedMean": 0.4635587508425073
+      },
+      "threshold": 0.5
+    },
+    "saves": {
+      "candidate": {
+        "n": 2436,
+        "countLogLoss": 3.6551560768208975,
+        "thresholdBrier": 0.2484204611634907,
+        "mae": 5.688253674345053,
+        "crps": 4.113697832614144,
+        "central80Coverage": 0.6896551724137931,
+        "predictedMean": 26.045998487186864,
+        "observedMean": 24.07183908045977
+      },
+      "baseline": {
+        "n": 2436,
+        "countLogLoss": 3.893980632445629,
+        "thresholdBrier": 0.2811429047455091,
+        "mae": 6.193009128938925,
+        "crps": 4.595338709753881,
+        "central80Coverage": 0.6235632183908046,
+        "predictedMean": 24.438162190163425,
+        "observedMean": 24.07183908045977
+      },
+      "threshold": 25.5
+    }
+  },
+  "coverage": {
+    "observedSkaters": 45313,
+    "coveredSkaters": 44510,
+    "observedStarters": 2518,
+    "coveredStarters": 2436,
+    "invalidSkaterOutcomes": 9
+  },
+  "promotion": "not_promoted",
+  "limitations": [
+    "Retrospective reconstruction from final boxscores fetched now; original publication/correction timestamps and pregame roster/starter snapshots do not exist in this archive.",
+    "Every forecast uses earlier Eastern game dates only, a three-game warmup, the last eight team games and prior appearances. Target boxscore participants never enter forecast inputs.",
+    "Player scoring is conditional on observed participation; goalie scoring is conditional on actual starting. Coverage excludes players without prior history. This does not validate lineup or starter prediction.",
+    "No tuning, training, calibration or model promotion was performed on the evaluation results. No sportsbook prices, ROI or profitability evaluated.",
+    "Benchmarks use symmetric three-goal regulation Poisson, plus a rolling league home-win frequency with eight 50/50 prior games using earlier dates only; player benchmark uses unshrunk prior-appearance mean Poisson. Central 80% discrete intervals may cover more than 80% by construction."
+  ],
+  "reconstructedAt": "2026-11-03T15:46:49.087Z",
+  "inputManifestSha256": "8e213394a2b0ba87240c5948f2cb8366cf28dd9e95209efd69badd58e141a15d",
+  "normalizedInputsSha256": "899011a92c6fcac152e9d7af1f1e6187c28d9fd5130200e3c820540f5b46548f",
+  "archivedGames": 1312
+}

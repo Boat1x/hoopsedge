@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { JoinForm } from "@/components/Forms";
+import { BRAND } from "@/lib/brand";
 
 export const metadata = { title: "Join" };
 
@@ -10,7 +11,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
     <>
       <h1>Join your group</h1>
       <p className="switch">
-        hoopsedge is invite-only. Your code puts you straight into the group that sent it.
+        {BRAND.product} is invite-only. Your code puts you straight into the group that sent it.
       </p>
       <JoinForm code={code ?? ""} />
       <p className="switch">

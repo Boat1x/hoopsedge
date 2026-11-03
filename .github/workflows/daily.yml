@@ -21,8 +21,12 @@ on:
     - cron: "41 23 * * *"   #  6:41 PM EST
   workflow_dispatch:
     inputs:
+      scheduled_for:
+        description: "Approved replacement slot in UTC; manual execution remains disabled without config activation"
+        type: string
+        default: ""
       mode:
-        description: "full = settle, price and publish; dry-run = price only (nothing written; the slate is kept as an artifact); probe = check The Odds API"
+        description: "full = approved slot worker; dry-run = disabled (use offline fixtures); probe = existing operator probe"
         type: choice
         options: [full, dry-run, probe]
         default: full
@@ -59,18 +63,32 @@ jobs:
     permissions: {}
     outputs:
       run: ${{ steps.gate.outputs.run }}
+      scheduled_for: ${{ steps.gate.outputs.scheduled_for }}
+      code_ref: ${{ steps.gate.outputs.code_ref }}
     steps:
       - id: gate
         env:
           EVENT: ${{ github.event_name }}
           CRON: ${{ github.event.schedule }}
+          REQUESTED_SLOT: ${{ inputs.scheduled_for }}
+          DISPATCHER_SHA: ${{ github.sha }}
         run: |
-          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          resolve_code_ref() {
+            case "$EVENT:$1" in
+              schedule:2026-11-04T15:41:00Z|schedule:2026-11-04T22:17:00Z|schedule:2026-11-04T23:41:00Z)
+                printf '%s' '689a4ce49f8e88930c2c90695bf96ba8f5b150de' ;;
+              *) printf '%s' "$DISPATCHER_SHA" ;;
+            esac
+          }
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "scheduled_for=$REQUESTED_SLOT" >> "$GITHUB_OUTPUT"; echo "code_ref=$(resolve_code_ref "$REQUESTED_SLOT")" >> "$GITHUB_OUTPUT"; exit 0; fi
           read -r min hour _ <<< "$CRON"
           now=$(date -u +%s)
           # the last time this cron line was due (a run can start late, even past midnight UTC)
           due=$(date -u -d "$(date -u +%F) $hour:$min:00" +%s)
           if [ "$due" -gt "$now" ]; then due=$((due - 86400)); fi
+          scheduled_for=$(date -u -d "@$due" +%FT%TZ)
+          echo "scheduled_for=$scheduled_for" >> "$GITHUB_OUTPUT"
+          echo "code_ref=$(resolve_code_ref "$scheduled_for")" >> "$GITHUB_OUTPUT"
           eastern=$(TZ=America/New_York date -d "@$due" +%H:%M)
           case "$eastern" in
             10:41|17:17|18:41) echo "run=true" >> "$GITHUB_OUTPUT"; echo "due $eastern Eastern: running" ;;
@@ -115,6 +133,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      actions: read  # actual event creation time, distinct from worker start
       id-token: write
     concurrency:
       group: daily
@@ -124,6 +143,10 @@ jobs:
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The Nov4 pilot keeps its reviewed model/worker baseline even if UI
+          # development advances main. Other slots retain their event commit.
+          ref: ${{ needs.when.outputs.code_ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -147,63 +170,40 @@ jobs:
           git show origin/data-snapshot:hoopsedge-data.zip > "$RUNNER_TEMP/hoopsedge-data.zip"
           unzip -q -o "$RUNNER_TEMP/hoopsedge-data.zip"
 
-      - name: Update box scores and closing lines
-        run: hoopsedge update
-
-      - name: Pick the slate date (US Eastern)
-        run: echo "SLATE_DATE=$(TZ=America/New_York date +%F)" >> "$GITHUB_ENV"
-
-      - name: Settle everything before today
-        if: inputs.mode != 'dry-run'
-        run: hoopsedge settle-remote --before "$SLATE_DATE"
-
-      - name: Price tonight
-        id: price
+      - name: Execute one durable decision slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULED_FOR: ${{ needs.when.outputs.scheduled_for }}
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          EXPECTED_CODE_REF: ${{ needs.when.outputs.code_ref }}
         run: |
-          hoopsedge slate --date "$SLATE_DATE" --no-log
-          if test -f "reports/slates/$SLATE_DATE/no_games.json"; then
-            echo "has_slate=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_slate=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Verify published prices against archived source responses
-        if: steps.price.outputs.has_slate == 'true'
-        run: python scripts/verify_slate.py "$SLATE_DATE"
-
-      - name: Replay a frozen prediction without provider requests
-        if: steps.price.outputs.has_slate == 'true'
-        run: python scripts/replay_forward.py "reports/slates/$SLATE_DATE" --trust-local-model
-
-      - name: Preserve raw quotes and decision artifacts
-        if: inputs.mode != 'dry-run'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/archive_slate.py "$SLATE_DATE"
-
-      - name: Append forward predictions before publication
-        if: inputs.mode != 'dry-run' && steps.price.outputs.has_slate == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/forward_paper.py publish --date "$SLATE_DATE"
-
-      - name: Publish to the app
-        if: inputs.mode != 'dry-run' && steps.price.outputs.has_slate == 'true'
-        run: hoopsedge publish --date "$SLATE_DATE"
-
-      - name: Evaluate frozen forward records using already updated box scores
-        if: inputs.mode != 'dry-run'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/forward_paper.py evaluate --date "$SLATE_DATE"
+          if [ "$MODE" = "dry-run" ]; then echo "Use offline fixtures; this worker cannot publish a dry-run"; exit 1; fi
+          origin=host
+          if [ "$EVENT" = "schedule" ]; then origin=github-schedule; fi
+          code_commit=$(git rev-parse HEAD)
+          if [ "$code_commit" != "$EXPECTED_CODE_REF" ]; then echo "Worker checkout differs from selected baseline"; exit 1; fi
+          HOOPSEDGE_CODE_COMMIT="$code_commit" python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path('reports/executions')
+          root.mkdir(parents=True, exist_ok=True)
+          path = root / f"dispatcher-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}.json"
+          with path.open('x') as stream:
+              json.dump({key: os.environ[key] for key in ('GITHUB_SHA', 'HOOPSEDGE_CODE_COMMIT', 'SCHEDULED_FOR')}, stream)
+          PY
+          # GITHUB_SHA is the existing worker's code-provenance input. Preserve
+          # the actual dispatcher SHA above and pass the checked-out code SHA.
+          GITHUB_SHA="$code_commit" python scripts/run_decision_slot.py --scheduled-for "$SCHEDULED_FOR" --origin "$origin"
 
       - name: Keep the slate and its raw odds for checking
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
-          name: slate-${{ env.SLATE_DATE }}-${{ github.run_id }}
+          name: slate-${{ github.run_id }}
           path: |
-            reports/slates/${{ env.SLATE_DATE }}
+            reports/slates/
+            reports/executions/
           if-no-files-found: ignore
           retention-days: 30
 

@@ -8,10 +8,10 @@ import type { Bet } from "@/lib/types";
 export const metadata = { title: "Bets" };
 
 function resultText(b: Bet) {
-  if (b.result == null) return <span className="hint">Pending</span>;
-  if (b.result === 1) return <span className="win">Won</span>;
-  if (b.result === -1) return <span className="loss">Lost</span>;
-  return <span>Push</span>;
+  if (b.result == null) return <span className="result open">Pending</span>;
+  if (b.result === 1) return <span className="result won">Won</span>;
+  if (b.result === -1) return <span className="result lost">Lost</span>;
+  return <span className="result">Push</span>;
 }
 
 export default async function BetsPage({ searchParams }: { searchParams: Promise<{ g?: string }> }) {

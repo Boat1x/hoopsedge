@@ -103,7 +103,12 @@ export function parseSchedule(payload: unknown, requestedDate: string): NhlGame[
   const root = record(payload, "schedule"), week = array(root.gameWeek, "gameWeek");
   const days = week.map(value => record(value, "schedule day")).filter(day => date(day.date, "schedule day date") === requestedDate);
   if (days.length !== 1) invalid(days.length ? "duplicate schedule date" : "requested schedule date absent");
-  const games = array(days[0].games, "schedule games").map(scheduledGame).filter((game): game is NhlGame => game !== null);
+  // The daily feed puts the date on the enclosing day; season schedules put it
+  // on each game. Preserve an explicit game date so contradictory data fails.
+  const games = array(days[0].games, "schedule games").map(value => {
+    const row = record(value, "scheduled game");
+    return scheduledGame({ ...row, gameDate: row.gameDate === undefined ? requestedDate : row.gameDate });
+  }).filter((game): game is NhlGame => game !== null);
   if (games.some(game => game.gameDate !== requestedDate)) invalid("game belongs to a different schedule date");
   return unique(games, game => game.id, "game id").sort((a, b) => a.startTimeUTC.localeCompare(b.startTimeUTC) || a.id.localeCompare(b.id));
 }
@@ -161,7 +166,8 @@ function playerName(row: RecordValue): string {
 }
 function skater(value: unknown, teamId: string, fallback: string): NhlSkaterGame {
   const row = record(value, "skater"), shots = count(row.sog, "skater shots", 50), goals = count(row.goals, "skater goals", 20);
-  if (goals > shots) invalid("skater goals exceed shots on goal");
+  // Preserve source values for audit. The model excludes contradictory skater
+  // rows; one player correction must not discard an otherwise valid team result.
   const pos = position(row.position ?? row.positionCode, fallback);
   if (pos === "G" || (fallback === "D" && pos !== "D")) invalid("skater position conflicts with group");
   return { playerId: id(row.playerId, "skater id"), teamId, name: playerName(row), position: pos,
@@ -232,5 +238,6 @@ export function parseBoxscore(payload: unknown): NhlHistoryGame {
   const uniqueGoalies = unique(goalies, row => row.playerId, "goalie id");
   if (uniqueSkaters.some(row => uniqueGoalies.some(g => g.playerId === row.playerId))) invalid("player appears as both skater and goalie");
   return { ...ref, homeTeamId, awayTeamId, homeRegulationGoals, awayRegulationGoals, homeShots, awayShots,
-    skaters: uniqueSkaters, goalies: uniqueGoalies };
+    skaters: uniqueSkaters, goalies: uniqueGoalies,
+    qualityWarnings: uniqueSkaters.filter(row => row.goals > row.shots).map(row => `Player ${row.playerId}: source goals exceed shots; excluded from player model and evaluation.`) };
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 24" width="440" height="240">
+  <title>Slide mark, one color (set fill via currentColor)</title>
+  <defs><mask id="ring"><rect width="44" height="24" fill="#fff"/><circle cx="30" cy="12" r="9.75" fill="#000"/><circle cx="30" cy="12" r="8.5" fill="#fff"/></mask></defs>
+  <g fill="currentColor" mask="url(#ring)">
+    <rect x="2" y="9" width="40" height="6" rx="3" opacity="0.35"/>
+    <rect x="2" y="9" width="28" height="6" rx="3"/>
+    <circle cx="30" cy="12" r="8.5"/>
+  </g>
+</svg>

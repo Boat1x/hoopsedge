@@ -23,7 +23,7 @@ for (const width of [1440, 768, 390, 320]) {
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: "Today's analysis" })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Today.s board/ })).toBeVisible();
     await expect(page.getByText('Validated recommendations not yet enabled.', { exact: false })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Odds comparison' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /View analysis/ })).toHaveCount(2);

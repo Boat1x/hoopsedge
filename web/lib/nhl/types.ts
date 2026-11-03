@@ -36,6 +36,7 @@ export interface NhlHistoryGame {
   homeShots: number; awayShots: number;
   skaters: NhlSkaterGame[];
   goalies: NhlGoalieGame[];
+  qualityWarnings?: string[];
 }
 
 export interface NhlRosterPlayer {
@@ -60,6 +61,7 @@ export interface NhlPlayerProjection {
   /** A recent start never establishes a future confirmed starter. */
   starterStatus: "unconfirmed";
   markets: NhlMarketProjection[];
+  goalie?: { saveProbability: number; expectedShotsAgainst: number; expectedGoalsAgainst: number };
 }
 
 export interface NhlModelOptions {
@@ -94,6 +96,15 @@ export interface NhlProjection {
   assumptions: Required<NhlModelOptions>;
   warnings: string[];
   limits: string[];
+  /** Disclosed, shrunk inputs, not fitted ratings or shot-quality xG. */
+  teamInputs?: {
+    home: NhlTeamRates;
+    away: NhlTeamRates;
+  };
+}
+
+export interface NhlTeamRates {
+  games: number; goalsFor: number; goalsAgainst: number; shotsFor: number; shotsAgainst: number;
 }
 
 export interface NhlModelInput {

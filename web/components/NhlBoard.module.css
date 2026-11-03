@@ -54,10 +54,13 @@
 .dialogIdentity h2 { font-size: 1.6rem; letter-spacing: -.03em; }
 .close { flex-shrink: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); color: var(--ink); font-size: 1.5rem; line-height: 1; }
 .close:hover { background: var(--sunk); }
-.tabs { display: flex; gap: .2rem; flex-shrink: 0; padding: 0 1.5rem; border-bottom: 1px solid var(--line); }
-.tab { border: 0; background: transparent; padding: .85rem 1rem; min-height: 48px; color: var(--ink-2); font-size: .85rem; font-weight: 600; border-bottom: 2px solid transparent; }
+.tabs { display: flex; gap: .2rem; flex-shrink: 0; padding: 0 1.5rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { border: 0; background: transparent; padding: .85rem 1rem; min-height: 48px; color: var(--ink-2); font-size: .85rem; font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--led); }
 .tab:hover { background: var(--sunk); color: var(--ink); }
+.distribution { display: grid; gap: .4rem; padding: .75rem 0; }
+.distributionRow { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 4rem; align-items: center; gap: .75rem; }
+.distributionRow meter { width: 100%; height: 1rem; accent-color: var(--led); }
 .dialogBody { padding: 1.5rem; overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
 .panel { display: grid; gap: 1.25rem; min-width: 0; }
 .panel[hidden] { display: none; }
