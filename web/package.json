@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:analysis": "playwright test --config playwright.analysis.config.ts",
+    "test:ask": "playwright test --config playwright.ask.config.ts",
     "test:browser:update": "playwright test --update-snapshots",
     "demo": "HOOPSEDGE_DEMO=1 next dev"
   },
@@ -22,6 +23,7 @@
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

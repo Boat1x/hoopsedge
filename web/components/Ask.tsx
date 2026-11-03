@@ -8,7 +8,7 @@ import { targetSummary } from "@/lib/assistant/responses";
 
 import { TicketModes } from "@/components/TicketAnalysis";
 import { HideIfStarted } from "@/components/HideIfStarted";
-import { ChatMessage } from "@/components/ChatMessage";
+import { AskChat } from "@/components/AskChat";
 import { useMaybeSlip } from "@/components/SlipProvider";
 import type { BuiltParlay, SameGameCandidate } from "@/lib/assistant/tools";
 import { american, pct, signedPct } from "@/lib/format";
@@ -24,13 +24,6 @@ interface BuildResult {
   mode: "any" | "only" | "never";
 }
 
-interface Turn {
-  role: "user" | "assistant";
-  content: string;
-  proposals?: { label: string; legs: SlipLeg[] }[];
-  error?: boolean;
-}
-
 const ODDS = [
   { key: "any", label: "Any price", min: undefined, max: undefined },
   { key: "short", label: "Up to +300", min: undefined, max: 300 },
@@ -44,33 +37,25 @@ const KINDS = [
   { key: "games", label: "Game lines", markets: ["total", "moneyline", "team_total"] },
 ] as const;
 
-const SUGGESTIONS = [
-  "How good is my slip?",
-  "Build me a 3-leg parlay under +400",
-  "What are the best rebound props tonight?",
-  "How has the model actually done?",
-];
-
-export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
+export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnabled: boolean; scopeKey: string; date: string; games:{id:string;label:string}[] }) {
   const slip = useMaybeSlip();
   return (
     <div className="ask">
-      <Chat
-        enabled={true}
-        slip={slip?.legs ?? []}
-        onLoad={(legs) => loadIntoSlip(slip, legs)}
-        canLoad={slip != null}
-        closed={(legs) => !!slip && legs.some((l) => slip.started(l.game_id))}
-      />
-      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
-      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
+      <AskChat chatEnabled={chatEnabled} scopeKey={scopeKey} date={date} games={games} />
+      <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
+      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} /></details>
     </div>
   );
 }
 
-function loadIntoSlip(slip: ReturnType<typeof useMaybeSlip>, legs: SlipLeg[]) {
-  // refused when a game in it has closed for pricing; its button is gone by then anyway
-  if (slip?.replace(legs)) slip.setOpen(true);
+async function loadIntoSlip(slip: ReturnType<typeof useMaybeSlip>, legs: SlipLeg[]) {
+  if (!slip) return;
+  if (slip.legs.length && !window.confirm(`Replace your current ${slip.legs.length} legs with the displayed ${legs.length}-leg candidate?`)) return;
+  try {
+    const r=await fetch('/api/chat/slip',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:slip.date,modelRun:legs[0]?.source_run??slip.packRun,quoteSnapshot:slip.quoteSnapshotId,legs})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error);
+    if(slip.replace(j.legs))slip.setOpen(true);
+  }catch(e){window.alert((e as Error).message);}
 }
 
 /** The games in a parlay, for hiding it once any of them closes for pricing. */
@@ -279,7 +264,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
         </span>
       </div>
       {canLoad && (
-        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
+        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:'',book:null,book_key:null,quoted_at:null,pickId:null})))}>
           Explore in slip
         </button>
       )}
@@ -310,155 +295,5 @@ function Choice({
         ))}
       </div>
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ chat
-
-const STORE = "hoopsedge:chat:v2";
-
-function Chat({
-  enabled,
-  slip,
-  onLoad,
-  canLoad,
-  closed,
-}: {
-  enabled: boolean;
-  slip: SlipLeg[];
-  onLoad: (legs: SlipLeg[]) => void;
-  canLoad: boolean;
-  /** a game in these legs has closed for pricing (answers stay on screen after tip-off) */
-  closed: (legs: SlipLeg[]) => boolean;
-}) {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    try {
-      const raw = window.sessionStorage.getItem(STORE);
-      if (raw) setTurns(JSON.parse(raw));
-    } catch {
-      /* new conversation */
-    }
-  }, []);
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(STORE, JSON.stringify(turns.slice(-30)));
-    } catch {
-      /* not kept */
-    }
-    // follow the conversation, but don't jump past the page heading before anyone has asked anything
-    if (turns.length > 0) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [turns]);
-
-  async function send(q: string) {
-    const question = q.trim();
-    if (!question || busy) return;
-    const next: Turn[] = [...turns, { role: "user", content: question }];
-    setTurns(next);
-    setText("");
-    setBusy(true);
-    try {
-      const r = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          messages: next.filter((t) => !t.error).map(({ role, content }) => ({ role, content })),
-          slip,
-        }),
-      });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? `Failed (${r.status})`);
-      setTurns((cur) => [...cur, { role: "assistant", content: j.reply, proposals: j.proposals }]);
-    } catch (e) {
-      setTurns((cur) => [...cur, { role: "assistant", content: (e as Error).message, error: true }]);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="section ask-chat" aria-labelledby="chat-h" style={{ marginTop: 0 }}>
-      <div className="section-head">
-        <h2 id="chat-h">Ask a question</h2>
-        <p>
-          Answers come from Slide&rsquo;s own numbers: tonight&rsquo;s priced lines and the games&rsquo; simulations.
-          When something can&rsquo;t be priced or a number is missing, it says so.
-        </p>
-      </div>
-      {!enabled ? (
-        <div className="empty" style={{ textAlign: "left" }}>
-          <strong>Chat needs an Anthropic API key</strong>
-          <p>
-            Whoever runs the app adds it once: create a key in the Claude Console (platform.claude.com), then in Vercel
-            open the project, Settings, Environment Variables, add <code>ANTHROPIC_API_KEY</code>, and
-            redeploy. Each question costs a cent or two. The parlay builder above works without it.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="chat-log" aria-live="polite">
-            {turns.length === 0 && (
-              <div className="chip-row">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} type="button" className="chip" onClick={() => send(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            {turns.map((t, i) => (
-              <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
-                <div className="bubble">{t.role === "assistant" ? <ChatMessage content={t.content} /> : t.content}</div>
-                {canLoad &&
-                  t.proposals?.slice(0, 5).map((p, k) =>
-                    closed(p.legs) ? (
-                      <span key={k} className="hint">
-                        {p.label}: a game in it has started or tips off within two minutes, so it can&rsquo;t be priced now
-                      </span>
-                    ) : (
-                      <button key={k} type="button" className="btn small quiet" onClick={() => onLoad(p.legs)}>
-                        Put {p.label.toLowerCase().startsWith("this") ? p.label.toLowerCase() : p.label} in the slip
-                      </button>
-                    ),
-                  )}
-              </div>
-            ))}
-            {busy && <div className="turn assistant"><div className="bubble hint" role="status">Checking the numbers…</div></div>}
-            <div ref={endRef} />
-          </div>
-          <form
-            className="chat-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(text);
-            }}
-          >
-            <label className="visually-hidden" htmlFor="chat-q">
-              Question
-            </label>
-            <input
-              id="chat-q"
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={slip.length ? "Ask about your slip, or anything on tonight's slate" : "Ask about tonight's slate"}
-              autoComplete="off"
-            />
-            <button type="submit" className="btn" disabled={busy || !text.trim()}>
-              Ask
-            </button>
-          </form>
-          {turns.length > 0 && (
-            <button type="button" className="remove" style={{ justifySelf: "start" }} onClick={() => setTurns([])}>
-              Start over
-            </button>
-          )}
-        </>
-      )}
-    </section>
   );
 }

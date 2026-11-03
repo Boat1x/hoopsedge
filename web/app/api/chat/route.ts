@@ -1,63 +1,299 @@
+import { createHash } from "node:crypto";
 import { changedGames } from "@/lib/material";
 import { predictionRun, quoteSnapshot } from "@/lib/analysis";
-import { runChat, type ChatTurn } from "@/lib/assistant/agent";
-import { assertSnapshot, getLatestSlate, getViewer } from "@/lib/data";
-import { DEMO } from "@/lib/env";
+import { runChat } from "@/lib/assistant/agent";
+import {
+  conversations,
+  saveConversation,
+  claimRequest,
+  finishRequest,
+} from "@/lib/assistant/storage";
+import { readBody, publicError, uuid } from "@/lib/assistant/http";
+import {
+  assertSnapshot,
+  getGames,
+  getLatestSlate,
+  getViewer,
+} from "@/lib/data";
 import type { SlipLeg } from "@/lib/slip";
 
-// The parlay chat. Claude answers with numbers from the app's own tools only
-// (the slate's priced legs and the games' simulations). Needs ANTHROPIC_API_KEY.
-
-export const maxDuration = 120;
-
-export async function POST(req: Request) {
-  const viewer = DEMO ? null : await getViewer();
-  if (!DEMO && (!viewer || viewer.groups.length === 0)) return Response.json({ error: "Join a group first." }, { status: 401 });
-  let slate;
+export const maxDuration = 65;
+export async function GET(req: Request) {
+  const viewer = await getViewer();
+  if (!viewer?.groups.length)
+    return Response.json(
+      { error: "Sign in and join a group first." },
+      { status: 401 },
+    );
+  const id = new URL(req.url).searchParams.get("id");
+  if (id && !uuid(id))
+    return Response.json(
+      { error: "Invalid conversation ID." },
+      { status: 400 },
+    );
   try {
-    slate = await getLatestSlate();
+    const rows = await conversations(
+      viewer.userId,
+      viewer.groups.map((g) => g.id),
+      id ?? undefined,
+    );
+    return Response.json(
+      id ? { conversation: rows[0] ?? null } : { conversations: rows },
+      { headers: { "cache-control": "no-store" } },
+    );
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 503 });
+    return Response.json(publicError(e), { status: 503 });
   }
-  if (!slate) return Response.json({ error: "No slate yet." }, { status: 404 });
-
-  let body: { messages?: ChatTurn[]; slip?: SlipLeg[] };
+}
+export async function POST(req: Request) {
+  const started = performance.now(),
+    viewer = await getViewer();
+  if (!viewer?.groups.length)
+    return Response.json(
+      { error: "Sign in and join a group first." },
+      { status: 401 },
+    );
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    body = await readBody(req);
   } catch {
-    return Response.json({ error: "bad request" }, { status: 400 });
+    return Response.json(
+      { error: "Invalid or oversized chat request." },
+      { status: 400 },
+    );
   }
-  const history = (body.messages ?? [])
-    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-    .slice(-12)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
-  if (!history.length || history[history.length - 1].role !== "user") {
-    return Response.json({ error: "Ask something first." }, { status: 400 });
-  }
-  while (history.length && history[0].role !== "user") history.shift();
-  const slip = Array.isArray(body.slip) ? body.slip : [];
-  if (slip.length > 10 || slip.some((l) => !l || typeof l !== "object" || typeof l.game_id !== "string" || l.market === "spread")) {
-    return Response.json({ error: "This ticket contains an unsupported or invalid leg. No partial ticket was priced." }, { status: 400 });
-  }
+  if (
+    !uuid(body.requestId) ||
+    !uuid(body.conversationId) ||
+    typeof body.question !== "string" ||
+    !body.question.trim() ||
+    body.question.length > 2000 ||
+    !Number.isInteger(body.revision) ||
+    Number(body.revision) < 0
+  )
+    return Response.json(
+      { error: "Supply a question, conversation ID, request ID and revision." },
+      { status: 400 },
+    );
+  const { requestId, conversationId } = body,
+    question = body.question.trim();
+  const slip = body.slip ?? [];
+  if (
+    !Array.isArray(slip) ||
+    slip.length > 10 ||
+    slip.some(
+      (l) =>
+        !l ||
+        typeof l !== "object" ||
+        typeof l.game_id !== "string" ||
+        !["player", "moneyline", "total", "team_total"].includes(l.market),
+    )
+  )
+    return Response.json(
+      { error: "Invalid ticket. No partial ticket was calculated." },
+      { status: 400 },
+    );
+  let claimed = false;
   try {
+    const old = (
+      await conversations(
+        viewer.userId,
+        viewer.groups.map((g) => g.id),
+        conversationId,
+      )
+    )[0];
+    if (!old && body.revision !== 0)
+      return Response.json(
+        {
+          error: "This conversation is unavailable to your account and group.",
+        },
+        { status: 404 },
+      );
+    const fingerprint = createHash("sha256")
+      .update(JSON.stringify(body))
+      .digest("hex");
+    const claim = await claimRequest(viewer.userId, requestId, fingerprint);
+    if (claim.kind === "cached") return Response.json(claim.result);
+    if (claim.kind === "pending")
+      return Response.json(
+        {
+          error:
+            "This request is already being processed. Reopen the conversation to check for its result.",
+        },
+        { status: 409 },
+      );
+    if (claim.kind === "expired")
+      return Response.json(
+        {
+          error:
+            "This interrupted request expired. Reopen the conversation before sending again.",
+        },
+        { status: 409 },
+      );
+    claimed = true;
+    if ((old?.revision ?? 0) !== body.revision)
+      throw new Error(
+        "This conversation changed in another tab. Reopen it before sending.",
+      );
+    if ((old?.messages.length ?? 0) >= 60)
+      throw new Error(
+        "This conversation reached its history limit. Start a new conversation.",
+      );
+    const slate = await getLatestSlate();
+    if (!slate) {
+      const out = {
+        reply:
+          "No saved slate is available yet. Game and player analysis will appear when application data is published.",
+        artifacts: [],
+        proposals: [],
+        tools: [],
+        unverified: [],
+        revision: Number(body.revision) + 1,
+        requestId,
+      };
+      await saveConversation(
+        {
+          id: conversationId,
+          user_id: viewer.userId,
+          group_id: old?.group_id ?? viewer.groups[0].id,
+          title: old?.title ?? question.slice(0, 160),
+          revision: out.revision,
+          updated_at: new Date().toISOString(),
+          messages: [
+            ...(old?.messages ?? []),
+            { role: "user", content: question },
+            { role: "assistant", content: out.reply, artifacts: [] },
+          ],
+        },
+        Number(body.revision),
+      );
+      await finishRequest(viewer.userId, requestId, out);
+      return Response.json(out);
+    }
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(55_000)]);
+    const selectedGameId =
+      typeof body.gameId === "string" && body.gameId ? body.gameId : undefined;
+    if (
+      selectedGameId &&
+      !(await getGames(slate.slate_date)).some(
+        (g) => g.game_id === selectedGameId,
+      )
+    )
+      throw new Error("The selected game is not in the available slate.");
+    const history = [
+      ...(old?.messages ?? []).map(({ role, content }) => ({ role, content })),
+      { role: "user" as const, content: question },
+    ];
+    const priorCards = [...(old?.messages ?? [])]
+      .reverse()
+      .flatMap((m) => m.artifacts ?? []);
+    const latestCard = priorCards[0];
+    if (
+      latestCard &&
+      (latestCard.modelRun !== predictionRun(slate) ||
+        latestCard.quoteSnapshot !== quoteSnapshot(slate)) &&
+      !/re-?analy[sz]e|current slate|saved slate|new snapshot/i.test(question)
+    )
+      throw new Error(
+        "This conversation has a new data snapshot available. Ask to re-analyze or start a new chat; historical cards remain unchanged.",
+      );
+    if (
+      body.artifactId != null &&
+      (!uuid(body.artifactId) ||
+        !priorCards.some((c) => c.id === body.artifactId))
+    )
+      throw new Error("This result is not in your conversation.");
+    const lastTicketTurn =
+      [...(old?.messages ?? [])]
+        .reverse()
+        .find((m) => m.artifacts?.some((c) => c.kind === "ticket"))
+        ?.artifacts ?? [];
+    const defaultCard = lastTicketTurn.some((c) => c.kind === "comparison")
+      ? lastTicketTurn.filter((c) => c.kind === "ticket").at(-1)
+      : lastTicketTurn.find((c) => c.kind === "ticket");
+    const latestSelection = priorCards.find((c) => c.legs?.length);
+    const activeCandidate = (
+      body.artifactId
+        ? priorCards.find((c) => c.id === body.artifactId)
+        : /\b(add|replace)\b.*slip/i.test(question)
+          ? latestSelection?.kind === "ticket"
+            ? defaultCard
+            : latestSelection
+          : defaultCard
+    )?.legs;
+    const referencedPlayer =
+      priorCards.find(
+        (c) => ["player", "market"].includes(c.kind) && c.legs?.length === 1,
+      )?.legs?.[0].athlete_id ?? undefined;
     const out = await runChat(
       {
         date: slate.slate_date,
         weights: slate.blend_weights ?? {},
         minEdge: slate.min_edge,
-        slip,
+        slip: slip as SlipLeg[],
         pricesAt: slate.meta?.prices_at ?? slate.run_at,
         packRun: predictionRun(slate),
         quoteSnapshotId: quoteSnapshot(slate),
         invalidated: changedGames(slate),
+        signal,
+        activeCandidate,
+        referencedPlayer,
+        selectedGameId,
       },
       history,
     );
+    signal.throwIfAborted();
     await assertSnapshot(slate.slate_date, slate);
-    return Response.json(out);
+    const conversation = {
+      id: conversationId,
+      user_id: viewer.userId,
+      group_id: old?.group_id ?? viewer.groups[0].id,
+      title: old?.title ?? question.slice(0, 160),
+      revision: Number(body.revision) + 1,
+      updated_at: new Date().toISOString(),
+      messages: [
+        ...(old?.messages ?? []),
+        { role: "user" as const, content: question, selectedGameId },
+        {
+          role: "assistant" as const,
+          content: out.reply,
+          artifacts: out.artifacts,
+          proposals: out.proposals,
+        },
+      ],
+    };
+    await saveConversation(conversation, Number(body.revision));
+    const response = {
+      ...out,
+      revision: conversation.revision,
+      requestId,
+      timingMs: Math.round(performance.now() - started),
+    };
+    await finishRequest(viewer.userId, requestId, response);
+    console.info("ask.request", {
+      requestId,
+      ms: response.timingMs,
+      tools: out.tools,
+      run: predictionRun(slate),
+      snapshot: quoteSnapshot(slate),
+    });
+    return Response.json(response, {
+      headers: { "cache-control": "no-store" },
+    });
   } catch (e) {
-    const msg = (e as Error).message ?? "";
-    const status = /rate|overloaded|429|529/i.test(msg) ? 503 : 500;
-    return Response.json({ error: status === 503 ? "The chat is busy. Try again in a minute." : `Chat failed: ${msg.slice(0, 200)}` }, { status });
+    const failure = publicError(e);
+    if (claimed)
+      await finishRequest(viewer.userId, requestId, {
+        error: failure.error,
+      }).catch(() => undefined);
+    console.warn("ask.request_failed", {
+      requestId,
+      ms: Math.round(performance.now() - started),
+      status: failure.status,
+    });
+    return Response.json(
+      { error: failure.error, requestId },
+      { status: failure.status },
+    );
   }
 }

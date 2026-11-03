@@ -12,6 +12,7 @@ vi.mock("@/lib/data", () => ({
   getPicksForGames: async (_date: string, ids: string[]) => fx.picks.filter((p) => ids.includes(p.game_id)),
   getTopPicks: async () => fx.picks,
   getSimPack: async () => fx.pack,
+  getProjections: async () => [],
 }));
 import { runChat } from "@/lib/assistant/agent";
 import { buildParlays, findLines, priceParlayTool, ToolState } from "@/lib/assistant/tools";
@@ -47,6 +48,82 @@ beforeEach(() => {
   fx.picks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, game_id: "g1", slate_date: "2026-11-02", is_current: true,
     extra: { offers: [], material: verifiedMaterial(), source:"fixture", p_push:0, recommendation_eligible:false, uncertainty:"fixture", model_sampling_interval:[.09,.11] }, closing_price:null,is_pick:false,label:"fixture",p_close:null,result:null,settled_at:null,stake_frac:0, source_run: RUN, quoted_at: new Date(Date.now() - 1000).toISOString(), market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
     selection: "over", line: 20.5, price: 200, book: "Fixture Book", p_model: 0.1, p_fair: 0.1, p_market: 0.1, ev: -0.7, fair_price: 900 } as Pick));
+});
+
+describe('conversation workflows and provider boundaries',()=>{
+  it('revises leg count and persists exclusions before searching',async()=>{
+    const history: {role:'user'|'assistant';content:string}[]=[];
+    for(const text of ['Build a four-leg Knicks-player parlay','Make it three legs','No assists']) {
+      history.push({role:'user',content:text});
+      const out=await runChat(env(),history);expect(out.proposals[0].legs).toHaveLength(text.includes('four')?4:3);
+      expect(out.proposals[0].legs.every(l=>Number(l.athlete_id)<4&&l.stat!=='ast')).toBe(true);
+      history.push({role:'assistant',content:out.reply});
+    }
+    history.push({role:'user',content:'Use DraftKings instead'});
+    const out=await runChat(env(),history);expect(out.proposals).toEqual([]);expect(out.reply).toContain('draftkings');
+  });
+  it('does not rename a quote when switching books and retains payout interpretation',async()=>{
+    const history=[{role:'user' as const,content:'Build a four-leg Knicks parlay that pays $5 to $500'}, {role:'user' as const,content:'$5 to win $500 profit'}];
+    const out=await runChat(env(),history);expect(out.reply).toContain('+10000');expect(out.reply).toContain('$505');
+    expect(out.artifacts[0].facts.some(f=>f.value.includes('Fixture Book'))).toBe(true);
+  });
+  it('uses the newly supplied slip and calculates every leave-one-out variant',async()=>{
+    const legs=fx.picks.slice(0,3).map(p=>legFromPick(p,{home:'NYK',away:'CLE'}));
+    const first=await runChat({...env(),slip:legs},[{role:'user',content:'Analyze my slip'}]);expect(first.artifacts[0].legs).toHaveLength(3);
+    const second=await runChat({...env(),slip:legs.slice(0,2)},[{role:'user',content:'Which leg hurts the hit chance most?'}]);
+    expect(second.artifacts[0].legs).toHaveLength(2);expect(second.artifacts[1].facts).toHaveLength(2);
+    expect(second.artifacts[1].facts.every(f=>f.value.includes('without this leg 10.00%'))).toBe(true);
+  });
+  it('does not call an old slate tonight or substitute another date',async()=>{
+    const now=vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-03T15:00:00Z'));
+    try {const out=await runChat(env(),[{role:'user',content:'Break down tonight’s Knicks game'}]);expect(out.reply).toContain('2026-11-03');expect(out.reply).toContain('2026-11-02');expect(out.artifacts).toEqual([]);}
+    finally{now.mockRestore();}
+  });
+  it('rejects whole-ticket calculations for one invalid player or conflicting leg',async()=>{
+    const legs=fx.picks.slice(0,2).map(p=>legFromPick(p,{home:'NYK',away:'CLE'}));
+    await expect(runChat({...env(),slip:[legs[0],{...legs[1],athlete_id:'not-in-pack'}]},[{role:'user',content:'Analyze my slip'}])).rejects.toThrow(/cannot be verified/);
+    await expect(runChat({...env(),slip:[legs[0],legs[0]]},[{role:'user',content:'Analyze my slip'}])).rejects.toThrow(/Conflicting/);
+  });
+  it('preserves successful tool cards through a second failing tool',async()=>{
+    vi.stubEnv('ANTHROPIC_API_KEY','fixture');
+    fx.create.mockResolvedValueOnce({stop_reason:'tool_use',content:[{type:'tool_use',id:'a',name:'game_analysis',input:{team:'Knicks'}},{type:'tool_use',id:'b',name:'player_analysis',input:{athlete_id:'made-up'}}]})
+      .mockResolvedValueOnce({stop_reason:'end_turn',content:[{type:'text',text:'Here is your analysis.'}]});
+    try {const out=await runChat(env(),[{role:'user',content:'Help me inspect basketball'}]);expect(out.artifacts[0].kind).toBe('game');expect(out.artifacts).toHaveLength(1);expect(fx.create.mock.calls[1][0].messages.at(-1).content[1].is_error).toBe(true);}
+    finally{vi.unstubAllEnvs();}
+  });
+  it('caches duplicate tool calls and bounds a repeating provider',async()=>{
+    vi.stubEnv('ANTHROPIC_API_KEY','fixture');
+    fx.create.mockResolvedValue({stop_reason:'tool_use',content:[{type:'tool_use',id:'a',name:'game_analysis',input:{team:'Knicks'}}]});
+    try {const out=await runChat(env(),[{role:'user',content:'Help me inspect basketball'}]);expect(out.artifacts).toHaveLength(1);expect(fx.create).toHaveBeenCalledTimes(5);}
+    finally{vi.unstubAllEnvs();}
+  });
+  it('retains completed cards when the next provider round times out',async()=>{
+    vi.stubEnv('ANTHROPIC_API_KEY','fixture');
+    fx.create.mockResolvedValueOnce({stop_reason:'tool_use',content:[{type:'tool_use',id:'a',name:'game_analysis',input:{team:'Knicks'}}]}).mockRejectedValueOnce(new Error('Provider timeout'));
+    try {const out=await runChat(env(),[{role:'user',content:'Help me inspect basketball'}]);expect(out.artifacts[0].kind).toBe('game');expect(out.reply).toContain('completed calculations are retained');}
+    finally{vi.unstubAllEnvs();}
+  });
+  it('preserves offered price provenance for an explicit add command',async()=>{
+    const offered=legFromPick(fx.picks[0],{home:'NYK',away:'CLE'});
+    const out=await runChat({...env(),activeCandidate:[offered]},[{role:'user',content:'Add this to my slip'}]);
+    expect(out.slipAction?.mode).toBe('add');expect(out.artifacts[0].legs).toEqual([offered]);
+  });
+  it('keeps candidate comparisons separate from another existing slip and supplies model fair odds',async()=>{
+    const active=fx.picks.slice(0,3).map(p=>legFromPick(p,{home:'NYK',away:'CLE'}));
+    const e={...env(),slip:active.slice(0,1),activeCandidate:active};
+    const out=await runChat(e,[{role:'user',content:'Build a three-leg Knicks parlay'},{role:'user',content:'Which leg hurts the hit chance most?'}]);
+    expect(out.artifacts[0].legs).toHaveLength(3);
+    const fair=await runChat(e,[{role:'user',content:'What price would make this worth considering?'}]);
+    expect(fair.artifacts[0].facts.some(f=>f.label==='All-win fair odds')).toBe(true);
+    const current=await runChat(e,[{role:'user',content:'Analyze my slip'},{role:'user',content:'Which leg adds risk?'}]);
+    expect(current.artifacts[0].legs).toHaveLength(1);
+  });
+  it('propagates provider timeout, and cancellation prevents provider calls',async()=>{
+    vi.stubEnv('ANTHROPIC_API_KEY','fixture');fx.create.mockRejectedValue(new Error('Provider timeout'));
+    try {await expect(runChat(env(),[{role:'user',content:'Help me inspect basketball'}])).rejects.toThrow('timeout');fx.create.mockClear();
+      const c=new AbortController();c.abort();await expect(runChat({...env(),signal:c.signal},[{role:'user',content:'Help me inspect basketball'}])).rejects.toThrow();expect(fx.create).not.toHaveBeenCalled();}
+    finally{vi.unstubAllEnvs();}
+  });
 });
 
 describe("request interpretation", () => {
@@ -190,10 +267,9 @@ describe("chat regression", () => {
       { role: "user", content: "Analyze my current slip. What is its joint probability and verified executable price?" },
     ]);
     expect(out.tools).toEqual(["my_slip"]);
-    expect(out.reply).toContain("Knicks Player 0");
-    expect(out.reply).toContain("Knicks Player 1");
-    expect(out.reply).toContain("10.00%");
-    expect(out.reply).toContain("No verified full-ticket sportsbook quote");
+    expect(out.artifacts[0].legs?.map(l=>l.player)).toEqual(['Knicks Player 0','Knicks Player 1']);
+    expect(out.artifacts[0].facts).toContainEqual({label:'Raw model all-win chance',value:'10.00%'});
+    expect(out.artifacts[0].assumptions.join(' ')).toContain('No verified full-ticket sportsbook price');
     expect(out.reply).not.toContain("backtests");
     expect(fx.create).not.toHaveBeenCalled();
   });
@@ -206,8 +282,11 @@ describe("chat regression", () => {
     const out = await runChat(env(), [{ role: "user", content }]);
     expect(out.reply).toContain(expected);
     if (!content.includes("Knicks game")) expect(out.reply).not.toContain("Opponent");
-    expect(out.reply).toContain("No valid sportsbook-quoted ticket");
-    expect(out.proposals).toEqual([]); expect(out.unverified).toEqual([]); expect(fx.create).not.toHaveBeenCalled();
+    expect(out.artifacts[0].assumptions.join(' ')).toContain('Actual sportsbook payout is unverified');
+    expect(out.proposals.length).toBeGreaterThan(0);
+    expect(out.proposals[0].legs).toHaveLength(4);
+    expect(out.proposals[0].legs.every(l=>l.researchOnly&&l.book===null&&l.price===null)).toBe(true);
+    expect(out.unverified).toEqual([]); expect(fx.create).not.toHaveBeenCalled();
   });
   it("suppresses unsupported numerical model answers even when the user supplies the same number", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "fixture");
