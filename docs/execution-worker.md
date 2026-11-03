@@ -177,6 +177,22 @@ reconciliation. Transport failures preserve reservations across restarts. No pai
 provider request is retried. Actual costs are reconciled using the existing
 refresh accounting format; there is no duplicate transaction storage system.
 
+Model fitting/simulation can outlast the quota header's 60-second window. Before
+the next authorized paid request, the daily client may make **one additional
+free `/v4/sports` quota-only GET per run**, at most three per authorized day.
+This is the approved current-quota check using the existing API account; it does
+not activate material monitoring. The [provider documents this endpoint as free
+and returning quota headers](https://the-odds-api.com/liveapi/guides/v4/#get-sports).
+It occurs only for previously complete headers that have become stale. Missing,
+malformed, contradictory, failed or subsequently stale quota still blocks paid
+work. The original event cache, bookmaker quoted_at and prior odds response receipt
+are preserved. The quota response has its own actual receipt and raw archive.
+No additional paid price request, paid retry or ESPN poll is introduced.
+Any failed quota-only response locks that client against further paid work even
+if HTTP/error parsing already received fresh headers. A reported nonzero charge
+on this documented free endpoint remains visible in actual usage and durably
+halts the shared daily accounting for operator reconciliation.
+
 The independently disabled paid-refresh worker retains its separate approval
 requirements. This pilot adds no permitted paid request cadence.
 

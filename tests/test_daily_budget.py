@@ -68,3 +68,83 @@ def test_transport_failure_keeps_reservation_and_blocks_same_request(tmp_path,mo
     assert ledger.reserved==2
     with pytest.raises(BudgetExceeded,match='no retry'): api.game_odds()
     assert len(calls)==1
+
+
+def slow_model_client(tmp_path, monkeypatch, *, quota_response='valid'):
+    at=[pd.Timestamp(DUE)]
+    monkeypatch.setattr(pd.Timestamp,'now',lambda **kw:at[0])
+    api=OddsAPI(api_key='fixture',cache_dir=tmp_path/'cache',archive_dir=tmp_path/'raw')
+    ledger=LocalLedger(tmp_path/'ledger',300,scope='daily-odds-v1')
+    api.daily_budget=DailyBudget(ledger,DUE)
+    seen=[];used=[0]
+    old='2026-11-04T15:40:00Z'
+    quote={'id':'g','bookmakers':[{'key':'book','markets':[{'key':'h2h','last_update':old,
+            'outcomes':[{'name':'Home','price':-110}]}]}]}
+    def handler(req):
+        path=req.url.path;seen.append(path)
+        free=path.endswith('/events') or path=='/v4/sports'
+        cost=0 if free else len(req.url.params['markets'].split(','))
+        used[0]+=cost
+        headers={'x-requests-remaining':str(20000-used[0]),'x-requests-used':str(used[0]),'x-requests-last':str(cost)}
+        if path=='/v4/sports':
+            if quota_response=='missing': headers.pop('x-requests-used')
+            if quota_response=='contradictory': headers['x-requests-remaining']='20000';headers['x-requests-used']='0'
+            if quota_response=='transport': raise httpx.ReadTimeout('fixture')
+            if quota_response=='http': return httpx.Response(500,json={'error':'fixture'},headers=headers)
+            if quota_response=='json': return httpx.Response(200,content=b'{broken',headers=headers)
+            if quota_response=='charged': headers['x-requests-last']='1';headers['x-requests-used']='3';headers['x-requests-remaining']='19997'
+        body=[{'id':'g'}] if path.endswith('/events') else [{'key':'basketball_nba'}] if path=='/v4/sports' else [quote]
+        return httpx.Response(200,json=body,headers=headers)
+    api.client=httpx.Client(transport=httpx.MockTransport(handler))
+    events=api.events();initial=api.game_odds()
+    at[0]+=pd.Timedelta(minutes=2) # representative model fit/simulation delay
+    return api,ledger,at,seen,events,initial
+
+
+@pytest.mark.parametrize('explicit_quota_check',[False,True])
+def test_two_minute_compute_gets_one_free_quota_read_without_refreshing_source_quote(tmp_path,monkeypatch,explicit_quota_check):
+    from hoopsedge.data.oddsapi import flatten
+    api,ledger,at,seen,events,initial=slow_model_client(tmp_path,monkeypatch)
+    original_receipt=api.last_received_at
+    if explicit_quota_check:
+        api._refresh_daily_quota_if_stale()
+        assert api.last_received_at==original_receipt
+    assert flatten(initial).iloc[0]['last_update']=='2026-11-04T15:40:00Z'
+    props=api.event_odds('g',['player_points'])
+    assert api.events() is events
+    assert api.quota.observed_at==at[0].isoformat()
+    assert flatten(props).iloc[0]['last_update']=='2026-11-04T15:40:00Z'
+    assert seen==['/v4/sports/basketball_nba/events','/v4/sports/basketball_nba/odds','/v4/sports','/v4/sports/basketball_nba/events/g/odds']
+    assert ledger.reserved==3 and api.spent==3
+    at[0]+=pd.Timedelta(minutes=2)
+    with pytest.raises(BudgetExceeded,match='already used'): api.event_odds('other',['player_points'])
+    assert len(seen)==4 # no second quota read and no further paid call
+
+
+@pytest.mark.parametrize('failure',['missing','contradictory','transport','http','json'])
+def test_postcompute_quota_failure_never_sends_paid_request(tmp_path,monkeypatch,failure):
+    api,ledger,at,seen,events,initial=slow_model_client(tmp_path,monkeypatch,quota_response=failure)
+    original_receipt=api.last_received_at
+    with pytest.raises((RuntimeError,ValueError)): api.event_odds('g',['player_points'])
+    assert seen[-1]=='/v4/sports' and len(seen)==3
+    assert ledger.reserved==2 and api.last_received_at==original_receipt
+    assert api.events() is events
+    with pytest.raises((RuntimeError,ValueError)): api.event_odds('g',['player_points'])
+    assert len(seen)==3 # even fresh headers from an unsuccessful request cannot bypass failure
+
+
+def test_unexpected_free_endpoint_charge_is_visible_and_durably_halts(tmp_path,monkeypatch):
+    api,ledger,at,seen,_,_=slow_model_client(tmp_path,monkeypatch,quota_response='charged')
+    with pytest.raises(BudgetExceeded,match='nonzero'): api.event_odds('g',['player_points'])
+    assert api.spent==3 and len(seen)==3
+    with pytest.raises(BudgetExceeded,match='blocked'): api.event_odds('g',['player_points'])
+    restarted=DailyBudget(LocalLedger(tmp_path/'ledger',300,scope='daily-odds-v1'),DUE)
+    with pytest.raises(BudgetExceeded,match='reconciliation'): restarted.reserve('new',1,api.quota.__dict__,at[0].isoformat())
+    assert len(seen)==3
+
+
+def test_malformed_stale_quota_cannot_trigger_free_repair(tmp_path,monkeypatch):
+    api,ledger,at,seen,_,_=slow_model_client(tmp_path,monkeypatch)
+    api.quota.used=None
+    with pytest.raises(BudgetExceeded,match='Missing'): api.event_odds('g',['player_points'])
+    assert len(seen)==2 and ledger.reserved==2

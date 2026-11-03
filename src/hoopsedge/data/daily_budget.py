@@ -61,3 +61,11 @@ class DailyBudget:
         state = self.ledger.mutate_refresh(lambda s: reconcile(s, key, quota, now))
         if state.get('halted'):
             raise BudgetExceeded('Daily provider quota reconciliation failed; reservation retained')
+
+    def halt(self, reason, quota):
+        def change(state):
+            state.setdefault('schema', 'refresh-budget-v1')
+            state.setdefault('attempts', {})
+            state['halted'] = reason
+            state['quota_failure'] = dict(quota)
+        return self.ledger.mutate_refresh(change)

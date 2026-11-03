@@ -108,6 +108,8 @@ class OddsAPI:
         self.client = httpx.Client(timeout=30)
         self._events: list[dict] | None = None
         self.last_received_at: str | None = None
+        self._daily_quota_rechecked = False
+        self._daily_quota_failed = False
         self.daily_budget = None
         if os.environ.get('HOOPSEDGE_EXECUTION_SLOT'):
             from .daily_budget import DailyBudget, SCOPE
@@ -116,6 +118,51 @@ class OddsAPI:
                 'data-odds-snapshots', 300, scope=SCOPE), os.environ['HOOPSEDGE_EXECUTION_SLOT'])
             self.max_credits = min(self.max_credits, 100)
             self.floor = max(self.floor, 4000)
+
+    def _refresh_daily_quota_if_stale(self):
+        """One free quota-only read after model computation; never a paid retry.
+
+        /sports carries quota headers at zero credit cost. It changes neither the
+        cached event list nor bookmaker source timestamps. Missing/malformed or
+        contradictory quota is not repaired by fetching again.
+        """
+        if not self.daily_budget:
+            return
+        from .refresh_budget import quota_value
+        from .credit_ledger import BudgetExceeded
+        if self._daily_quota_failed:
+            raise BudgetExceeded('Daily quota recheck failed; further paid requests are blocked')
+        observed = pd.to_datetime(self.quota.observed_at, utc=True, errors='coerce')
+        now = pd.Timestamp.now(tz='UTC')
+        if pd.isna(observed) or (now-observed).total_seconds() <= 60:
+            return  # reserve() rejects missing, future or malformed fields
+        # Validate the original header shape before allowing a stale-only recheck.
+        quota_value(self.quota.__dict__, observed)
+        if self._daily_quota_rechecked:
+            raise BudgetExceeded('Daily quota recheck already used; stale quota blocks further paid requests')
+        self._daily_quota_rechecked = True  # failures are never automatically retried
+        receipt, quota_before = self.last_received_at, self.quota
+        try:
+            self._get('/sports', {})
+            quota_value(self.quota.__dict__, pd.Timestamp.now(tz='UTC'))
+            if self.quota.last_cost != 0:
+                self._daily_quota_failed = True
+                self.daily_budget.halt('Unexpected charge on documented free quota endpoint', self.quota.__dict__)
+                raise BudgetExceeded('Unexpected nonzero quota-check cost; daily accounting halted')
+        except Exception:
+            # HTTP/JSON failures can still carry a reported charge. Preserve that
+            # evidence and stop the shared budget, not just this client instance.
+            if (not self._daily_quota_failed and self.quota is not quota_before and
+                type(self.quota.last_cost) is int and self.quota.last_cost > 0):
+                self._daily_quota_failed = True
+                self.daily_budget.halt('Unexpected charge on failed free quota endpoint', self.quota.__dict__)
+            self._daily_quota_failed = True
+            raise
+        finally:
+            # A quota-only response must not retimestamp an earlier odds result
+            # even if the response failed after returning fresh quota headers.
+            # Unexpected reported costs remain visible in spent and halt work.
+            self.last_received_at = receipt
 
     def _get(self, path: str, params: dict, cache_key: str | None = None, ttl: int | None = None) -> object:
         ttl = self.ttl if ttl is None else ttl
@@ -127,6 +174,8 @@ class OddsAPI:
         cost_bound = len(params["markets"].split(",")) * units if "markets" in params else 0
         if self.reserved + cost_bound > self.max_credits:
             raise RuntimeError("The Odds API live request credit cap would be exceeded")
+        if cost_bound:
+            self._refresh_daily_quota_if_stale()
         if cost_bound and (self.quota.remaining is None or self.quota.remaining - cost_bound < self.floor):
             raise RuntimeError("The Odds API quota is unknown or the live reserve would be breached")
         self.reserved += cost_bound  # a timeout may still be charged; never retry it automatically
