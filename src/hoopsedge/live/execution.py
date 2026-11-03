@@ -43,7 +43,11 @@ def authorize(config, scheduled_for, origin, host, now):
     if at < due: raise ValueError('Cannot execute a future decision slot')
     if origin == 'github-schedule': return identity
     a = config.get('activation') or {}
-    if (not a.get('approved_by') or not a.get('reference') or a.get('host') != host or
+    if a.get('user'):
+        import getpass
+        if getpass.getuser().casefold() != a['user'].casefold():
+            raise ValueError('Replacement execution principal differs from approval')
+    if (not a.get('approved_by') or not a.get('reference') or a.get('host', '').casefold() != host.casefold() or
         scheduled_for not in a.get('scheduled_slots', []) or not a.get('source_permission_reference') or
         not timestamp(a['start']) <= at < timestamp(a['end'])):
         raise ValueError('Replacement execution disabled: exact host, slots and source permission approval required')

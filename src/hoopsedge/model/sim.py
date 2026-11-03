@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .exposure import EXPOSURE_VERSION, allocate_minutes, validate_minutes
+
 COMPONENTS = ["fg2m", "fg3m", "ftm", "oreb", "dreb", "ast", "stl", "blk", "tov"]
 SCORING = [0, 1, 2]
 PTS_W = np.array([2.0, 3.0, 1.0])
@@ -47,6 +49,7 @@ class SimParams:
     # minutes residuals correlate about +0.40; independent draws gave +0.15).
     min_shared_sd: float = 0.0          # minutes, for a 35-minute player
     min_shared_center: float = 23.0     # predicted minutes with no loading on the factor
+    exposure_version: str = EXPOSURE_VERSION
 
 
 @dataclass
@@ -60,6 +63,8 @@ class TeamInput:
     blow_slope: np.ndarray              # minutes per point of |margin| deviation
     psi: np.ndarray                     # (n_players, 9) per-minute rates
     starter: np.ndarray | None = None
+    active: np.ndarray | None = None   # explicit scenario mask; None means supplied roster is active
+    minute_caps: np.ndarray | None = None  # optional absolute full-game restriction, including OT
 
 
 @dataclass
@@ -140,20 +145,30 @@ def _team_minutes(ti: TeamInput, abs_dev: np.ndarray, ot: np.ndarray, rng: np.ra
         k = np.sqrt(np.clip(1.0 - (shared_sd * load) ** 2 / v, 0.25, 1.0))
         resid = mu + (resid - mu) * k[None, :] + shared
     m = ti.min_pred[None, :] + ti.blow_slope[None, :] * abs_dev[:, None] + resid
-    m = np.clip(m, 0.0, None)
     budget = 240.0 + 25.0 * ot
-    cap = 48.0 + 5.0 * ot
-    for _ in range(4):
-        tot = m.sum(axis=1)
-        m = m * (budget / np.maximum(tot, 1e-6))[:, None]
-        m = np.minimum(m, cap[:, None])
-    return m
+    cap = np.broadcast_to((48.0 + 5.0 * ot)[:, None], m.shape).copy()
+    restriction = getattr(ti, "minute_caps", None)
+    if restriction is not None:
+        restriction = np.asarray(restriction, dtype=float)
+        if restriction.shape != (m.shape[1],) or not np.isfinite(restriction).all() or (restriction < 0).any():
+            raise ValueError("Invalid full-game player minute restrictions")
+        cap = np.minimum(cap, restriction)
+    # Reconcile after all residual, shared-rotation, blowout and overtime effects.
+    return allocate_minutes(m, budget, cap, getattr(ti, "active", None))
 
 
-def _allocate(rng: np.random.Generator, totals: np.ndarray, weights: np.ndarray, alpha: float) -> np.ndarray:
+def _allocate(rng: np.random.Generator, totals: np.ndarray, weights: np.ndarray, alpha: float,
+              exposure: np.ndarray | None = None) -> np.ndarray:
     """Dirichlet-multinomial split. totals (S,), weights (S, P) -> counts (S, P)."""
     w = np.maximum(weights, 0.0)
     ws = w.sum(axis=1, keepdims=True)
+    if exposure is not None:
+        # A zero rate is not evidence that inactive players can receive counts.
+        # Use known playing-time support if every component weight is zero.
+        w = np.where(ws > 0, w, exposure)
+        ws = w.sum(axis=1, keepdims=True)
+        if (ws <= 0).any():
+            raise ValueError("No feasible exposure support for player allocation")
     base = np.where(ws > 0, w / np.maximum(ws, 1e-12), 1.0 / w.shape[1])
     g = rng.gamma(np.maximum(alpha * base, 1e-8))
     g = np.where(base > 0, g, 0.0)
@@ -163,6 +178,10 @@ def _allocate(rng: np.random.Generator, totals: np.ndarray, weights: np.ndarray,
 
 
 def simulate(gi: GameInput, params: SimParams, n_sims: int, rng: np.random.Generator) -> SimResult:
+    # Old pickles may resolve a new dataclass class default through getattr;
+    # require an explicitly recorded version instead of silently changing replay.
+    if vars(params).get("exposure_version") != EXPOSURE_VERSION:
+        raise ValueError("Simulator exposure version differs; replay historical artifacts with their archived code commit")
     S = n_sims
     # 1. possessions
     poss = np.maximum(gi.pace_mu + params.pace_sd * rng.standard_normal(S), 70.0)
@@ -232,7 +251,7 @@ def simulate(gi: GameInput, params: SimParams, n_sims: int, rng: np.random.Gener
         for j, comp in enumerate(COMPONENTS):
             k = params.kappa.get(comp, 1.0)
             w = mins * (ti.psi[None, :, j] ** k)
-            pc[:, :, j] = _allocate(rng, C[:, t, j], w, params.alpha.get(comp, 30.0))
+            pc[:, :, j] = _allocate(rng, C[:, t, j], w, params.alpha.get(comp, 30.0), mins)
         out.append(pc)
 
     res = SimResult(game_id=gi.game_id, home_id=gi.home.team_id, away_id=gi.away.team_id,
@@ -242,4 +261,11 @@ def simulate(gi: GameInput, params: SimParams, n_sims: int, rng: np.random.Gener
     res.player_team = np.r_[np.zeros(len(gi.home.player_ids), dtype=int), np.ones(len(gi.away.player_ids), dtype=int)]
     res.minutes = np.concatenate([m_h, m_a], axis=1)
     res.pcounts = np.concatenate(out, axis=1)
+    for ti, mins in ((gi.home, m_h), (gi.away, m_a)):
+        cap = np.broadcast_to((48.0 + 5.0 * ot)[:, None], mins.shape).copy()
+        if getattr(ti, "minute_caps", None) is not None:
+            cap = np.minimum(cap, ti.minute_caps)
+        if getattr(ti, "active", None) is not None:
+            cap = np.where(ti.active, cap, 0.0)
+        validate_minutes(mins, 240.0 + 25.0 * ot, cap)
     return res

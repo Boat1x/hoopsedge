@@ -10,6 +10,7 @@ import pandas as pd
 from .minutes import MinutesModel
 from .ratings import COMPONENTS, Ratings, Z_DEF, Z_OFF
 from .sim import GameInput, PTS_W, SCORING, TeamInput
+from .exposure import allocate_minutes
 
 LINEUP_ELASTICITY = 0.6   # how strongly the dressed lineup's rates move team component rates
 LINEUP_CLIP = (0.75, 1.3)
@@ -80,20 +81,9 @@ def build_team_input(team_id: str, rows: pd.DataFrame, min_pred: np.ndarray, mea
                      starter=rows["started_last"].fillna(0).to_numpy() if "started_last" in rows else None)
 
 
-def scale_minutes(pred: np.ndarray, budget: float = 240.0) -> np.ndarray:
+def scale_minutes(pred: np.ndarray, budget: float = 240.0, caps=44.0, active=None) -> np.ndarray:
     pred = np.clip(np.asarray(pred, dtype=float), 0.0, 44.0)
-    s = pred.sum()
-    if s <= 0:
-        return np.full_like(pred, budget / max(len(pred), 1))
-    out = pred * budget / s
-    for _ in range(3):  # keep anyone from being projected over 44
-        over = out > 44.0
-        if not over.any():
-            break
-        excess = (out[over] - 44.0).sum()
-        out[over] = 44.0
-        out[~over] += excess * out[~over] / max(out[~over].sum(), 1e-6)
-    return out
+    return allocate_minutes(pred, budget, caps, active)
 
 
 def _apply_adjust(R: Ratings, mh: TeamMeans, ma: TeamMeans, adj: ProjectionAdjust) -> None:

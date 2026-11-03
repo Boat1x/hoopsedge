@@ -49,6 +49,10 @@ def test_replacement_requires_named_host_permission_and_existing_slot():
        'start':'2026-11-04T00:00:00Z','end':'2026-11-05T00:00:00Z'}}
     assert authorize(a,DUE,'host','JACOB',DUE)['slate']=='2026-11-04'
     with pytest.raises(ValueError): authorize(a,DUE,'host','OTHER',DUE)
+    assert authorize(a,DUE,'host','Jacob',DUE)['slate']=='2026-11-04'
+    with pytest.raises(ValueError): authorize(a,DUE,'host','JACOB','2026-11-05T00:00:00Z')
+    a['activation']['user']='not-the-logged-on-user'
+    with pytest.raises(ValueError,match='principal'): authorize(a,DUE,'host','JACOB',DUE)
 
 
 def runner(tmp_path, monkeypatch):

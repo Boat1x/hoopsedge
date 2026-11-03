@@ -60,6 +60,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm run test:browser -- --shard=${{ matrix.shard }}/4
+      - name: Verify bounded host clock fixtures without network access
+        if: matrix.shard == 1
+        run: powershell.exe -NoProfile -File ../scripts/test_pilot_clock.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -19,7 +19,7 @@ OPTIONAL = {
     "live_transactions": "unsupported: projected membership comes from the verified processed box-score history",
 }
 RECIPE_FILES = ("model/features.py", "model/minutes.py", "model/project.py", "model/ratings.py",
-                "model/sim.py", "backtest/calibration.py", "live/slate.py", "live/material.py", "live/records.py")
+                "model/sim.py", "model/exposure.py", "backtest/calibration.py", "live/slate.py", "live/material.py", "live/records.py")
 
 
 def recipe() -> dict:
