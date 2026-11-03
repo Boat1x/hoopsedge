@@ -30,6 +30,19 @@ function payload(): Payload {
 const date = () => payload().slate.slate_date;
 
 export const demo = {
+  schedule(day: string): import("./schedule").ScheduleDay | null {
+    const file = join(FIX, "schedules.json");
+    if (process.env.HOOPSEDGE_DATE_FIXTURE === "1" && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"))[day] ?? null;
+    if (day !== date()) return null;
+    return { sport: "nba", schedule_date: day, status: "verified", coverage: "complete", source: "Labeled local fixture", source_at: null, received_at: null, source_hash: null,
+      games: this.games().map(g => ({ game_id: g.game_id, start_utc: g.start_utc ?? "", home_abbr: g.home_abbr, away_abbr: g.away_abbr, home_name: g.home_name, away_name: g.away_name, status: "fixture" })) };
+  },
+  nextGameDay(day: string): string | null {
+    const file = join(FIX, "schedules.json");
+    if (process.env.HOOPSEDGE_DATE_FIXTURE !== "1" || !existsSync(file)) return null;
+    const rows = JSON.parse(readFileSync(file, "utf8"));
+    return Object.keys(rows).sort().find(d => d > day && rows[d].status === "verified" && rows[d].games.length) ?? null;
+  },
   viewer(): Viewer {
     return {
       userId: "00000000-0000-4000-8000-000000000001",

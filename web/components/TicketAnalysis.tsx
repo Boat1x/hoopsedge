@@ -41,7 +41,7 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
     setBusy(true); setMessage(""); setVerification(null);
     const submitted = identity;
     try {
-      const response = await fetch("/api/ticket-quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ book, legs: s.legs, run: s.packRun }) });
+      const response = await fetch("/api/ticket-quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: s.date, book, legs: s.legs, run: s.packRun }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Verification could not be completed.");
       setVerification({ ...result.execution, identity: submitted });

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { DatedLink as Link } from "./SlateDate";
 import { usePathname } from "next/navigation";
 
 const ITEMS: { href: string; label: string; wide?: string; icon: () => React.JSX.Element }[] = [

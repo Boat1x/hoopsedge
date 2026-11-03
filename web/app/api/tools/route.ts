@@ -1,15 +1,16 @@
+import { selectedDate } from "@/lib/slateDate";
 import { predictionRun } from "@/lib/analysis";
 import { buildParlays, findLines, listGames, mySlip, priceParlayTool, ToolState } from "@/lib/assistant/tools";
-import { getLatestSlate } from "@/lib/data";
+import { getSlate } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // Demo-mode only: run one of the chat's tools directly, to test them without a model.
 
 export async function POST(req: Request) {
   if (!DEMO) return Response.json({ error: "not found" }, { status: 404 });
-  const slate = await getLatestSlate();
+  const { name, input, slip, date } = await req.json();
+  const slate = await getSlate(selectedDate(date).date);
   if (!slate) return Response.json({ error: "no slate" }, { status: 404 });
-  const { name, input, slip } = await req.json();
   const st = new ToolState({ date: slate.slate_date, weights: slate.blend_weights ?? {}, minEdge: slate.min_edge, slip: slip ?? [] });
   try {
     const out =

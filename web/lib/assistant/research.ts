@@ -2,6 +2,7 @@ import "server-only";
 import { getProjections } from "../data";
 import { gameTakeaway } from "../analysis";
 import { isPriceable } from "../board";
+import { materialReason } from "../material";
 import { american, pct } from "../format";
 import { legLabel, STATS, type Leg } from "../legs";
 import { eligibleOffer, pickAtOffer } from "../market";
@@ -54,6 +55,11 @@ function artifact(
     title,
     date: st.env.date,
     modelRun: st.env.packRun ?? null,
+    modelVersion: st.env.modelVersion ?? null,
+    inputVerification: gameIds.map((id) => {
+      const check = st.env.materialByGame?.[id];
+      return `${id}: ${st.env.invalidated?.[id] ?? materialReason(check, st.now)}. Checked ${check?.checked_at ?? "unavailable"}; valid until ${check?.valid_until ?? "unavailable"}.`;
+    }),
     quoteSnapshot: st.env.quoteSnapshotId ?? null,
     calculatedAt: new Date(st.now).toISOString(),
     source: "Saved application data",
@@ -190,9 +196,25 @@ export async function buildResearch(
       );
     return card;
   });
+  let unavailable = "";
+  if (!cards.length) {
+    const relevant = (await st.allGames()).filter(g =>
+      (!ctx.team || sameTeam(g.home_abbr, ctx.team) || sameTeam(g.away_abbr, ctx.team)) &&
+      (!ctx.opponent || sameTeam(g.home_abbr, ctx.opponent) || sameTeam(g.away_abbr, ctx.opponent)) &&
+      (ctx.team || !st.env.selectedGameId || g.game_id === st.env.selectedGameId));
+    const open = relevant.filter(g => isPriceable(g, st.now));
+    if (!relevant.length) unavailable = "No game matches this scope in the saved slate.";
+    else if (!open.length) unavailable = relevant.some(g => !Number.isFinite(Date.parse(g.start_utc ?? "")))
+      ? "Verified pregame start times are unavailable for part of this scope; no matching game can be verified open for pricing. Recorded game analysis remains available."
+      : "All matching games have reached the two-minute pre-tip cutoff or started. Changing the bookmaker or leg count cannot reopen them. Recorded game and player analysis remains available.";
+    else if (open.every(g => st.env.invalidated?.[g.game_id])) unavailable =
+      `Material inputs changed for the matching games: ${[...new Set(open.map(g => st.env.invalidated![g.game_id]))].join("; ")}. Compatible predictions must be recomputed. Recorded game projections remain available.`;
+    else if (open.every(g => st.missing.has(g.game_id))) unavailable =
+      "Compatible simulation packs are unavailable for the matching games. Recorded game projections remain available; no partial ticket was calculated.";
+  }
   const reply = cards.length
     ? `Here ${cards.length === 1 ? "is a candidate" : "are candidates"} matching your constraints, ${st.env.activeCandidate?.length ? "preserving compatible legs from the active candidate first, then ranked" : "ranked"} by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.`
-    : `No candidate matches these constraints in the saved ${st.env.date} slate${ctx.book ? ` at ${ctx.book}` : ""}. ${out.eligible_markets} eligible markets remain after applying your filters. Try fewer legs or another available bookmaker.`;
+    : `No candidate matches these constraints in the saved ${st.env.date} slate${ctx.book ? ` at ${ctx.book}` : ""}. ${out.eligible_markets} eligible markets remain after applying your filters. ${unavailable || "Try fewer legs or another available bookmaker."}`;
   const scope = ctx.team
     ? `${teamName(ctx.team)} ${ctx.scope === "game" ? "game: both teams" : "players only"}. `
     : "";

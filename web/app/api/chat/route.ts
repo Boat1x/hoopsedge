@@ -1,7 +1,12 @@
+import { chatDate } from "@/lib/assistant/date";
+import { validDate } from "@/lib/slateDate";
+import { getSchedule } from "@/lib/scheduleData";
+import { scheduleMessage } from "@/lib/schedule";
 import { createHash } from "node:crypto";
 import { changedGames } from "@/lib/material";
 import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { runChat } from "@/lib/assistant/agent";
+import { standaloneResearch } from "@/lib/assistant/education";
 import {
   conversations,
   saveConversation,
@@ -13,6 +18,7 @@ import {
   assertSnapshot,
   getGames,
   getLatestSlate,
+  getSlate,
   getViewer,
 } from "@/lib/data";
 import type { SlipLeg } from "@/lib/slip";
@@ -63,6 +69,7 @@ export async function POST(req: Request) {
     );
   }
   if (
+    (body.date != null && !validDate(body.date)) ||
     !uuid(body.requestId) ||
     !uuid(body.conversationId) ||
     typeof body.question !== "string" ||
@@ -139,15 +146,27 @@ export async function POST(req: Request) {
       throw new Error(
         "This conversation reached its history limit. Start a new conversation.",
       );
-    const slate = await getLatestSlate();
-    if (!slate) {
+    // Concepts and user-supplied arithmetic have no market identity to refresh.
+    // Keep ownership, admission and revision checks above, without borrowing any
+    // probability or price from an old card or the current slip.
+    const educational = standaloneResearch(question);
+    const priorDate = [...(old?.messages ?? [])].reverse().find(m => m.selectedDate)?.selectedDate;
+    let date = chatDate(question, body.date, body.explicitDate === true, priorDate);
+    // Latest is an explicit research request only, never a Today fallback.
+    const latest = !educational && !body.explicitDate && !/\b\d{4}-\d{2}-\d{2}\b/.test(question) && /\b(latest available|saved|recorded) slate\b/i.test(question) && !/\b(today|tonight)\b/i.test(question) ? await getLatestSlate() : null;
+    if (latest) date = latest.slate_date;
+    const slate = educational ? null : latest ?? await getSlate(date);
+    const schedule = !educational && !slate ? await getSchedule(date) : null;
+    if (educational || !slate) {
       const out = {
+        ...(educational ?? {
         reply:
-          "No saved slate is available yet. Game and player analysis will appear when application data is published.",
+          `Analysis date: ${date} (America/New_York). ${schedule ? scheduleMessage(schedule) : "Schedule unavailable"}.${schedule?.games.length ? " Scheduled: " + schedule.games.map(g => `${g.away_abbr} at ${g.home_abbr}`).join(", ") + "." : ""} Analysis not published yet. Current odds unavailable. No other day’s forecasts were substituted. You can still ask about fair odds, expected value, correlation or an explicitly hypothetical calculation, or request recorded analysis for an explicit date.`,
         artifacts: [],
         proposals: [],
         tools: [],
         unverified: [],
+        }),
         revision: Number(body.revision) + 1,
         requestId,
       };
@@ -161,7 +180,7 @@ export async function POST(req: Request) {
           updated_at: new Date().toISOString(),
           messages: [
             ...(old?.messages ?? []),
-            { role: "user", content: question },
+            { role: "user", content: question, selectedDate: date },
             { role: "assistant", content: out.reply, artifacts: [] },
           ],
         },
@@ -180,9 +199,10 @@ export async function POST(req: Request) {
       )
     )
       throw new Error("The selected game is not in the available slate.");
+    if (slip.length && body.slipDate && body.slipDate !== date && /\b(my|current|this) (slip|ticket)\b|\b(add|replace)\b.*slip/i.test(question)) throw new Error(`Your retained slip is dated ${body.slipDate}; selected analysis is ${date}. Open its original date or explicitly start a new slip.`);
     const history = [
-      ...(old?.messages ?? []).map(({ role, content }) => ({ role, content })),
-      { role: "user" as const, content: question },
+      ...(old?.messages ?? []).map(({ role, content, selectedDate }) => ({ role, content, selectedDate })),
+      { role: "user" as const, content: question, selectedDate: date },
     ];
     const priorCards = [...(old?.messages ?? [])]
       .reverse()
@@ -233,6 +253,8 @@ export async function POST(req: Request) {
         slip: slip as SlipLeg[],
         pricesAt: slate.meta?.prices_at ?? slate.run_at,
         packRun: predictionRun(slate),
+        modelVersion: slate.model_version,
+        materialByGame: slate.meta?.material_by_game,
         quoteSnapshotId: quoteSnapshot(slate),
         invalidated: changedGames(slate),
         signal,
@@ -253,7 +275,7 @@ export async function POST(req: Request) {
       updated_at: new Date().toISOString(),
       messages: [
         ...(old?.messages ?? []),
-        { role: "user" as const, content: question, selectedGameId },
+        { role: "user" as const, content: question, selectedGameId, selectedDate: date },
         {
           role: "assistant" as const,
           content: out.reply,

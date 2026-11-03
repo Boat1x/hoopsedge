@@ -1,0 +1,201 @@
+{
+  "2026-11-02": {
+    "sport": "nba",
+    "schedule_date": "2026-11-02",
+    "status": "verified",
+    "coverage": "complete",
+    "games": [
+      {
+        "game_id": "401909907",
+        "start_utc": "2026-11-03T00:00Z",
+        "home_abbr": "CLE",
+        "away_abbr": "OKC",
+        "home_name": "Cleveland Cavaliers",
+        "away_name": "Oklahoma City Thunder",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909908",
+        "start_utc": "2026-11-03T00:30Z",
+        "home_abbr": "CHA",
+        "away_abbr": "DET",
+        "home_name": "Charlotte Hornets",
+        "away_name": "Detroit Pistons",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909910",
+        "start_utc": "2026-11-03T00:30Z",
+        "home_abbr": "NY",
+        "away_abbr": "BKN",
+        "home_name": "New York Knicks",
+        "away_name": "Brooklyn Nets",
+        "status": "Scheduled"
+      }
+    ],
+    "source": "LABELED OFFLINE FIXTURE from saved season snapshot",
+    "source_at": null,
+    "received_at": null,
+    "source_hash": "6c4a7130d844c2b0f4c1bbeb5e74b43a6d873b069d4578873b5a3a86697e38ec"
+  },
+  "2026-11-03": {
+    "sport": "nba",
+    "schedule_date": "2026-11-03",
+    "status": "verified",
+    "coverage": "complete",
+    "games": [],
+    "source": "LABELED OFFLINE FIXTURE from saved season snapshot",
+    "source_at": null,
+    "received_at": null,
+    "source_hash": "6c4a7130d844c2b0f4c1bbeb5e74b43a6d873b069d4578873b5a3a86697e38ec"
+  },
+  "2026-11-04": {
+    "sport": "nba",
+    "schedule_date": "2026-11-04",
+    "status": "verified",
+    "coverage": "complete",
+    "games": [
+      {
+        "game_id": "401909922",
+        "start_utc": "2026-11-05T00:00Z",
+        "home_abbr": "DET",
+        "away_abbr": "PHI",
+        "home_name": "Detroit Pistons",
+        "away_name": "Philadelphia 76ers",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909923",
+        "start_utc": "2026-11-05T00:00Z",
+        "home_abbr": "WSH",
+        "away_abbr": "ATL",
+        "home_name": "Washington Wizards",
+        "away_name": "Atlanta Hawks",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909924",
+        "start_utc": "2026-11-05T00:30Z",
+        "home_abbr": "BOS",
+        "away_abbr": "MIL",
+        "home_name": "Boston Celtics",
+        "away_name": "Milwaukee Bucks",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909925",
+        "start_utc": "2026-11-05T00:30Z",
+        "home_abbr": "BKN",
+        "away_abbr": "CHA",
+        "home_name": "Brooklyn Nets",
+        "away_name": "Charlotte Hornets",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909926",
+        "start_utc": "2026-11-05T00:30Z",
+        "home_abbr": "NY",
+        "away_abbr": "CHI",
+        "home_name": "New York Knicks",
+        "away_name": "Chicago Bulls",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909927",
+        "start_utc": "2026-11-05T01:00Z",
+        "home_abbr": "MEM",
+        "away_abbr": "IND",
+        "home_name": "Memphis Grizzlies",
+        "away_name": "Indiana Pacers",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909928",
+        "start_utc": "2026-11-05T01:00Z",
+        "home_abbr": "NO",
+        "away_abbr": "UTAH",
+        "home_name": "New Orleans Pelicans",
+        "away_name": "Utah Jazz",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909929",
+        "start_utc": "2026-11-05T01:00Z",
+        "home_abbr": "OKC",
+        "away_abbr": "CLE",
+        "home_name": "Oklahoma City Thunder",
+        "away_name": "Cleveland Cavaliers",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909930",
+        "start_utc": "2026-11-05T01:30Z",
+        "home_abbr": "HOU",
+        "away_abbr": "MIN",
+        "home_name": "Houston Rockets",
+        "away_name": "Minnesota Timberwolves",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909931",
+        "start_utc": "2026-11-05T02:00Z",
+        "home_abbr": "DEN",
+        "away_abbr": "TOR",
+        "home_name": "Denver Nuggets",
+        "away_name": "Toronto Raptors",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909932",
+        "start_utc": "2026-11-05T02:00Z",
+        "home_abbr": "PHX",
+        "away_abbr": "POR",
+        "home_name": "Phoenix Suns",
+        "away_name": "Portland Trail Blazers",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909933",
+        "start_utc": "2026-11-05T02:30Z",
+        "home_abbr": "SA",
+        "away_abbr": "DAL",
+        "home_name": "San Antonio Spurs",
+        "away_name": "Dallas Mavericks",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909934",
+        "start_utc": "2026-11-05T03:00Z",
+        "home_abbr": "SAC",
+        "away_abbr": "LAL",
+        "home_name": "Sacramento Kings",
+        "away_name": "Los Angeles Lakers",
+        "status": "Scheduled"
+      },
+      {
+        "game_id": "401909935",
+        "start_utc": "2026-11-05T03:30Z",
+        "home_abbr": "LAC",
+        "away_abbr": "MIA",
+        "home_name": "LA Clippers",
+        "away_name": "Miami Heat",
+        "status": "Scheduled"
+      }
+    ],
+    "source": "LABELED OFFLINE FIXTURE from saved season snapshot",
+    "source_at": null,
+    "received_at": null,
+    "source_hash": "6c4a7130d844c2b0f4c1bbeb5e74b43a6d873b069d4578873b5a3a86697e38ec"
+  },
+  "2026-11-05": {
+    "sport": "nba",
+    "schedule_date": "2026-11-05",
+    "status": "unavailable",
+    "coverage": "partial",
+    "games": [],
+    "source": "LABELED OFFLINE FIXTURE from saved season snapshot",
+    "source_at": null,
+    "received_at": null,
+    "source_hash": "6c4a7130d844c2b0f4c1bbeb5e74b43a6d873b069d4578873b5a3a86697e38ec"
+  }
+}

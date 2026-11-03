@@ -1,3 +1,4 @@
+import { easternDate, validDate } from "../slateDate";
 import { parseParlayIntent, type ParlayIntent } from "./intent";
 import { STATS } from "../legs";
 import { teamsInText } from "../teams";
@@ -10,13 +11,7 @@ export interface ConversationContext extends ParlayIntent {
   stats?: string[];
   removals: { query: string; preceding: string[] }[];
 }
-export const localDate = (now = Date.now()) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+export const localDate = easternDate;
 export function statInText(text: string): string | undefined {
   return (
     STATS.find((s) =>
@@ -35,7 +30,7 @@ export function statInText(text: string): string | undefined {
 }
 /** Reconstruct constraints from user turns only. Assistant prose is never authority. */
 export function conversationContext(
-  history: { role: string; content: string }[],
+  history: { role: string; content: string; selectedDate?: string }[],
 ): ConversationContext {
   let ctx: ConversationContext = {
     requested: false,
@@ -110,6 +105,7 @@ export function conversationContext(
     if (date) ctx.date = date[1];
     if (/\b(?:available|saved|recorded|current) slate\b/i.test(text))
       ctx.date = undefined;
+    if (validDate(turn.selectedDate)) ctx.date = turn.selectedDate;
     // A payout-only follow-up must preserve the original ticket constraints.
     if (/\$.*\$/.test(text) && !parsed.requested) {
       const money = parseParlayIntent(`build parlay ${text}`);

@@ -1,6 +1,7 @@
+import { selectedDate, validDate } from "@/lib/slateDate";
 import { changedGames } from "@/lib/material";
 import { ToolState } from "@/lib/assistant/tools";
-import { assertSnapshot, getLatestSlate, getViewer } from "@/lib/data";
+import { assertSnapshot, getSlate, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 import { priceSlip, type SlipLeg } from "@/lib/slip";
 import { validAnalysisLegs, verifySingleMarket, verifyTicket } from "@/lib/verifyTicket";
@@ -14,7 +15,8 @@ export async function POST(req: Request) {
     if (!body || typeof body.book !== "string" || !body.book.trim() || body.book.length > 100 || !validAnalysisLegs(body.legs)) {
       return Response.json({ error: "Choose a bookmaker and a complete supported ticket. Spreads and conflicting legs are excluded." }, { status: 400 });
     }
-    const slate = await getLatestSlate();
+    if (body.date != null && !validDate(body.date)) throw new Error("Invalid date");
+    const slate = await getSlate(selectedDate(body.date).date);
     if (!slate) return Response.json({ error: "No slate yet." }, { status: 404 });
     const run = predictionRun(slate);
     if (body.run !== run) return Response.json({ error: "The source run changed. Refresh the ticket before verification." }, { status: 409 });

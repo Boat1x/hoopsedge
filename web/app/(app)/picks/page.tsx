@@ -1,3 +1,5 @@
+import { DateNavigation } from "@/components/SlateDate";
+import { getDateContext } from "@/lib/dateContext";
 import Link from "next/link";
 
 import { AddPick, LoadParlay } from "@/components/AddToSlip";
@@ -5,7 +7,7 @@ import { HideIfStarted } from "@/components/HideIfStarted";
 import { NoGroup } from "@/components/NoGroup";
 
 import { openGameIds } from "@/lib/board";
-import { getGames, getLatestSlate, getParlays, getStraightPicks, getTopPicks, requireViewer } from "@/lib/data";
+import { getGames, getSlate, getParlays, getStraightPicks, getTopPicks, requireViewer } from "@/lib/data";
 import { american, money, pct, signedPct, slateDay, tipTime } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { STAKE_CAPS } from "@/lib/odds";
@@ -36,15 +38,9 @@ function teamPair(games: Map<string, Game>, gameId: string) {
 export default async function PicksPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const viewer = await requireViewer();
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
-  const slate = await getLatestSlate();
-  if (!slate) {
-    return (
-      <div className="empty">
-        <strong>No slate yet</strong>
-        <p>Picks show up after the model&rsquo;s morning run.</p>
-      </div>
-    );
-  }
+  const context = await getDateContext();
+  const slate = await getSlate(context.date);
+  if (!slate) return <><DateNavigation {...context}/><div className="empty"><strong>Analysis not published yet — {context.date}</strong><p>Current odds unavailable. <Link href={`/?d=${context.date}`}>View this day’s schedule</Link></p></div></>;
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
   const SHOWN = 150;
@@ -67,6 +63,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <DateNavigation {...context}/>
       <div className="page-head">
         <h1>{recommendationsEnabled(slate) ? "Today’s picks" : "Picks"}</h1>
         <p className="sub">NBA · {slateDay(slate.slate_date)}</p>
@@ -197,7 +194,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         </div>
         <nav className="chip-row" aria-label="Filter by market">
           {FILTERS.map((f) => (
-            <Link key={f.key} className="chip" href={f.key === "all" ? "/picks" : `/picks?m=${f.key}`} aria-current={f.key === filter.key ? "true" : undefined}>
+            <Link key={f.key} className="chip" href={`/picks?${context.explicit ? `d=${context.date}&` : ""}${f.key === "all" ? "" : `m=${f.key}`}`} aria-current={f.key === filter.key ? "true" : undefined}>
               {f.label}
             </Link>
           ))}

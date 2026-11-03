@@ -1,4 +1,5 @@
 "use client";
+import { useSlateDate } from "./SlateDate";
 import { useEffect, useRef, useState } from "react";
 import { useMaybeSlip } from "./SlipProvider";
 import { ChatMessage } from "./ChatMessage";
@@ -45,6 +46,9 @@ interface Summary {
   revision: number;
 }
 interface Submission {
+  date: string | null;
+  explicitDate: boolean;
+  slipDate?: string;
   conversationId: string;
   revision: number;
   requestId: string;
@@ -60,10 +64,11 @@ export function AskChat({
   games,
 }: {
   scopeKey: string;
-  date: string;
+  date: string | null;
   chatEnabled: boolean;
   games: { id: string; label: string }[];
 }) {
+  const dateContext = useSlateDate();
   const slip = useMaybeSlip();
   const slipRef = useRef(slip);
   slipRef.current = slip;
@@ -172,6 +177,7 @@ export function AskChat({
     setText("");
     let received = false;
     const submission = savedSubmission ?? {
+      date, explicitDate: dateContext?.explicit ?? false, slipDate: slipRef.current?.date,
       conversationId: id,
       revision,
       requestId,
@@ -274,7 +280,7 @@ export function AskChat({
       <header className="ask-toolbar">
         <div>
           <strong>Research assistant</strong>
-          <p className="hint">Saved slate: {date} · America/New_York</p>
+          <p className="hint">{turns.some(t => t.selectedDate && t.selectedDate !== date) && "Conversation includes dated historical turns. "}{date ? `Selected day: ${date} · America/New_York` : "No saved slate · educational questions are available"}</p>
         </div>
         <span className="ask-research-badge">
           Research · recommendations disabled
@@ -469,7 +475,7 @@ export function AskChat({
         Enter to send · Shift+Enter for a new line. Saved-data analysis does not
         download odds or place wagers.
         {!chatEnabled
-          ? " General language-model conversation is not configured for this deployment."
+          ? " General language-model conversation is not configured here. Built-in explanations and hypothetical arithmetic remain available."
           : ""}
       </p>
     </section>
@@ -547,10 +553,12 @@ function AskCard({
       ))}
       <details>
         <summary>Sources and snapshot</summary>
+        {card.inputVerification?.map((status, index) => <p key={index}>Input verification at calculation: {status}</p>)}
         <p>
           {card.source} · {card.date}
         </p>
         <p>Model run: {card.modelRun ?? "unavailable"}</p>
+        <p>Model version: {card.modelVersion ?? "not recorded in this result"}</p>
         <p>Quote snapshot: {card.quoteSnapshot ?? "unavailable"}</p>
         <p>Calculated: {card.calculatedAt}</p>
       </details>

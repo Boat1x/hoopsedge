@@ -6,6 +6,7 @@ import type { ChatTurn, ChatResult } from "./agent";
 export type StoredTurn = ChatTurn &
   Partial<Pick<ChatResult, "artifacts" | "proposals">> & {
     selectedGameId?: string;
+    selectedDate?: string;
   };
 export interface Conversation {
   id: string;
