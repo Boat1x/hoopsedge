@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { pricingClosed } from "@/lib/board";
 import { american } from "@/lib/format";
 import { sameLeg, type Leg } from "@/lib/legs";
+import { eligibleOffer } from "@/lib/market";
 import { parseOdds } from "@/lib/odds";
 import { decodePack, type SimPack } from "@/lib/simpack";
 import { legFromPick, matchPick, refreshLegQuote, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
@@ -192,6 +193,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     setLegs((cur) => {
       let changed = false;
       const next = cur.map((l) => {
+        if (l.researchOnly && !l.book) return l;
         const rows = picks.get(l.game_id);
         if (!rows) return l; // not loaded yet
         const p = matchPick(rows, l);
@@ -223,7 +225,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       const k = thingKey(leg);
       const existing = cur.find((l) => thingKey(l) === k);
       // a leg can always come off; nothing goes on once its game's pricing has closed
-      const p = pick ?? matchPick(picks.get(leg.game_id), leg);
+      const p = pick === null ? undefined : pick ?? matchPick(picks.get(leg.game_id), leg);
       const next: SlipLeg = p ? legFromPick(p, teams) : {
         ...leg,
         teams,
@@ -231,21 +233,22 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         priceText: "",
         pickId: null,
         book: null,
+        researchOnly: pick === null,
       };
       if (existing && sameLeg(existing, leg) && existing.book === next.book) return cur.filter((l) => l !== existing);
-      if (started(leg.game_id)) return cur;
+      if (started(leg.game_id) || settings.invalidated?.[leg.game_id]) return cur;
       if (existing) return cur.map((l) => (l === existing ? next : l));
       if (cur.length >= MAX_LEGS) return cur;
       return [...cur, next];
     });
-  }, [picks, started]);
+  }, [picks, started, settings.invalidated]);
 
   const addQuote = useCallback((pick: Pick, teams: Teams): boolean => {
     const offer = pick.extra?.offers.find((o) => o.book_key === pick.book_key && o.book === pick.book
       && o.price === pick.price && o.quoted_at === pick.quoted_at);
     const at = Date.now() + skew.current;
-    if (settings.invalidated?.[pick.game_id] || pick.estimate_status === "invalidated" || pick.market !== "player" || pricingClosed(settings.starts[pick.game_id], at) || !offer || !Number.isFinite(offer.price) || Math.abs(offer.price) < 100
-      || !pick.source_run || pick.source_run !== settings.packRun) return false;
+    if (settings.invalidated?.[pick.game_id] || (pick.estimate_status && pick.estimate_status !== "compatible") || pick.market === "spread" || pricingClosed(settings.starts[pick.game_id], at) || !offer || !eligibleOffer(offer, at)
+      || !pick.source_run || pick.source_run !== settings.packRun || (pick.quote_snapshot_id && pick.quote_snapshot_id !== snapshot)) return false;
     const next = legFromPick(pick, teams);
     const key = thingKey(next);
     if (!legs.some((l) => thingKey(l) === key) && legs.length >= MAX_LEGS) return false;
@@ -254,7 +257,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       return cur.length < MAX_LEGS ? [...cur, next] : cur;
     });
     return true;
-  }, [legs, settings.packRun, settings.starts, settings.invalidated]);
+  }, [legs, settings.packRun, settings.starts, settings.invalidated, snapshot]);
 
   const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
     setLegs((cur) =>
@@ -263,7 +266,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         const merged = { ...l, ...patch, moved: null };
         if ("line" in patch || "selection" in patch) {
           // the book's price belonged to the old line or side
-          const p = matchPick(picks.get(l.game_id), merged);
+          const p = l.researchOnly ? undefined : matchPick(picks.get(l.game_id), merged);
           merged.price = p?.price ?? null;
           merged.priceText = p ? american(p.price) : "";
           merged.pickId = p?.id ?? null;

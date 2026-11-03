@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarketComparison } from "@/components/MarketComparison";
 import { bestOffer, eligibleOffer, pickAtOffer, quoteStatus, quoteTime, type Offer } from "@/lib/market";
 import { legFromPick, matchPick, refreshLegQuote } from "@/lib/slip";
-import type { Pick, Projection } from "@/lib/types";
+import type { Pick } from "@/lib/types";
+import type { Leg } from "@/lib/legs";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
@@ -26,8 +27,7 @@ const pick: Pick = {
 
 function mount(picks = [pick], time = now, disabled = false) {
   const onAdd = vi.fn(() => true);
-  const result = render(<MarketComparison picks={picks} now={time} disabled={disabled} onAdd={onAdd}
-    projections={[{ athlete_id: "athlete", team: "NY" } as Projection]} />);
+  const result = render(<MarketComparison picks={picks} now={time} disabled={disabled} onSelect={onAdd} market={pick as unknown as Leg} run={run} />);
   return { ...result, onAdd };
 }
 
@@ -65,65 +65,45 @@ describe("comparison eligibility and provenance", () => {
 });
 
 describe("MarketComparison", () => {
-  it("shows team, full market name and a fresh headline rather than the published stale winner", () => {
-    const { container, rerender } = mount();
-    const summary = container.querySelector("summary")!;
-    expect(summary.textContent).toContain("NY");
-    expect(summary.textContent).toContain("Rebounds");
-    expect(summary.textContent).toContain("+110");
-    expect(summary.textContent).not.toContain("+500");
-    rerender(<MarketComparison picks={[pick]} now={now + 20 * 60000} disabled={false} onAdd={() => true} />);
-    expect(summary.textContent).toContain("No fresh eligible offers");
+  it("is scoped to the exact market, line and side without a global comparison browser", () => {
+    const { container } = mount([pick, { ...pick, id: 2, line: 8.5 }, { ...pick, id: 3, selection: "under" }, { ...pick, id: 4, market: "spread" }]);
+    expect(container.querySelectorAll("article")).toHaveLength(5);
+    expect(screen.getByRole("heading", { name: /Long Player Name over 7.5 rebounds/i })).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
-  it("keeps probability definitions, EV basis and sampling limitations visible", () => {
-    mount();
-    expect(screen.getByText("Raw model probability")).toBeTruthy();
-    expect(screen.getByText("Snapshot market-blended probability")).toBeTruthy();
-    expect(screen.getByText(/not overall model confidence/)).toBeTruthy();
-    expect(screen.getByText(/market-blended probability × offered decimal odds/)).toBeTruthy();
-  });
-  it("keeps source, date and freshness separate and never renders Invalid Date", () => {
+  it("keeps EV basis, source, date and freshness separate", () => {
     const { container } = mount();
-    expect(container.textContent).not.toContain("Invalid Date");
+    expect(screen.getAllByText("Estimated EV · market-blended")).toHaveLength(5);
     expect(screen.getAllByText("The Odds API")).toHaveLength(5);
+    expect(screen.getAllByText("Fetched at")).toHaveLength(5);
+    const venue = screen.getByRole("article", { name: "DraftKings over 7.5" });
+    expect([...venue.querySelectorAll("time")].map(t => t.dateTime)).toEqual([fresh.quoted_at, fresh.fetched_at]);
     expect(screen.getByText("Stale")).toBeTruthy();
     expect(screen.getByText("Invalid timestamp")).toBeTruthy();
     expect(screen.getByText("Time unavailable")).toBeTruthy();
-    expect(container.querySelector("time")?.dateTime).toBe(stale.quoted_at);
+    expect(container.textContent).not.toContain("Invalid Date");
+    expect(screen.getByText(/Model validation remains unestablished/)).toBeTruthy();
   });
-  it("passes the selected offer unchanged and explicitly says no wager was placed", () => {
+  it("selects an exact current venue and refuses stale or missing-time offers", () => {
     const { onAdd } = mount();
-    fireEvent.click(screen.getByRole("button", { name: /Add to slip:.*at FanDuel/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Use FanDuel quote" }));
     expect(onAdd).toHaveBeenCalledWith(pickAtOffer(pick, other));
-    expect(screen.getByText(/FanDuel candidate added for analysis.*No wager placed/)).toBeTruthy();
-    const staleButton = screen.getByRole("button", { name: /Analyze line:.*at Old book/ }) as HTMLButtonElement;
-    expect(staleButton.disabled).toBe(false);
-    fireEvent.click(staleButton);
-    expect(screen.getByText(/Stale quote excluded from EV/)).toBeTruthy();
-    expect(staleButton.closest("tr")?.textContent).toContain("Unavailable");
+    expect(screen.getByRole("status").textContent).toContain("FanDuel -105 selected in the slip");
+    for (const book of ["Old book", "Missing", "Invalid"]) {
+      const button = screen.getByRole("button", { name: `Use ${book} quote` }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(within(button.closest("article")!).getByText("Unavailable")).toBeTruthy();
+    }
   });
-  it("keeps closed games blocked and hides their best-price headline", () => {
-    const { container } = mount([pick], now, true);
-    expect(container.querySelector("summary")?.textContent).toContain("Pricing closed");
-    for (const button of container.querySelectorAll("table button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+  it.each(["closed", "old-run", "invalidated"])("withholds quote actions and EV for %s", state => {
+    const { container } = mount([{ ...pick, source_run: state === "old-run" ? "old" : run,
+      estimate_status: state === "invalidated" ? "invalidated" : "compatible" }], now, state === "closed");
+    for (const button of container.querySelectorAll("button")) expect(button.disabled).toBe(true);
+    expect(screen.getAllByText("Unavailable")).toHaveLength(5);
   });
-  it.each([["points", "pts"], ["rebounds", "reb"], ["assists", "ast"]])("finds %s without needing an abbreviation", (word, stat) => {
-    mount([{ ...pick, stat }]);
-    const input = screen.getByLabelText("Find a player or market");
-    expect(input.getAttribute("type")).toBe("search");
-    fireEvent.change(input, { target: { value: word } });
-    expect(screen.getByText("1 market")).toBeTruthy();
-    fireEvent.change(input, { target: { value: "nobody-matches" } });
-    expect(screen.getByText("No matching markets")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(screen.getByText("1 market")).toBeTruthy();
-  });
-  it("exposes matches beyond the first 60 and excludes spreads", () => {
-    const { container } = mount([...Array.from({ length: 65 }, (_, i) => ({ ...pick, id: i + 1 })), { ...pick, id: 80, market: "spread" }]);
-    expect(container.querySelectorAll("details")).toHaveLength(60);
-    expect(screen.getByText("65 markets · Showing 60")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show 5 more markets" }));
-    expect(container.querySelectorAll("details")).toHaveLength(65);
-    expect(within(container).queryByText(/Show .* more markets/)).toBeNull();
+  it("does not report a failed slip insertion as success", () => {
+    render(<MarketComparison picks={[pick]} market={pick as unknown as Leg} now={now} run={run} disabled={false} onSelect={() => false}/>);
+    fireEvent.click(screen.getByRole("button", { name: "Use FanDuel quote" }));
+    expect(screen.getByRole("status").textContent).toContain("could not be selected");
   });
 });

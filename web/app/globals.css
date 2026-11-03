@@ -1692,3 +1692,9 @@ main.with-slip {
 .refresh-quotes { display: grid; gap: .5rem; justify-items: start; margin: 1rem 0; }
 .refresh-quotes p { max-width: 60ch; }
 .quote-meta { display: block; color: var(--ink-2); font-size: .75rem; margin-top: .25rem; }
+.game-page, .workbench, .section { min-width: 0; max-width: 100%; }
+.slip-leg { grid-template-columns: minmax(0, 1fr) auto; }
+.slip-leg .what { overflow-wrap: anywhere; }
+.slip-comparison { grid-column: 1 / -1; min-width: 0; max-width: 100%; }
+.slip-comparison summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
+.gslip-body { min-width: 0; max-width: 100%; overflow-x: auto; }

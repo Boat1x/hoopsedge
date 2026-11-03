@@ -1,65 +1,15 @@
-.comparison { min-width: 0; max-width: 100%; container-type: inline-size; }
-.note, .secondary { color: var(--ink-2); font-size: .875rem; line-height: 1.5; }
-.note { max-width: 80ch; }
-.search { max-width: 38rem; min-width: 0; }
-.search input { min-width: 0; max-width: 100%; }
-.search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-.feedback:empty { display: none; }
-.feedback { color: var(--ink-2); font-size: .9rem; }
-.market { min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, .65fr) auto; gap: 1rem; align-items: center; padding: 1rem; cursor: pointer; list-style: none; }
-.summary::-webkit-details-marker { display: none; }
-.summary:hover { background: var(--sunk); }
-.summary:focus-visible { outline-offset: 3px; }
-.marketName, .best { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
-.marketName > span, .team { color: var(--ink-2); font-size: .9rem; font-weight: 400; }
-.best { text-align: right; font-size: .9rem; }
-.best strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.expand { color: var(--ink-2); font-size: .875rem; }
-.whenOpen, .market[open] .whenClosed { display: none; }
-.market[open] .whenOpen { display: inline; }
-.content { min-width: 0; border-top: 1px solid var(--line); padding: 1rem; display: grid; gap: 1.5rem; }
-.estimates { display: grid; gap: .75rem; padding: 1rem; background: var(--sunk); border-radius: var(--r-sm); }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; }
-.metrics dt { font-size: .875rem; color: var(--ink-2); }
-.metrics dd { margin: .25rem 0 0; font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.offersHeading { display: grid; gap: .5rem; }
-.offers { min-width: 0; max-width: 100%; }
-.table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .9rem; }
-.bookCol { width: 20%; } .priceCol { width: 12%; } .evCol { width: 13%; } .quoteCol { width: 29%; } .actionCol { width: 26%; }
-.table th, .table td { padding: 1rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; overflow-wrap: anywhere; }
-.table thead th { color: var(--ink-2); font-size: .8rem; font-weight: 600; }
-.table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.book .secondary { display: block; margin-top: .5rem; font-weight: 400; }
-.quote { display: grid; gap: .375rem; }
-.freshness { justify-self: start; border-radius: var(--r-sm); padding: .125rem .5rem; font-size: .8rem; font-weight: 600; }
-.fresh { background: var(--edge-wash); color: var(--edge); }
-.stale { background: var(--sunk); color: var(--ink-2); }
-.actions { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; }
-.actions button { min-height: 44px; white-space: normal; }
-.actions a { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem; min-height: 44px; padding: .5rem; color: var(--ink-2); text-underline-offset: .2em; }
-.selected { background: var(--edge-wash); }
-.cellLabel { display: none; }
-.more { justify-self: start; min-height: 44px; }
-@container (max-width: 46rem) {
-  .summary { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; }
-  .best { grid-column: 1; text-align: left; }
-  .expand { grid-column: 2; grid-row: 1 / 3; }
-  .metrics { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .content { padding: .75rem; }
-  .table, .table tbody { display: block; }
-  .table colgroup { display: none; }
-  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .table tbody { display: grid; gap: 1rem; }
-  .table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-sm); padding: .75rem; gap: 1rem; }
-  .table th, .table td { display: block; padding: 0; border: 0; min-width: 0; }
-  .table tbody th, .table td:nth-child(4), .table td:last-child { grid-column: 1 / -1; }
-  .table .num { text-align: left; }
-  .cellLabel { display: block; font-size: .8rem; color: var(--ink-2); margin-bottom: .25rem; }
-}
-
-@container (max-width: 17rem) {
-  .summary, .table tbody tr { grid-template-columns: minmax(0, 1fr); }
-  .expand { grid-column: 1; grid-row: auto; justify-self: end; }
-}
-
+.panel { min-width: 0; max-width: 100%; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); display: grid; gap: 1rem; background: var(--sunk); container-type: inline-size; }
+.panel h4, .panel h5 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.note { font-size: .8rem; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.group { display: grid; gap: .75rem; min-width: 0; }
+.offers { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.offer { padding: 1rem; display: grid; gap: 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); min-width: 0; }
+.book { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; font-size: 1rem; overflow-wrap: anywhere; }
+.book > span { font-variant-numeric: tabular-nums; font-weight: 650; }
+.facts { margin: 0; display: grid; gap: .75rem; }
+.facts dt { font-size: .75rem; color: var(--ink-2); margin-bottom: .25rem; }
+.facts dd { margin: 0; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.actions { display: grid; gap: .5rem; align-self: end; }
+.actions button, .actions a { min-height: 44px; white-space: normal; }
+.actions a { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .875rem; color: var(--ink-2); text-underline-offset: .2em; padding: .5rem; }
+@container (max-width: 20rem) { .offer { padding: .75rem; } }
