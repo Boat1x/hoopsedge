@@ -16,6 +16,7 @@ import { ToolState, type ToolEnv } from "./tools";
 // Preserve the existing deployment model, with a server-only configuration override.
 export const CHAT_MODEL = "claude-sonnet-5-5";
 export interface ChatTurn {
+  selectedDate?: string;
   role: "user" | "assistant";
   content: string;
 }

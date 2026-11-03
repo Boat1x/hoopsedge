@@ -1,4 +1,6 @@
 "use client";
+import { useSlateDate } from "./SlateDate";
+import { validDate } from "@/lib/slateDate";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
@@ -41,6 +43,9 @@ export interface SlipSettings {
 
 interface SlipState extends SlipSettings {
   legs: SlipLeg[];
+  retained: boolean;
+  viewedDate: string;
+  startNew: () => void;
   open: boolean;
   setOpen: (o: boolean) => void;
   mode: TicketMode;
@@ -88,19 +93,29 @@ async function loadError(r: Response, what: string): Promise<string> {
   return `Couldn't load ${what} for this game (${r.status}).`;
 }
 
-function load(date: string): SlipLeg[] {
+function load(date: string): { date: string; legs: SlipLeg[] } {
   try {
-    const raw = window.localStorage.getItem(STORE);
-    if (!raw) return [];
-    const s = JSON.parse(raw) as { date?: string; legs?: SlipLeg[] };
-    // spreads aren't offered: a slip saved before they were dropped loses them
-    return s.date === date && Array.isArray(s.legs) ? s.legs.filter((l) => l.market !== "spread").slice(0, MAX_LEGS) : [];
-  } catch {
-    return [];
-  }
+    const s = JSON.parse(window.localStorage.getItem(STORE) ?? "null");
+    if (s && validDate(s.date) && Array.isArray(s.legs)) return { date: s.date, legs: s.legs.filter((l: SlipLeg) => l.market !== "spread").slice(0, MAX_LEGS) };
+  } catch { /* unavailable storage */ }
+  return { date, legs: [] };
 }
 
-export function SlipProvider({ settings, children }: { settings: SlipSettings; children: React.ReactNode }) {
+export function SlipProvider({ settings: initial, children }: { settings: SlipSettings; children: React.ReactNode }) {
+  const context = useSlateDate();
+  const selected = context?.date ?? initial.date;
+  const [settings, setSettings] = useState(initial);
+  const [slipDate, setSlipDate] = useState(initial.date);
+  const retained = slipDate !== selected;
+  const blockedDate = retained || settings.date !== selected;
+  useEffect(() => {
+    if (initial.date === selected) { setSettings(initial); return; }
+    const abort = new AbortController();
+    fetch(`/api/slip-settings?d=${selected}`, { signal: abort.signal, cache: "no-store" })
+      .then(r => { if (!r.ok) throw new Error("Settings unavailable"); return r.json(); })
+      .then(s => { if (s.date === selected) setSettings(s); }).catch(() => { /* stays fail-closed */ });
+    return () => abort.abort();
+  }, [initial, selected]);
   const [legs, setLegs] = useState<SlipLeg[]>([]);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<TicketMode>("explore");
@@ -108,12 +123,13 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   // appears (a server action re-renders the layout with a new prices_at), everything loaded
   // under the old one is dropped and reloaded, and fetches still running for it are ignored.
   const snapshot = settings.quoteSnapshotId ?? settings.pricesAt;
-  const [data, setData] = useState<RunData>(() => emptyRun(snapshot));
-  const cur = useMemo(() => forRun(data, snapshot), [data, snapshot]);
+  const cacheRun = `nba:${settings.date}:${snapshot ?? "none"}`;
+  const [data, setData] = useState<RunData>(() => emptyRun(cacheRun));
+  const cur = useMemo(() => forRun(data, cacheRun), [data, cacheRun]);
   const { packs, picks, errors } = cur;
   useEffect(() => {
-    if (data.run !== snapshot) setData(emptyRun(snapshot));
-  }, [data.run, snapshot]);
+    if (data.run !== cacheRun) setData(emptyRun(cacheRun));
+  }, [data.run, cacheRun]);
   // the slate date whose saved slip has been read back; nothing is saved before that, so a
   // first render's empty slip never overwrites the saved one (React runs effects twice in dev)
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
@@ -133,28 +149,23 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   }, [settings.serverNow]);
   // pricing closes two minutes before tip, like the pipeline's, which covers the clock's
   // ten-second tick and a clock that's slightly off; a game with no tip time is never priced
-  const started = useCallback((gameId: string) => pricingClosed(settings.starts[gameId], now), [settings.starts, now]);
+  const started = useCallback((gameId: string) => blockedDate || pricingClosed(settings.starts[gameId], now), [settings.starts, now, blockedDate]);
 
-  // restore this slate's slip (a slip from an older slate can't be priced, so it starts empty)
+  // Restore once. Navigation/rollover must never erase or re-date an existing ticket.
   useEffect(() => {
-    setLegs(load(settings.date));
-    setRestoredFor(settings.date);
-  }, [settings.date]);
-
+    const saved = load(initial.date); setLegs(saved.legs); setSlipDate(saved.date); setRestoredFor("loaded");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (restoredFor && !legs.length) setSlipDate(selected); }, [restoredFor, legs.length, selected]);
   useEffect(() => {
-    if (restoredFor !== settings.date) return;
-    try {
-      window.localStorage.setItem(STORE, JSON.stringify({ date: settings.date, legs }));
-    } catch {
-      /* private window: the slip just won't survive a reload */
-    }
-  }, [legs, settings.date, restoredFor]);
+    if (!restoredFor) return;
+    try { window.localStorage.setItem(STORE, JSON.stringify({ date: slipDate, legs })); } catch { /* private storage */ }
+  }, [legs, slipDate, restoredFor]);
 
   // every game in the slip needs its simulations and the slate's prices, from this run
   useEffect(() => {
-    if (data.run !== snapshot) return; // the reset above runs first
-    const at = snapshot;
-    const v = encodeURIComponent(at ?? "");
+    if (blockedDate || data.run !== cacheRun) return; // the reset above runs first
+    const at = cacheRun;
+    const v = encodeURIComponent(snapshot ?? "");
     for (const gid of new Set(legs.map((l) => l.game_id))) {
       const key = `${at}|${gid}`;
       if (packs.has(gid) || errors.has(gid) || inflight.current.has(key)) continue;
@@ -184,12 +195,13 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         .catch((e: Error) => setData((d) => withError(d, at, gid, e.message)))
         .finally(() => inflight.current.delete(key));
     }
-  }, [legs, packs, errors, data.run, settings.date, snapshot, settings.packRun]);
+  }, [legs, packs, errors, data.run, settings.date, snapshot, cacheRun, settings.packRun, blockedDate]);
 
   // Legs follow the current run's prices. A leg added before its game's prices arrived takes
   // them; a leg whose price came from the slate takes a newer run's price and says it moved;
   // a price typed by hand (no book) is left alone.
   useEffect(() => {
+    if (blockedDate) return;
     setLegs((cur) => {
       let changed = false;
       const next = cur.map((l) => {
@@ -217,9 +229,10 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       });
       return changed ? next : cur;
     });
-  }, [picks]);
+  }, [picks, blockedDate]);
 
   const toggle = useCallback((leg: Leg, teams: Teams, pick?: Pick | null) => {
+    if (blockedDate) return;
     if (leg.market === "spread") return; // not offered
     setLegs((cur) => {
       const k = thingKey(leg);
@@ -241,9 +254,10 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       if (cur.length >= MAX_LEGS) return cur;
       return [...cur, next];
     });
-  }, [picks, started, settings.invalidated]);
+  }, [picks, started, settings.invalidated, blockedDate]);
 
   const addQuote = useCallback((pick: Pick, teams: Teams): boolean => {
+    if (blockedDate || pick.slate_date !== selected) return false;
     const offer = pick.extra?.offers.find((o) => o.book_key === pick.book_key && o.book === pick.book
       && o.price === pick.price && o.quoted_at === pick.quoted_at);
     const at = Date.now() + skew.current;
@@ -257,9 +271,10 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       return cur.length < MAX_LEGS ? [...cur, next] : cur;
     });
     return true;
-  }, [legs, settings.packRun, settings.starts, settings.invalidated, snapshot]);
+  }, [legs, settings.packRun, settings.starts, settings.invalidated, snapshot, blockedDate, selected]);
 
   const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
+    if (blockedDate) return;
     setLegs((cur) =>
       cur.map((l, j) => {
         if (j !== i) return l;
@@ -286,11 +301,15 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         return merged;
       }),
     );
-  }, [picks]);
+  }, [picks, blockedDate]);
 
   const value = useMemo<SlipState>(
     () => ({
       ...settings,
+      date: slipDate,
+      retained, viewedDate: selected,
+      startNew: () => { setLegs([]); setSlipDate(selected); },
+      ...(blockedDate ? { pricesAt: null, quoteSnapshotId: null, packRun: null, modelVersion: null, dataThrough: null } : {}),
       legs,
       open,
       setOpen,
@@ -303,7 +322,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       replace: (next) => {
         // a parlay with a game whose pricing has closed isn't loaded at all (dropping that leg
         // would quietly make it a different ticket)
-        if (next.length > MAX_LEGS || next.some((l) => started(l.game_id) || settings.invalidated?.[l.game_id] || l.market === "spread")) return false;
+        if (blockedDate || next.length > MAX_LEGS || next.some((l) => started(l.game_id) || settings.invalidated?.[l.game_id] || l.market === "spread")) return false;
         setLegs(next);
         return true;
       },
@@ -314,7 +333,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       started,
       now,
     }),
-    [settings, legs, open, mode, toggle, addQuote, update, packs, picks, errors, started, now],
+    [settings, slipDate, retained, selected, blockedDate, legs, open, mode, toggle, addQuote, update, packs, picks, errors, started, now],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -94,6 +94,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          date: slip?.date,
           analysis_mode: mode,
           legs_min: legsN,
           legs_max: legsN,

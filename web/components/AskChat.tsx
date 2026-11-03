@@ -1,4 +1,5 @@
 "use client";
+import { useSlateDate } from "./SlateDate";
 import { useEffect, useRef, useState } from "react";
 import { useMaybeSlip } from "./SlipProvider";
 import { ChatMessage } from "./ChatMessage";
@@ -45,6 +46,9 @@ interface Summary {
   revision: number;
 }
 interface Submission {
+  date: string | null;
+  explicitDate: boolean;
+  slipDate?: string;
   conversationId: string;
   revision: number;
   requestId: string;
@@ -64,6 +68,7 @@ export function AskChat({
   chatEnabled: boolean;
   games: { id: string; label: string }[];
 }) {
+  const dateContext = useSlateDate();
   const slip = useMaybeSlip();
   const slipRef = useRef(slip);
   slipRef.current = slip;
@@ -172,6 +177,7 @@ export function AskChat({
     setText("");
     let received = false;
     const submission = savedSubmission ?? {
+      date, explicitDate: dateContext?.explicit ?? false, slipDate: slipRef.current?.date,
       conversationId: id,
       revision,
       requestId,
@@ -274,7 +280,7 @@ export function AskChat({
       <header className="ask-toolbar">
         <div>
           <strong>Research assistant</strong>
-          <p className="hint">{date ? `Saved slate: ${date} · America/New_York` : "No saved slate · educational questions are available"}</p>
+          <p className="hint">{turns.some(t => t.selectedDate && t.selectedDate !== date) && "Conversation includes dated historical turns. "}{date ? `Selected day: ${date} · America/New_York` : "No saved slate · educational questions are available"}</p>
         </div>
         <span className="ask-research-badge">
           Research · recommendations disabled

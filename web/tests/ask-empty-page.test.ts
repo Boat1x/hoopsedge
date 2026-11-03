@@ -1,10 +1,12 @@
+vi.mock("@/lib/dateContext", () => ({ getDateContext: async () => ({ date: "2026-11-03", today: "2026-11-03" }) }));
+vi.mock("@/components/SlateDate", () => ({ DateNavigation: () => null }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 const fx = vi.hoisted(() => ({ games: vi.fn(), ask: vi.fn() }));
 vi.mock("@/lib/data", () => ({
   requireViewer: async () => ({ userId: "owner", profile: { display_name: "Fixture" }, groups: [{ id: "g" }] }),
-  getLatestSlate: async () => null,
+  getSlate: async () => null,
   getGames: fx.games,
 }));
 vi.mock("@/components/Ask", () => ({ default: (props: unknown) => {
@@ -15,6 +17,6 @@ it("keeps the conversation entry point visible when there is no published slate"
   const html = renderToStaticMarkup(await AskPage());
   expect(html).toContain('aria-label="Question"');
   expect(html).toContain("No saved slate is published");
-  expect(fx.ask.mock.calls[0][0]).toMatchObject({ date: null, games: [] });
+  expect(fx.ask.mock.calls[0][0]).toMatchObject({ date: "2026-11-03", games: [] });
   expect(fx.games).not.toHaveBeenCalled();
 });

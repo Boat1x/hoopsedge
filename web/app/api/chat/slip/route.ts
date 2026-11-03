@@ -1,8 +1,9 @@
+import { validDate } from "@/lib/slateDate";
 import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { canonicalLegs } from "@/lib/assistant/research";
 import { readBody, publicError } from "@/lib/assistant/http";
 import { ToolState } from "@/lib/assistant/tools";
-import { assertSnapshot, getLatestSlate, getViewer } from "@/lib/data";
+import { assertSnapshot, getSlate, getViewer } from "@/lib/data";
 import { changedGames } from "@/lib/material";
 import { eligibleOffer } from "@/lib/market";
 import { legFromPick, matchPick, priceSlip, type SlipLeg } from "@/lib/slip";
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Sign in first." }, { status: 401 });
   try {
     const body = await readBody(req),
-      slate = await getLatestSlate();
+      slate = validDate(body.date) ? await getSlate(body.date) : null;
     if (
       !slate ||
       body.modelRun !== predictionRun(slate) ||

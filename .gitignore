@@ -51,3 +51,9 @@ odds_probe_out/
 reports/slates/*/fitted_models.pkl
 reports/slates/*/decision_features.parquet
 reports/odds_history_pilot*
+
+web/date-report/
+
+test-results/
+
+web/tests/browser/date-clock.txt

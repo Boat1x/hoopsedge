@@ -9,6 +9,8 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 const PUBLIC = ["/login", "/join"];
 
 export async function proxy(request: NextRequest) {
+  request.headers.set("x-hoops-now", String(Date.now()));
+  request.headers.set("x-hoops-date", request.nextUrl.searchParams.get("d") ?? "");
   if (process.env.HOOPSEDGE_DEMO === "1" && !process.env.VERCEL) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });

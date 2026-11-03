@@ -126,6 +126,7 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
+    if (s.retained) return { ok: false, error: `Saved slip for ${s.date}. Viewing ${s.viewedDate}; original selections are retained. Start a new slip explicitly to use this date.` };
     if (legs.some((l) => s.invalidated?.[l.game_id])) return { ok: false, error: "Material model inputs changed or could not be verified. Recompute the affected predictions before analysis." };
     // A started game's book prices are in-game; the simulation is pregame. Pricing closes two minutes before tip.
     const tipped = legs.find((l) => s.started(l.game_id));
@@ -151,7 +152,7 @@ export default function GlobalSlip() {
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
-  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started, s.now, s.invalidated]);
+  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started, s.now, s.invalidated, s.retained, s.date, s.viewedDate]);
 
   const v = priced?.ok ? priced.v : null;
   const fair = v && v.pModel > 0 && v.pModel < 1 ? decimalToAmerican(1 / v.pModel) : NaN;
@@ -173,7 +174,7 @@ export default function GlobalSlip() {
   return (
     <aside ref={panel} className={`gslip${s.open ? " open" : ""}`} role={narrow && s.open ? "dialog" : undefined} aria-modal={narrow && s.open ? true : undefined} aria-label="Ticket slip">
       <button type="button" className="gslip-bar" aria-expanded={s.open} onClick={() => s.setOpen(!s.open)}>
-        <span className="gslip-title">Slip</span>
+        <span className="gslip-title">Slip · {s.date}{s.retained ? " · retained" : ""}</span>
         <span className="gslip-sum">{summary}</span>
         <span className="gslip-act" aria-hidden="true">
           {s.open ? "Close" : "Open"}
@@ -181,6 +182,7 @@ export default function GlobalSlip() {
       </button>
       {s.open && (
         <div className="gslip-body">
+          {s.retained && <p className="note">Saved selections — {s.date}. <button type="button" onClick={s.startNew}>Start a new slip for {s.viewedDate}</button></p>}
           {legs.length === 0 ? (
             <p className="note">
               Tap Over, Under or a side anywhere in the app to add it here. Legs from the same game use joint simulated outcomes; across-game probabilities assume independence. Individual book prices never establish a full-ticket price.

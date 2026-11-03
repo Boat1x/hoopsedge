@@ -75,11 +75,6 @@ export const getLatestSlate = cache(async (): Promise<Slate | null> => {
 
 export const getSlate = cache(async (date: string): Promise<Slate | null> => {
   if (DEMO) return demo.slate().slate_date === date ? hydrateSlate(demo.slate()) : null;
-  // The layout, Board and game page must share one request-scoped metadata
-  // snapshot. A second independent read could otherwise label new rows with
-  // the layout's older model or quote identity.
-  const latest = await getLatestSlate();
-  if (latest?.slate_date === date) return latest;
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
   if (error) fail("the slate", error);
@@ -87,7 +82,7 @@ export const getSlate = cache(async (date: string): Promise<Slate | null> => {
 });
 
 export const getGames = cache(async (date: string): Promise<Game[]> => {
-  if (DEMO) return demo.games();
+  if (DEMO) return demo.games().filter(g => g.slate_date === date);
   const sb = await supabaseServer();
   const slate = await getSlate(date);
   const { data, error } = await sb
@@ -107,7 +102,7 @@ export async function getGame(date: string, gameId: string): Promise<Game | null
 }
 
 export async function getProjections(date: string, gameId: string): Promise<Projection[]> {
-  if (DEMO) return demo.projections(gameId);
+  if (DEMO) return demo.slate().slate_date === date ? demo.projections(gameId) : [];
   const slate = await getSlate(date);
   const sb = await supabaseServer();
   const { data, error } = await sb
@@ -135,6 +130,7 @@ interface PickQuery {
 
 async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
+    if (demo.slate().slate_date !== date) return [];
     const slate = hydrateSlate(demo.slate());
     let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => withSnapshot(p, slate));
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
@@ -210,7 +206,7 @@ export async function getTopPicks(date: string, markets: readonly string[] | nul
 }
 
 export async function getParlays(date: string): Promise<Parlay[]> {
-  if (DEMO) return demo.parlays().filter((p) => !p.legs.some((l) => l.market === "spread"));
+  if (DEMO) return demo.slate().slate_date !== date ? [] : demo.parlays().filter((p) => !p.legs.some((l) => l.market === "spread"));
   const sb = await supabaseServer();
   const { data, error } = await sb
     .from("parlays")
@@ -267,7 +263,7 @@ export async function getLeaderboard(groupId: string): Promise<LeaderRow[]> {
 
 /** gzip bytes of a game's sim pack, or null if there isn't one (or the viewer can't see it). */
 export async function getSimPack(date: string, gameId: string): Promise<Uint8Array | null> {
-  if (DEMO) return demo.simPack(gameId);
+  if (DEMO) return demo.slate().slate_date === date ? demo.simPack(gameId) : null;
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("get_sim_pack", { p_date: date, p_game: gameId });
   if (error) fail("the simulations", error);
