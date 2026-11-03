@@ -13,6 +13,7 @@ async function noOverflow(page: Page) {
 
 for (const width of [1440, 390]) {
   test(`${width}px NHL demo board, native matchup modal and sport navigation`, async ({ page }) => {
+    page.setDefaultTimeout(12_000);
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });

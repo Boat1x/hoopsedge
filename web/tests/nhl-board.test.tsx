@@ -131,12 +131,25 @@ describe("NHL board and matchup", () => {
     expect(screen.queryByLabelText("Threshold probabilities")).toBeNull();
   });
 
-  it("filters skaters by team and name and scopes the explorer to the selected player", () => {
+  it("uses exact select labels and filters skaters while scoping the chosen statistic to the player", () => {
     render(<NhlBoard slate={slate()} />); openMatchup();
     fireEvent.click(screen.getByRole("tab", { name: "Players" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Team" }), { target: { value: "6" } });
+    const team = screen.getByLabelText("Team", { exact: true }) as HTMLSelectElement;
+    // Playwright's exact label lookup must not include descendant option text.
+    expect(team.labels?.[0].textContent).toBe("Team");
+    expect(team.labels?.[0].htmlFor).toBe(team.id);
+    expect(team.id).not.toBe("");
+    fireEvent.change(team, { target: { value: "6" } });
+    expect(team.value).toBe("6");
     expect(screen.queryByRole("button", { name: "Explore Example Skater props" })).toBeNull();
     expect(screen.getByRole("region", { name: "Other Skater" })).toBeTruthy();
+    const statistic = screen.getByLabelText("Statistic", { exact: true }) as HTMLSelectElement;
+    expect(statistic.labels?.[0].textContent).toBe("Statistic");
+    expect(statistic.labels?.[0].htmlFor).toBe(statistic.id);
+    expect(statistic.id).not.toBe("");
+    fireEvent.change(statistic, { target: { value: "goals" } });
+    expect((screen.getByLabelText("Goals threshold", { exact: true }) as HTMLInputElement).value).toBe("0.5");
+    expect(screen.queryByLabelText("Shots on goal threshold", { exact: true })).toBeNull();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search NHL players" }), { target: { value: "missing" } });
     expect(screen.getByText("No players match your search.")).toBeTruthy();
     expect(screen.queryByLabelText("Threshold probabilities")).toBeNull();

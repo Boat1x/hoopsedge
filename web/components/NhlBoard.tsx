@@ -277,7 +277,7 @@ function LineExplorer({ title, markets, conditional = false }: { title: string; 
   return <section className={styles.explorer} aria-label={title}>
     <div className={styles.explorerHeader}><div className={styles.explorerTitle}><span className={styles.explorerLabel}>Probability explorer</span><h3>{title}</h3></div>{market && <span className={styles.badge}>Mean {number(market.mean, 2)}</span>}</div>
     <div className={styles.explorerControls}>
-      {markets.length > 1 && <label className={styles.field}>Statistic<select value={market?.stat} onChange={event => { const next = event.target.value as NhlStat; setStat(next); setLine(String(DEFAULT_LINE[next])); }}>{markets.map(item => <option value={item.stat} key={item.stat}>{STAT_LABEL[item.stat]}</option>)}</select></label>}
+      {markets.length > 1 && <div className={styles.field}><label htmlFor={`${id}-statistic`}>Statistic</label><select id={`${id}-statistic`} value={market?.stat} onChange={event => { const next = event.target.value as NhlStat; setStat(next); setLine(String(DEFAULT_LINE[next])); }}>{markets.map(item => <option value={item.stat} key={item.stat}>{STAT_LABEL[item.stat]}</option>)}</select></div>}
       <div className={styles.field}><label htmlFor={`${id}-line`}>{market ? STAT_LABEL[market.stat] : "Statistic"} threshold</label><div className={styles.thresholdControl}>
         <button type="button" className={styles.stepButton} aria-label="Decrease threshold by 0.5" disabled={!valid || threshold <= 0} onClick={() => setLine(String(Math.max(0, threshold - .5)))}>−</button>
         <input id={`${id}-line`} type="number" inputMode="decimal" min="0" max="100" step="0.5" value={line} onChange={event => setLine(event.target.value)} aria-invalid={!valid} aria-describedby={`${id}-help`} />
@@ -294,12 +294,13 @@ function PlayerPanel({ game, projection }: { game: NhlGame; projection: NhlProje
   const [search, setSearch] = useState("");
   const [team, setTeam] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
+  const filterId = useId();
   const players = useMemo(() => projection.players.filter(player => player.kind === "skater").sort((a, b) => (Number.isFinite(marketMean(b, "shots_on_goal")) ? marketMean(b, "shots_on_goal") : -1) - (Number.isFinite(marketMean(a, "shots_on_goal")) ? marketMean(a, "shots_on_goal") : -1) || a.name.localeCompare(b.name)), [projection.players]);
   const filtered = players.filter(player => (team === "all" || player.teamId === team) && player.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const player = filtered.find(item => item.playerId === selected) ?? filtered[0];
   return <>
     <p className={styles.notice}>Player estimates assume participation. Current roster membership and recent ice time do not confirm today’s lineup or role. Goals, assists, and points include overtime but exclude shootouts.</p>
-    <div className={styles.filters}><label className={styles.field}>Find a player<input type="search" placeholder="Search by name" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search NHL players" /></label><label className={styles.field}>Team<select value={team} onChange={event => setTeam(event.target.value)}><option value="all">Both teams</option><option value={game.away.id}>{game.away.abbrev}</option><option value={game.home.id}>{game.home.abbrev}</option></select></label></div>
+    <div className={styles.filters}><label className={styles.field}>Find a player<input type="search" placeholder="Search by name" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search NHL players" /></label><div className={styles.field}><label htmlFor={`${filterId}-team`}>Team</label><select id={`${filterId}-team`} value={team} onChange={event => setTeam(event.target.value)}><option value="all">Both teams</option><option value={game.away.id}>{game.away.abbrev}</option><option value={game.home.id}>{game.home.abbrev}</option></select></div></div>
     {player && <LineExplorer key={player.playerId} title={player.name} markets={player.markets} />}
     <div className={styles.sectionHeading}><h3>Skater projections</h3><span className={styles.muted}>{filtered.length} players · Sorted by shots</span></div>
     {filtered.length === 0 && <p className={styles.emptyInline}>{players.length ? "No players match your search." : "No skater projections are available from the current inputs."}</p>}
