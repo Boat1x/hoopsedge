@@ -4,7 +4,10 @@ The existing daily schedule and the disabled replacement host use one worker:
 `scripts/run_decision_slot.py`. GitHub cron times are unchanged. GitHub remains
 CI/archive storage and a fallback trigger; an approved Windows host can execute
 Python directly, without a long-running serverless request or GitHub dispatch.
-No Windows task was created, no host activated and no credentials provisioned.
+The user approved the Nov4 JACOB/Novas replacement pilot on Nov3. Its three
+one-shot Windows tasks are registered **disabled** pending readiness. This is
+provisioning evidence, not evidence of a live run. Extra material collection and
+paid refresh remain disabled.
 
 ## Ownership, clocks and health
 
@@ -47,6 +50,9 @@ Native execution resolves local Git HEAD, rejects dirty tracked source/configura
 and mismatched inherited GITHUB_SHA, and records that full commit for every child
 process. Approved configuration must be committed before activation. Environment
 overrides are restored even if the final health write fails.
+The Windows launcher captures dispatched_at immediately on script entry, before
+NTP and credential checks, and passes it explicitly to Python. The Python worker
+records worker_started_at separately, so launch verification time is visible.
 
 The per-slot report root is isolated via HOOPSEDGE_REPORTS. Earlier slate.json,
 no_games.json, sources and hashes are never overwritten or reused accidentally.
@@ -96,15 +102,85 @@ Effective per-game checks feed picks, capture and publication. Source time and
 receipt time remain distinct. A known change cannot be cleared by a later
 unchanged result. No recheck is activated by enabling the native worker alone.
 
-## Bounded activation proposal
+## Approved bounded host pilot; activation still gated
 
-Existing host JACOB; one approved game day, November 4, at the three existing
-Eastern slots. Native Python process under the existing user, using Windows Task
-Scheduler after approval; no new purchased infrastructure. GH_TOKEN needs scoped
-repository Contents read/write for existing archive claims; the worker needs a
+Existing host JACOB, user Novas; November 4 only, at 10:41, 17:17 and 18:41
+America/New_York. `config/execution.json` expires approval at Nov5 00:00 EST.
+Native Python runs from `C:\Users\Novas\Documents\HoopsEdge`. No new purchased
+infrastructure. GH_TOKEN needs a fine-grained token restricted to Boat1x/hoopsedge,
+with repository Contents read/write for existing archive claims; the worker needs a
 registered short-lived ingest token and the existing paid-provider credential.
 No service-role key is needed on the host. Existing GitHub worker additionally
 uses Actions read for real run creation time, and its existing daily.yml OIDC.
+
+`scripts/provision_host_pilot.ps1 -RegisterDisabled` created:
+
+- HoopsEdge-Pilot-20261104-1541
+- HoopsEdge-Pilot-20261104-2217
+- HoopsEdge-Pilot-20261104-2341
+
+Task readback confirms disabled, InteractiveToken/least privilege, AC and network
+required, WakeToRun, no catch-up/repetition/retry, two-hour process limit, trigger
+expiry Nov5 00:00 EST and cleanup 24 hours later. Novas must remain logged on;
+locking the desktop is supported. Source configuration independently refuses
+post-expiry execution. Do not rerun registration over existing tasks without
+review; the provisioner refuses overwrites. No scheduled task has been enabled.
+
+`scripts/store_host_credentials.ps1 -Name ODDS_API_KEY` opens a masked local
+entry dialog; GH_TOKEN and HOOPSEDGE_INGEST_TOKEN are also accepted names. Values
+are DPAPI-encrypted under `%LOCALAPPDATA%\HoopsEdge\pilot-2026-11-04`, with ACLs
+restricted to Novas and SYSTEM. Never paste credentials into chat, task arguments
+or repository files. The broader interactive GitHub CLI keyring credential is
+not used as a fallback. The ingest token must be registered server-side with
+expiry no later than Nov5 05:00 UTC; no service-role credential is needed locally.
+
+The launcher also requires a nonsecret readiness.json in that private directory:
+`deployed_commit` matching clean local Git HEAD, `prerequisites_verified: true`,
+`github_token_repository: "Boat1x/hoopsedge"`, and `expires_at` within the pilot.
+Only write it after deployed code, credential scope, server registration, clock
+offset and host readiness are verified. Windows Time service status alone does
+not establish clock accuracy. A read-only Nov3 14:21:49 UTC measurement against
+time.windows.com returned -0.8206918, -0.8126721 and -0.8199802 seconds, within the
+one-second tolerance; automatic time synchronization was not configured.
+`scripts/pilot_clock.ps1` repeats a fresh three-sample read-only stripchart check
+before each slot claim. Missing, malformed, failed or >1-second samples block the
+slot. Local immutable clock observations preserve endpoint, request/receipt UTC,
+local sample-time labels and offsets. Sample labels are not misrepresented as
+provider-issued timestamps. No clock/service/system setting is changed. The
+launcher no longer requires the Windows Time service to be running. AC sleep was
+already disabled; machine power policy was not changed. Parser regression command:
+`powershell.exe -NoProfile -File scripts/test_pilot_clock.ps1` (eight parser and
+two mocked persistence checks, including comma decimals, errors and the exact
+tolerance boundary; no network access).
+
+Local-only preparation copied 6,742 existing raw/processed files (101,177,394
+bytes), verifying every source/destination SHA-256. Manifest digest:
+`1d580bf8e56d82b15d3c4bedbc1877153bd7514dafcdb91ccb94d295d215862d`.
+The complete local manifest and package inventory are in
+`reports/executions/host-pilot-2026-11-04/`. Calibration/configuration from the
+current checkout was preserved. The new local .venv uses Python 3.12.10 and
+matches the former environment's package versions, including pyarrow 26.0.0.
+
+## Durable scheduled-pipeline budget
+
+The previous 100-credit cap was process-local. Both the existing GitHub worker
+and the replacement host now pass a canonical HOOPSEDGE_EXECUTION_SLOT to the
+existing OddsAPI client. Every paid request first reserves its worst-case cost
+through GitHubLedger's CAS state in `budgets/daily-odds-v1.json` on
+data-odds-snapshots. Fixed limits are 100 reserved credits per slot and 300 per
+Eastern day. Successful lower costs do not expand these caps. The account must
+retain 4,000 credits plus 100 for each later same-day scheduled slot, after
+subtracting all uncertain outstanding reservations. This guard uses fresh actual
+quota headers, not a historical balance. Missing/stale (>60s), contradictory or
+unexpected over-bound charges block further work; billing rollover needs explicit
+reconciliation. Transport failures preserve reservations across restarts. No paid
+provider request is retried. Actual costs are reconciled using the existing
+refresh accounting format; there is no duplicate transaction storage system.
+
+The independently disabled paid-refresh worker retains its separate approval
+requirements. This pilot adds no permitted paid request cadence.
+
+## Additional material pilot remains unapproved
 
 For one material pilot only: Hawks at Wizards and 76ers at Pistons, exact IDs
 bound from the authorized normal scoreboard, 18:30–19:00 EST, stop at 18:58 cutoff,

@@ -67,7 +67,7 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
         return health()
     execution.event(owner, 'source_verified', started, code_commit=code_commit)
     date = identity['slate']
-    previous_environment = {key: os.environ.get(key) for key in ("HOOPSEDGE_REPORTS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SHA")}
+    previous_environment = {key: os.environ.get(key) for key in ("HOOPSEDGE_REPORTS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SHA", "HOOPSEDGE_EXECUTION_SLOT")}
     previous_reports = PATHS.reports
     isolated = directory / 'artifacts'
     isolated.mkdir(exist_ok=False)  # never reuse a previous attempt's model files
@@ -75,6 +75,7 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
     if weights.exists(): shutil.copyfile(weights, isolated / 'blend_weights.json')
     os.environ['HOOPSEDGE_REPORTS'] = str(isolated.resolve())
     os.environ['GITHUB_SHA'] = code_commit
+    os.environ['HOOPSEDGE_EXECUTION_SLOT'] = identity['scheduled_for']
     # Archive filenames remain unique on a native host too; never impersonate OIDC.
     if args.origin == 'host':
         os.environ['GITHUB_RUN_ID'] = owner

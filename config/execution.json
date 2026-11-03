@@ -1,5 +1,14 @@
 {
-  "activation": null,
+  "activation": {
+    "approved_by": "Novas",
+    "reference": "User approval 2026-11-03: bounded Nov4 JACOB host pilot, existing three slots only",
+    "host": "JACOB",
+    "user": "Novas",
+    "source_permission_reference": "Existing authorized daily pipeline only; no extra monitoring or postcompute source collection",
+    "start": "2026-11-04T00:00:00-05:00",
+    "end": "2026-11-05T00:00:00-05:00",
+    "scheduled_slots": ["2026-11-04T15:41:00+00:00", "2026-11-04T22:17:00+00:00", "2026-11-04T23:41:00+00:00"]
+  },
   "publication_deadline_seconds": 300,
   "dispatch_lag_target_p95_seconds": 60,
   "publication_target_p95_seconds": 300,

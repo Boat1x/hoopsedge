@@ -108,6 +108,14 @@ class OddsAPI:
         self.client = httpx.Client(timeout=30)
         self._events: list[dict] | None = None
         self.last_received_at: str | None = None
+        self.daily_budget = None
+        if os.environ.get('HOOPSEDGE_EXECUTION_SLOT'):
+            from .daily_budget import DailyBudget, SCOPE
+            from .credit_ledger import GitHubLedger
+            self.daily_budget = DailyBudget(GitHubLedger(os.environ['GITHUB_REPOSITORY'],
+                'data-odds-snapshots', 300, scope=SCOPE), os.environ['HOOPSEDGE_EXECUTION_SLOT'])
+            self.max_credits = min(self.max_credits, 100)
+            self.floor = max(self.floor, 4000)
 
     def _get(self, path: str, params: dict, cache_key: str | None = None, ttl: int | None = None) -> object:
         ttl = self.ttl if ttl is None else ttl
@@ -123,6 +131,10 @@ class OddsAPI:
             raise RuntimeError("The Odds API quota is unknown or the live reserve would be breached")
         self.reserved += cost_bound  # a timeout may still be charged; never retry it automatically
         requested_at = pd.Timestamp.now(tz="UTC").isoformat()
+        request_key = None
+        if cost_bound and self.daily_budget:
+            request_key = hashlib.sha256(json.dumps([self.daily_budget.scheduled_for, path, params], sort_keys=True).encode()).hexdigest()
+            self.daily_budget.reserve(request_key, cost_bound, self.quota.__dict__, requested_at)
         try:
             r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
         except httpx.HTTPError as exc:
@@ -136,6 +148,8 @@ class OddsAPI:
         self.quota = Quota(remaining=header_int("x-requests-remaining"), used=header_int("x-requests-used"),
                            last_cost=header_int("x-requests-last"), observed_at=pd.Timestamp.now(tz="UTC").isoformat())
         self.spent += self.quota.last_cost if self.quota.last_cost is not None else cost_bound
+        if request_key:
+            self.daily_budget.reconcile(request_key, self.quota.__dict__, self.quota.observed_at)
         if r.status_code != 200:
             raise RuntimeError(f"The Odds API request failed (HTTP {r.status_code}); no retry") from None
         data = r.json()
