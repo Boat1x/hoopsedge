@@ -13,3 +13,7 @@ it("does not inject raw HTML or load model-supplied image URLs", () => {
   const html = renderToStaticMarkup(createElement(ChatMessage, { content: '<script>alert(1)</script>\n\n![remote](https://example.com/track)' }));
   expect(html).not.toContain("<script"); expect(html).not.toContain("<img");
 });
+it('renders tables and strips executable link protocols',()=>{
+  const html=renderToStaticMarkup(createElement(ChatMessage,{content:'| Market | Chance |\n| --- | --- |\n| Points | Recorded |\n\n[unsafe](javascript:alert%281%29)'}));
+  expect(html).toContain('<table>');expect(html).not.toContain('href="javascript:');
+});

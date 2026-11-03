@@ -1,13 +1,13 @@
 import "server-only";
 
-import { freshQuote } from "../market";
+import { freshQuote, pickAtOffer } from "../market";
 import { hasStarted, isPriceable } from "../board";
 import { getGames, getPicksForGames, getSimPack, getTopPicks } from "../data";
 import { american, tipTime } from "../format";
-import { conflicts, legLabel, statName, type Leg, type Market } from "../legs";
+import { conflicts, legLabel, sameLeg, statName, type Leg, type Market } from "../legs";
 import { americanToDecimal, decimalToAmerican, parseOdds } from "../odds";
 import { decodePack, type SimPack } from "../simpack";
-import { matchPick, priceSlip, ticketEV, type SlipLeg, type Teams } from "../slip";
+import { legFromPick, matchPick, priceSlip, ticketEV, type SlipLeg, type Teams } from "../slip";
 import { packFitsRun } from "../slipData";
 import type { Game, Pick } from "../types";
 import { belongsToTeam, playerTeam, resolveTeam, sameTeam, teamName } from "../teams";
@@ -32,6 +32,10 @@ export interface ToolEnv {
   invalidated?: Record<string, string>;
   /** Trusted provider responses only. Never populated from chat or HTTP request bodies. */
   ticketQuotes?: readonly TicketQuote[];
+  signal?: AbortSignal;
+  activeCandidate?: SlipLeg[];
+  referencedPlayer?: string;
+  selectedGameId?: string;
 }
 
 export class ToolState {
@@ -41,6 +45,7 @@ export class ToolState {
   constructor(readonly env: ToolEnv) {}
 
   async allGames(): Promise<Game[]> {
+    this.env.signal?.throwIfAborted();
     if (!this.games) this.games = await getGames(this.env.date);
     return this.games;
   }
@@ -378,6 +383,10 @@ export async function priceParlayTool(st: ToolState, input: { legs: LegInput[]; 
 // ------------------------------------------------------------------ build_parlays
 
 export interface BuildInput {
+  preferred_legs?: SlipLeg[];
+  book?: string;
+  excluded_stats?: string[];
+  excluded_players?: string[];
   analysis_mode?: "explore" | "hypothetical" | "verified";
   legs_min?: number;
   legs_max?: number;
@@ -422,9 +431,7 @@ export interface SameGameCandidate {
   slip_legs: SlipLeg[];
 }
 function pickToSlip(p: Pick, teams: Teams): SlipLeg {
-  return { game_id: p.game_id, market: p.market as Market, selection: p.selection, line: p.line,
-    stat: p.stat, athlete_id: p.athlete_id, player: p.player, price: p.price,
-    priceText: american(p.price), pickId: p.id, teams, book: p.book };
+  return legFromPick(p, teams);
 }
 
 /** Search all eligible current markets and all available full-ticket quotes.
@@ -457,13 +464,17 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   const teamsOf = new Map(games.map((g) => [g.game_id, { home: g.home_abbr, away: g.away_abbr }]));
   // Expand every current book offer for the exact market; never mix books in a ticket.
   const pool = ids.flatMap((id) => st.picks.get(id) ?? []).flatMap((p) => p.extra?.offers?.length
-    ? p.extra.offers.map((o) => ({ ...p, book: o.book, price: o.price, quoted_at: o.quoted_at, ev: o.estimated_ev })) : [p]).filter((p) => p.market !== "spread"
+    ? p.extra.offers.map((o) => pickAtOffer(p, o)) : [p]).filter((p) => p.market !== "spread"
     && p.is_current !== false && !!p.book && Number.isFinite(americanToDecimal(p.price))
     && !st.missing.has(p.game_id) && p.estimate_status !== "invalidated"
     && (!q.markets?.length || q.markets.includes(p.market as Market))
     && (!q.stats?.length || p.market === "player" && q.stats.includes(p.stat ?? ""))
+    && (!q.book || (p.book_key ?? p.book ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') === q.book.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    && !q.excluded_stats?.includes(p.stat ?? '')
+    && !q.excluded_players?.includes(p.athlete_id ?? '')
     && (p.market !== "player" || playerTeam(st.packs.get(p.game_id), p.athlete_id) != null)
-    && (!team || q.scope === "game" || belongsToTeam(p as Leg, st.packs.get(p.game_id), team)));
+    && (!team || q.scope === "game" || belongsToTeam(p as Leg, st.packs.get(p.game_id), team)))
+    .sort((a,b)=>Number(q.preferred_legs?.some(l=>sameLeg(l,b as Leg))??false)-Number(q.preferred_legs?.some(l=>sameLeg(l,a as Leg))??false));
   const toSlip = (ps: Pick[]) => ps.map((p) => pickToSlip(p, teamsOf.get(p.game_id)!));
   const labels = (ls: SlipLeg[]) => ls.map((l) => {
     const pt = playerTeam(st.packs.get(l.game_id), l.athlete_id);
@@ -495,7 +506,7 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
       quote_expires_at: quote.expiresAt, slip_legs: ls });
   }
   const candidates: SameGameCandidate[] = [];
-  const maxVisits = 20_000, maxCandidates = Math.max(want * 3, 15);
+  const maxVisits = 20_000, maxCandidates = 160;
   let visits = 0, truncated = false;
   const explore = (ps: Pick[], start: number) => {
     if (visits >= maxVisits || candidates.length >= maxCandidates) { truncated = true; return; }
@@ -516,12 +527,15 @@ export async function buildParlays(st: ToolState, q: BuildInput) {
   explore([], 0);
   const fresh = quoted.filter((p) => p.slip_legs.every((l) => isPriceable(games.find((g) => g.game_id === l.game_id)!, st.now))
     && st.env.ticketQuotes?.some((q) => q.id === p.quote_id && validTicketQuote(q, p.slip_legs, st.env.packRun, st.now)));
-  const shown = candidates.filter((p) => p.slip_legs.every((l) => isPriceable(games.find((g) => g.game_id === l.game_id)!, st.now))).slice(0, want);
+  const retained=(p:SameGameCandidate)=>p.slip_legs.filter(l=>q.preferred_legs?.some(old=>sameLeg(old,l))).length;
+  const shown = candidates.filter((p) => p.slip_legs.every((l) => isPriceable(games.find((g) => g.game_id === l.game_id)!, st.now)))
+    .sort((a, b) => retained(b)-retained(a)||b.model_alone_chance-a.model_alone_chance).slice(0, want);
   const top = fresh.filter((p) => p.recommended).sort((a, b) => b.ev_per_dollar - a.ev_per_dollar).slice(0, want);
   return {
     count: top.length, status: fresh.length ? "quoted_tickets" : "no_verified_ticket",
     team: team ? teamName(team) : null, scope: q.scope ?? "team_players", target: q.target ?? null,
     eligible_markets: pool.length, candidate_search_complete: !truncated,
+    combinations_searched: candidates.length,
     note: (modelOnly ? "Candidate exploration uses model probabilities without requiring a full-ticket quote. " : fresh.length ? "Matching full-ticket quotes were verified. " : "No valid sportsbook-quoted ticket could be verified for these constraints. ")
       + (pool.length < kMin ? "Not enough compatible market legs with verified simulations. " : "")
       + (team && q.scope !== "game" ? `${teamName(team)} players only, verified by athlete ID in this run's simulation. ` : "")

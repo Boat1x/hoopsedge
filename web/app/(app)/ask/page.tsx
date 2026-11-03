@@ -1,6 +1,6 @@
 import Ask from "@/components/Ask";
 import { NoGroup } from "@/components/NoGroup";
-import { getLatestSlate, requireViewer } from "@/lib/data";
+import { getGames, getLatestSlate, requireViewer } from "@/lib/data";
 import { slateDay } from "@/lib/format";
 
 export const metadata = { title: "Ask Slide" };
@@ -26,7 +26,7 @@ export default async function AskPage() {
           a payout is only shown as executable with a verified sportsbook quote for the whole ticket.
         </p>
       </div>
-      <Ask chatEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
+      <Ask chatEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} date={slate.slate_date} scopeKey={`${viewer.userId}:${viewer.groups.map(g => g.id).sort().join(",")}`} games={(await getGames(slate.slate_date)).map(g=>({id:g.game_id,label:`${g.away_abbr} at ${g.home_abbr}`}))} />
     </>
   );
 }

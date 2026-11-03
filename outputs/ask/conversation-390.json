@@ -1,0 +1,3244 @@
+[
+  {
+    "reply": "Recorded game analysis for 2026-11-02.",
+    "tools": [
+      "game_analysis"
+    ],
+    "artifacts": [
+      {
+        "id": "360e909a-8234-4656-a141-2b5964e54fb2",
+        "kind": "game",
+        "title": "BKN at NY",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Recorded model outlook",
+            "value": "The model leans NY (87.2% win probability), with 215.3 combined points projected."
+          },
+          {
+            "label": "Projected score",
+            "value": "BKN 99.9 · NY 115.4"
+          },
+          {
+            "label": "Game time",
+            "value": "11/2/2026, 7:30:00 PM ET"
+          }
+        ],
+        "assumptions": [
+          "Saved pregame projection; live injury news is not retrieved by chat."
+        ]
+      }
+    ],
+    "proposals": [],
+    "unverified": [],
+    "revision": 1,
+    "requestId": "227465ea-794a-4f7e-af9f-af2c21815eaf",
+    "timingMs": 2
+  },
+  {
+    "reply": "Here is Jalen Brunson’s recorded points analysis for 2026-11-02.",
+    "tools": [
+      "player_analysis"
+    ],
+    "artifacts": [
+      {
+        "id": "ba24061a-afde-49ea-ab44-dcb08228bf12",
+        "kind": "market",
+        "title": "Jalen Brunson over 27.5 points",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 27.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model mean",
+            "value": "25.23"
+          },
+          {
+            "label": "10th / 25th / 50th / 75th / 90th percentiles",
+            "value": "15.0 · 20.0 · 25.0 · 30.0 · 36.0"
+          },
+          {
+            "label": "Exact-line raw model hit chance",
+            "value": "37.25%"
+          },
+          {
+            "label": "Push / void chance",
+            "value": "0.00%"
+          },
+          {
+            "label": "Bovada current offer",
+            "value": "+175 · source 2026-11-02T22:56:09Z · received 2026-11-02T22:57:45.034417+00:00"
+          }
+        ],
+        "assumptions": [
+          "Recorded simulated distribution, not a forecast adjusted for unreported injuries. Sampling precision is not confidence in model correctness."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 27.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": 175,
+            "priceText": "+175",
+            "pickId": 474,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": "Bovada",
+            "book_key": "bovada",
+            "quoted_at": "2026-11-02T22:56:09Z",
+            "source_run": "2026-11-02T22:57:02.721916+00:00"
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "Jalen Brunson over 27.5 points",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 27.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": 175,
+            "priceText": "+175",
+            "pickId": 474,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": "Bovada",
+            "book_key": "bovada",
+            "quoted_at": "2026-11-02T22:56:09Z",
+            "source_run": "2026-11-02T22:57:02.721916+00:00"
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 2,
+    "requestId": "8c0529ea-b687-4342-b982-4ece1381230a",
+    "timingMs": 8
+  },
+  {
+    "reply": "New York Knicks players only. Here are candidates matching your constraints, ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
+    "tools": [
+      "build_parlays"
+    ],
+    "artifacts": [
+      {
+        "id": "60ab8c73-597f-4f5c-b967-8f243c570e4e",
+        "kind": "ticket",
+        "title": "4-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "ast",
+            "line": 3.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934719",
+            "market": "player",
+            "stat": "ast",
+            "line": 2.5,
+            "side": "under"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "8.03%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+1146"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "22e74330-1089-484e-95c1-443e7adcc3c0",
+        "kind": "ticket",
+        "title": "4-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "ast",
+            "line": 3.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "8.03%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+1146"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "2a85fd48-ab5d-4c7f-832f-5244cd00f3e6",
+        "kind": "ticket",
+        "title": "4-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "ast",
+            "line": 3.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "7.83%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+1178"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "4-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "4-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "4-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 3,
+    "requestId": "5b4dc298-191f-4f37-9eb7-7dbe52ac473d",
+    "timingMs": 56
+  },
+  {
+    "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
+    "tools": [
+      "build_parlays"
+    ],
+    "artifacts": [
+      {
+        "id": "8d68860d-47f7-4bcd-84d7-168624a74ea0",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934719",
+            "market": "player",
+            "stat": "ast",
+            "line": 2.5,
+            "side": "under"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "19.18%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+422"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "1e113ddc-b941-4bbf-a1a8-a01b76dcd329",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "ast",
+            "line": 3.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934719",
+            "market": "player",
+            "stat": "ast",
+            "line": 2.5,
+            "side": "under"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "12.93%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+674"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "d43d3b04-84be-4209-9e1c-abe01132adff",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "ast",
+            "line": 6.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "ast",
+            "line": 3.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "12.00%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+733"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "under",
+            "line": 2.5,
+            "stat": "ast",
+            "athlete_id": "3934719",
+            "player": "OG Anunoby",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 6.5,
+            "stat": "ast",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 3.5,
+            "stat": "ast",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 4,
+    "requestId": "68005f7b-ae6b-41bd-8ec9-6f400d5ecbd0",
+    "timingMs": 43
+  },
+  {
+    "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
+    "tools": [
+      "build_parlays"
+    ],
+    "artifacts": [
+      {
+        "id": "02020d9c-7999-4267-8d3c-b16fb4f2ab46",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3062679",
+            "market": "player",
+            "stat": "reb",
+            "line": 7.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "16.83%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+494"
+          },
+          {
+            "label": "Market source",
+            "value": "Bally Bet saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 7.5,
+            "stat": "reb",
+            "athlete_id": "3062679",
+            "player": "Josh Hart",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "3d005fe0-40a6-45f6-9416-46f430972ab6",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3147657",
+            "market": "player",
+            "stat": "pts",
+            "line": 10.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "16.70%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+499"
+          },
+          {
+            "label": "Market source",
+            "value": "Bally Bet saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 10.5,
+            "stat": "pts",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "142f814d-e511-408e-a3d6-1768c8ca9565",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3914044",
+            "market": "player",
+            "stat": "reb",
+            "line": 1.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "15.93%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+528"
+          },
+          {
+            "label": "Market source",
+            "value": "Bally Bet saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 1.5,
+            "stat": "reb",
+            "athlete_id": "3914044",
+            "player": "Landry Shamet",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 7.5,
+            "stat": "reb",
+            "athlete_id": "3062679",
+            "player": "Josh Hart",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 10.5,
+            "stat": "pts",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 1.5,
+            "stat": "reb",
+            "athlete_id": "3914044",
+            "player": "Landry Shamet",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 5,
+    "requestId": "a67003ac-d0c5-403e-80bf-69408f921fd7",
+    "timingMs": 41
+  },
+  {
+    "reply": "New York Knicks players only. Here are candidates matching your constraints, preserving compatible legs from the active candidate first, then ranked by raw model hit chance among the combinations searched. You can revise the legs or explore a candidate in your slip.",
+    "tools": [
+      "build_parlays"
+    ],
+    "artifacts": [
+      {
+        "id": "edff8b20-0aa1-4691-b12a-0480bc90c933",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3062679",
+            "market": "player",
+            "stat": "reb",
+            "line": 7.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "16.83%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+494"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 7.5,
+            "stat": "reb",
+            "athlete_id": "3062679",
+            "player": "Josh Hart",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "0faab448-9a66-4108-b66f-3a7f21f68f0a",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "21.40%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+367"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "f32491bd-588d-4818-afef-af3958c8df7c",
+        "kind": "ticket",
+        "title": "3-leg New York Knicks candidate",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3147657",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "21.07%"
+          },
+          {
+            "label": "Model all-win fair odds",
+            "value": "+374"
+          },
+          {
+            "label": "Market source",
+            "value": "DraftKings saved lines; no full-ticket quote"
+          },
+          {
+            "label": "Search coverage",
+            "value": "160 combinations evaluated · bounded search"
+          }
+        ],
+        "assumptions": [
+          "Coherent joint draws within a game; conditional independence across games.",
+          "All-win fair odds do not price push/void settlements. Actual sportsbook payout is unverified."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 7.5,
+            "stat": "reb",
+            "athlete_id": "3062679",
+            "player": "Josh Hart",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "3-leg New York Knicks candidate",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "price": null,
+            "priceText": "",
+            "pickId": null,
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "source_run": "2026-11-02T22:57:02.721916+00:00",
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 6,
+    "requestId": "14d5eab7-c97b-484b-8853-5f1d1e3ac3d0",
+    "timingMs": 37
+  },
+  {
+    "reply": "Here is the analysis of the ticket you supplied.",
+    "tools": [
+      "my_slip"
+    ],
+    "artifacts": [
+      {
+        "id": "8d97357e-da61-47fb-9e8c-3cb611debc4d",
+        "kind": "ticket",
+        "title": "Your current ticket",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3147657",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "21.07%"
+          },
+          {
+            "label": "All-win fair odds",
+            "value": "+374"
+          }
+        ],
+        "assumptions": [
+          "Joint simulations within games; conditional independence across games.",
+          "No verified full-ticket sportsbook price. Fair odds assume an all-win binary event, not push/void settlement."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "Your current ticket",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 7,
+    "requestId": "80e7eeee-4bdc-4354-b114-ca5dfc4bff4b",
+    "timingMs": 5
+  },
+  {
+    "reply": "Here is how removing each leg changes the ticket’s joint hit chance.",
+    "tools": [
+      "compare_ticket"
+    ],
+    "artifacts": [
+      {
+        "id": "56f15f39-4574-4df3-adc6-17ab62228d6d",
+        "kind": "ticket",
+        "title": "Your current ticket",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3136195",
+            "market": "player",
+            "stat": "reb",
+            "line": 11.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3147657",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "21.07%"
+          },
+          {
+            "label": "All-win fair odds",
+            "value": "+374"
+          }
+        ],
+        "assumptions": [
+          "Joint simulations within games; conditional independence across games.",
+          "No verified full-ticket sportsbook price. Fair odds assume an all-win binary event, not push/void settlement."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "id": "9e0bd3ea-fdc6-4dac-9a0f-6123e539d38d",
+        "kind": "comparison",
+        "title": "Remove-one-leg comparison",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Karl-Anthony Towns over 11.5 rebounds",
+            "value": "Marginal 55.93% · without this leg 37.05% · increase 15.97 percentage points"
+          },
+          {
+            "label": "Jalen Brunson over 23.5 points",
+            "value": "Marginal 56.63% · without this leg 35.60% · increase 14.52 percentage points"
+          },
+          {
+            "label": "Mikal Bridges over 0.5 steals",
+            "value": "Marginal 64.73% · without this leg 32.67% · increase 11.60 percentage points"
+          }
+        ],
+        "assumptions": [
+          "The largest increase identifies the biggest all-win hit-chance constraint in this ticket, not the worst expected-value leg. Correlation is retained in every recalculation."
+        ]
+      },
+      {
+        "id": "9281f95c-6f50-4e8f-a845-c06a77c0f38e",
+        "kind": "ticket",
+        "title": "2-leg comparison variant",
+        "date": "2026-11-02",
+        "modelRun": "2026-11-02T22:57:02.721916+00:00",
+        "quoteSnapshot": "2026-11-02T22:57:02.721916+00:00",
+        "calculatedAt": "2026-11-02T23:00:00.000Z",
+        "source": "Saved application data",
+        "gameIds": [
+          "401909910"
+        ],
+        "entities": [
+          {
+            "gameId": "401909910",
+            "athleteId": "3934672",
+            "market": "player",
+            "stat": "pts",
+            "line": 23.5,
+            "side": "over"
+          },
+          {
+            "gameId": "401909910",
+            "athleteId": "3147657",
+            "market": "player",
+            "stat": "stl",
+            "line": 0.5,
+            "side": "over"
+          }
+        ],
+        "facts": [
+          {
+            "label": "Raw model all-win chance",
+            "value": "37.05%"
+          }
+        ],
+        "assumptions": [
+          "Joint simulations within games; conditional independence across games.",
+          "No verified full-ticket sportsbook price. Fair odds assume an all-win binary event, not push/void settlement."
+        ],
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "proposals": [
+      {
+        "label": "Your current ticket",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 11.5,
+            "stat": "reb",
+            "athlete_id": "3136195",
+            "player": "Karl-Anthony Towns",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      },
+      {
+        "label": "2-leg comparison variant",
+        "legs": [
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 23.5,
+            "stat": "pts",
+            "athlete_id": "3934672",
+            "player": "Jalen Brunson",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          },
+          {
+            "game_id": "401909910",
+            "market": "player",
+            "selection": "over",
+            "line": 0.5,
+            "stat": "stl",
+            "athlete_id": "3147657",
+            "player": "Mikal Bridges",
+            "teams": {
+              "home": "NY",
+              "away": "BKN"
+            },
+            "priceText": "",
+            "pickId": null,
+            "price": null,
+            "book": null,
+            "book_key": null,
+            "quoted_at": null,
+            "researchOnly": true
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "revision": 8,
+    "requestId": "3dafffd0-9a87-48d2-8be3-ef7fc3131551",
+    "timingMs": 6
+  }
+]
