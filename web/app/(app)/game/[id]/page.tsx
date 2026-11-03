@@ -1,6 +1,5 @@
 import { DateNavigation } from "@/components/SlateDate";
 import { getDateContext } from "@/lib/dateContext";
-import { selectedDate } from "@/lib/slateDate";
 import { getSchedule } from "@/lib/scheduleData";
 import { MaterialStatus } from "@/components/MaterialStatus";
 import Link from "next/link";
@@ -16,9 +15,9 @@ import { tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
 
 type Route = { params: Promise<{ id: string }>; searchParams: Promise<{ d?: string; add?: string }> };
-export async function generateMetadata({ params, searchParams }: Route) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const date = selectedDate(sp.d).date;
+export async function generateMetadata({ params }: Route) {
+  const { id } = await params;
+  const { date } = await getDateContext();
   const game = date ? await getGame(date, id) : null;
   return { title: game ? `${game.away_abbr} at ${game.home_abbr} analysis` : "Game analysis" };
 }
