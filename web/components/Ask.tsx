@@ -43,7 +43,7 @@ export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnable
     <div className="ask">
       <AskChat chatEnabled={chatEnabled} scopeKey={scopeKey} date={date} games={games} />
       {date && <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
-      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} /></details>}
+      <Builder date={date} onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null && !slip.retained && slip.date === date} /></details>}
     </div>
   );
 }
@@ -63,7 +63,7 @@ const gamesOf = (legs: SlipLeg[]) => [...new Set(legs.map((l) => l.game_id))];
 
 // ------------------------------------------------------------------ builder (no chat needed)
 
-function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLoad: boolean }) {
+function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipLeg[]) => void; canLoad: boolean }) {
   const slip = useMaybeSlip();
   const mode = slip?.mode ?? "explore";
   const verified = mode === "verified";
@@ -80,7 +80,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   const [out, setOut] = useState<BuildResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const requestVersion = useRef(0);
-  useEffect(() => { requestVersion.current++; setOut(null); setBusy(false); }, [mode]);
+  useEffect(() => { requestVersion.current++; setOut(null); setBusy(false); }, [mode, date]);
 
   async function build() {
     const version = ++requestVersion.current;
@@ -94,7 +94,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          date: slip?.date,
+          date,
           analysis_mode: mode,
           legs_min: legsN,
           legs_max: legsN,

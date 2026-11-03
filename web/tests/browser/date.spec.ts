@@ -45,6 +45,12 @@ for (const width of [1440, 390]) test(`${width}px Today, verified empty, pending
   await expect(page.getByText(/Analysis date: 2026-11-03/)).toBeVisible();
   await expect(page.getByText(/No other day’s forecasts were substituted/)).toBeVisible();
   await page.screenshot({path:`${shots}/ask-tonight-${width}.png`,fullPage:true});
+  await page.getByText('Open form-based parlay builder',{exact:true}).click();
+  const buildRequest = page.waitForRequest(r => r.url().endsWith('/api/parlays') && r.method() === 'POST');
+  await page.getByRole('button',{name:'Build',exact:true}).click();
+  expect((await buildRequest).postDataJSON().date).toBe('2026-11-03');
+  await expect(page.getByText('Analysis not published for the selected day.',{exact:true})).toBeVisible();
+  await page.getByText('Open form-based parlay builder',{exact:true}).click();
   await page.getByRole('button',{name:/Slip.*2026-11-02/}).click();
   await expect(page.getByRole('button',{name:'Start a new slip for 2026-11-03'})).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hoopsedge:slip:v2')!).date)).toBe('2026-11-02');
