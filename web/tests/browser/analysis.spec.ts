@@ -123,16 +123,33 @@ for (const width of [1440,390]) {
     await card.getByRole('button',{name:'Compare odds',exact:true}).click();
     const panel=card.getByRole('region',{name:'Odds comparison',exact:true});
     await expect(panel.locator('button:not([disabled])').first()).toBeVisible();
-    await page.clock.fastForward(300001);
+    await page.clock.fastForward(299000);
+    await expect(page.getByLabel('Input compatibility')).toContainText('Inputs verified unchanged');
+    await expect(panel.locator('button:not([disabled])').first()).toBeVisible();
+    await page.getByLabel('Input compatibility').scrollIntoViewIfNeeded();
+    await screenshot(page,`fixture-before-verification-expiry-${width}`);
+    await page.clock.fastForward(11001); // one 10-second UI timer tick past expiry
     await expect(page.getByLabel('Input compatibility')).toContainText('Input verification expired');
     await expect(panel.locator('button:not([disabled])')).toHaveCount(0);
     await expect(panel.getByText('Unavailable',{exact:true}).first()).toBeVisible();
+    await page.getByLabel('Input compatibility').scrollIntoViewIfNeeded();
+    await screenshot(page,`fixture-verification-expired-${width}`);
     await expect(card.getByRole('button',{name:'Add over to slip'})).toBeEnabled();
     await card.getByRole('button',{name:'Add over to slip'}).click();
     await page.locator('.gslip-bar').click();
     await expect(page.getByRole('heading',{name:'Explore this candidate'})).toBeVisible();
     await noOverflow(page);
     await screenshot(page,`material-expired-research-${width}`);
+    await page.locator('.gslip-bar').click();
+    await page.clock.fastForward(20 * 60_000);
+    await expect(panel.locator('button:not([disabled])')).toHaveCount(0);
+    await expect(card.getByRole('button',{name:'Add under to slip'})).toBeEnabled();
+    await page.getByLabel('Input compatibility').scrollIntoViewIfNeeded();
+    await screenshot(page,`fixture-quote-expired-${width}`);
+    await page.clock.fastForward(63 * 60_000);
+    await expect(page.getByText(/Pregame pricing closed two minutes before tip/)).toBeVisible();
+    await expect(card.getByRole('button',{name:'Add under to slip'})).toBeDisabled();
+    await screenshot(page,`fixture-pregame-closed-${width}`);
   });
   test(`${width}px injury change preserves recorded game analysis and blocks affected selections`, async ({page}) => {
     await page.setViewportSize({width,height:1000});

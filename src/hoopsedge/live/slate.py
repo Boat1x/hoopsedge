@@ -230,11 +230,24 @@ def odds_source(use_odds_api: bool | None = None) -> str:
     return "oddsapi" if ODDS_API_KEY else "espn"
 
 
-def oddsapi_game_lines(today: pd.DataFrame, api) -> pd.DataFrame:
+def pregame_games(games: pd.DataFrame, at) -> pd.DataFrame:
+    """One clock gate for requests; unknown status/tip is not pregame evidence."""
+    if games.empty or not {"status", "start_utc"}.issubset(games.columns):
+        return games.iloc[:0]
+    starts = pd.to_datetime(games["start_utc"], utc=True, errors="coerce")
+    return games[games["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"])
+                 & (starts > pd.Timestamp(at) + pd.Timedelta(minutes=2))]
+
+
+def oddsapi_game_lines(today: pd.DataFrame, api, *, clock=None) -> pd.DataFrame:
     """Tonight's moneylines, totals and (for the minutes model only) spreads from
     The Odds API, in espn_game_lines' columns."""
     from ..data.oddsapi import BOOK_NAMES
     from ..data.oddsapi_lines import FEATURED_WITH_SPREAD, game_lines
+    clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
+    today = pregame_games(today, clock())
+    if today.empty:
+        return pd.DataFrame()
     try:
         events = api.game_odds(FEATURED_WITH_SPREAD)
     except Exception as exc:  # odds are optional for projections
@@ -294,9 +307,9 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
 
     api = api or OddsAPI()
     clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
-    evs = api.events()
     if games_today.empty:
         return [], api.quota.remaining, 0
+    evs = api.events()
     ev_map = match_events(evs, games_today)
     starts = games_today.set_index("game_id")["start_utc"]
     ev_map = {eid: gid for eid, gid in ev_map.items() if gid in sims and
@@ -489,21 +502,24 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
 
     today = todays_games(d, archive_dir=out_dir)
     if today.empty:
+        from .forward import write_record, file_hash, utcnow
+        write_record(out_dir / "no_games.json", {"date": str(d.date()), "status": "no_games_scheduled",
+            "observed_at": utcnow(), "source_artifacts": {str(p.relative_to(out_dir)).replace("\\", "/"): file_hash(p)
+                for p in sorted((out_dir / "raw_inputs").glob("*.json"))}, "forecasts": 0, "paid_requests": 0})
         raise RuntimeError(f"No NBA games on {d.date()}")
     # Every game is simulated (the board shows them all), but only games that
     # haven't started get priced: a started game's book prices are in-game and
     # the simulation is pregame. Two minutes of slack for a clock that runs fast.
     def still_open(at: pd.Timestamp) -> set:
-        starts = pd.to_datetime(today["start_utc"], utc=True)
-        return set(today.loc[today["status"].isin(["STATUS_SCHEDULED", "STATUS_PRE"])
-                             & (starts > at + pd.Timedelta(minutes=2)), "game_id"])
+        return set(pregame_games(today, at)["game_id"])
 
     source = odds_source(use_odds_api)
     api = None
     if source == "oddsapi":
         from ..data.oddsapi import OddsAPI
         api = OddsAPI(archive_dir=PATHS.reports / "slates" / str(d.date()) / "raw_odds")
-        api.events()                    # free: sets the credit baseline from the response headers
+        if still_open(pd.Timestamp.now(tz="UTC")):
+            api.events()                # free: sets the credit baseline from the response headers
     credits_before = api.quota.used if api is not None else None
     # the model only learns from games before the slate date, so that's the cutoff to report
     # (an afternoon game already final when an evening run starts doesn't count)
@@ -524,8 +540,10 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     ab = team_absences(pf)
     # game lines: moneylines and totals to price, spreads for the minutes model only (never priced or shown)
     lines_at = pd.Timestamp.now(tz="UTC")
-    lines = oddsapi_game_lines(today, api) if source == "oddsapi" else espn_game_lines(today["game_id"].tolist())
     open_ids = still_open(lines_at)
+    open_today = today[today["game_id"].isin(open_ids)]
+    lines = (oddsapi_game_lines(open_today, api) if source == "oddsapi" else
+             espn_game_lines(open_today["game_id"].tolist()) if len(open_today) else pd.DataFrame())
     spread_now = (lines.groupby("game_id")["home_spread"].median().rename("home_spread").reset_index()
                   if len(lines) and "home_spread" in lines else pd.DataFrame(columns=["game_id", "home_spread"]))
     closing = pd.read_parquet(P / "closing.parquet")

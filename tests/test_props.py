@@ -168,7 +168,7 @@ def test_odds_api_props_and_lines_match_on_team_nicknames(monkeypatch):
                     pts=np.zeros((S, 2)), ot=np.zeros(S), player_ids=["a"], player_names=["James Harden"],
                     player_team=np.zeros(1, dtype=int), minutes=np.full((S, 1), 30.0), pcounts=pc)
     today = pd.DataFrame([{"game_id": "g", "home_abbr": "LAC", "away_abbr": "GS", "home_name": "LA Clippers",
-                           "away_name": "Golden State Warriors", "start_utc": "2099-01-01T03:00:00Z"}])
+                           "away_name": "Golden State Warriors", "start_utc": "2099-01-01T03:00:00Z", "status": "STATUS_SCHEDULED"}])
     recent = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     class Fake:

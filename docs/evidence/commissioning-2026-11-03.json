@@ -1,0 +1,935 @@
+{
+  "store_tree_sha": "a6a60a0fe71b8dac911827c2a441c76569af31ef",
+  "runs": [
+    {
+      "run_id": "41572426643",
+      "url": "https://github.com/Boat1x/hoopsedge/actions/runs/41572426643",
+      "commit": "d5b6e8ca514adde46836cac49e5903f79e8a8aeb",
+      "scheduled_due": "2026-11-02T22:17:00+00:00",
+      "cron": "17 22 * * *",
+      "created_at": "2026-11-03T03:28:40Z",
+      "job_start": "2026-11-03T03:28:50Z",
+      "schedule_delay_seconds": 18700.0,
+      "price_step": {
+        "completedAt": "2026-11-03T03:32:05Z",
+        "conclusion": "success",
+        "name": "Price tonight",
+        "number": 10,
+        "startedAt": "2026-11-03T03:29:57Z",
+        "status": "completed"
+      },
+      "publication_step": {
+        "completedAt": "2026-11-03T03:32:32Z",
+        "conclusion": "success",
+        "name": "Publish to the app",
+        "number": 15,
+        "startedAt": "2026-11-03T03:32:24Z",
+        "status": "completed"
+      },
+      "run_end": "2026-11-03T03:32:44Z",
+      "decision_at": "2026-11-03T03:32:03.974018+00:00",
+      "prediction_run_id": "2026-11-03T03:30:14.173155+00:00",
+      "quote_snapshot_id": "32c05db0b24e2296266c79fdba7f434814e489c2e9a4b328a61722da06559f83",
+      "game_status_counts": {
+        "STATUS_FINAL": 8,
+        "STATUS_IN_PROGRESS": 6,
+        "STATUS_END_PERIOD": 1
+      },
+      "games": [
+        {
+          "game_id": "401909907",
+          "home_abbr": "CLE",
+          "away_abbr": "OKC",
+          "start_utc": "2026-11-03 00:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909908",
+          "home_abbr": "CHA",
+          "away_abbr": "DET",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909909",
+          "home_abbr": "IND",
+          "away_abbr": "ATL",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909910",
+          "home_abbr": "NY",
+          "away_abbr": "BKN",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909911",
+          "home_abbr": "ORL",
+          "away_abbr": "WSH",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909912",
+          "home_abbr": "PHI",
+          "away_abbr": "CHI",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909913",
+          "home_abbr": "DAL",
+          "away_abbr": "SAC",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909914",
+          "home_abbr": "MEM",
+          "away_abbr": "NO",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909915",
+          "home_abbr": "MIN",
+          "away_abbr": "MIL",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909916",
+          "home_abbr": "HOU",
+          "away_abbr": "BOS",
+          "start_utc": "2026-11-03 01:30:00+00:00",
+          "status": "STATUS_END_PERIOD"
+        },
+        {
+          "game_id": "401909917",
+          "home_abbr": "SA",
+          "away_abbr": "UTAH",
+          "start_utc": "2026-11-03 01:30:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909918",
+          "home_abbr": "DEN",
+          "away_abbr": "POR",
+          "start_utc": "2026-11-03 02:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909919",
+          "home_abbr": "GS",
+          "away_abbr": "PHX",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909920",
+          "home_abbr": "LAC",
+          "away_abbr": "TOR",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909921",
+          "home_abbr": "LAL",
+          "away_abbr": "MIA",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        }
+      ],
+      "raw_quote_rows": 590,
+      "normalized_source_quotes": 0,
+      "priced_markets": 0,
+      "paid_credits_in_existing_scheduled_run": 3,
+      "material_status_counts": {
+        "verified_unchanged": 12,
+        "required_unavailable": 3
+      },
+      "material_rejections": {
+        "401909910": "injury source does not explicitly cover both teams",
+        "401909915": "injury source does not explicitly cover both teams",
+        "401909921": "injury source does not explicitly cover both teams"
+      },
+      "source_times": [
+        {
+          "kind": "injuries",
+          "source_timestamp": "2026-11-03T03:29:53Z",
+          "requested_at": "2026-11-03T03:29:59.845828+00:00",
+          "received_at": "2026-11-03T03:29:59.929252+00:00"
+        },
+        {
+          "kind": "scoreboard",
+          "source_timestamp": null,
+          "requested_at": "2026-11-03T03:29:59.601511+00:00",
+          "received_at": "2026-11-03T03:29:59.717463+00:00"
+        }
+      ],
+      "verification_expiry": "2026-11-03T03:34:59.717463+00:00",
+      "verification_seconds_left_at_publication_completion": 147.717463,
+      "capture_id": "3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d",
+      "manifest_sha256": "0faa461dd15e60ef8b94a264b42c75cb4da0474e33a56f487fab6babdc8c49ec",
+      "artifact_count": 49,
+      "capture_counts": {
+        "eligible_singles": 0,
+        "predictions": 15,
+        "raw_source_quotes": 590,
+        "rejected_source_quotes": 590
+      },
+      "prediction_kinds": {
+        "compatibility_observation": 15
+      },
+      "prediction_exclusion_reasons": {
+        "injury source does not explicitly cover both teams": 3
+      },
+      "source_rejection_reasons": {
+        "not_normalized_by_live_parser": 590,
+        "spreads_excluded": 216
+      },
+      "receipt": [
+        {
+          "capture_id": "3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d",
+          "manifest_sha256": "da13141791e36fbb14cea55c4e866a236121a4423a2170416b91de43b283501a",
+          "path": "forward/v1/captures/3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d/manifest.json",
+          "source_archive": {
+            "bytes": 24031041,
+            "sha256": "d40ebb03c730937cde3333d80edd3b4d551819964498ad19c1b8fe3baac75d94",
+            "url": "https://github.com/Boat1x/hoopsedge/blob/data-odds-snapshots/raw/2026-11-02-41572426643-1.tar.gz"
+          },
+          "stored_at": "2026-11-03T03:32:22Z"
+        }
+      ],
+      "source_archive": {
+        "record_manifest": {
+          "path": "forward/3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d/manifest.json",
+          "sha256": "0faa461dd15e60ef8b94a264b42c75cb4da0474e33a56f487fab6babdc8c49ec",
+          "schema": "hoopsedge-forward-v1"
+        },
+        "source_archive": {
+          "url": "https://github.com/Boat1x/hoopsedge/blob/data-odds-snapshots/raw/2026-11-02-41572426643-1.tar.gz",
+          "sha256": "d40ebb03c730937cde3333d80edd3b4d551819964498ad19c1b8fe3baac75d94",
+          "bytes": 24031041
+        }
+      },
+      "report": {
+        "all_eligible_snapshot_diagnostics": {},
+        "coverage": {
+          "eligible_snapshot_forecasts": 0,
+          "exclusions": {},
+          "pending": 0,
+          "primary_singles": 0,
+          "raw_quote_snapshots": 590,
+          "raw_rejected_quote_snapshots": 590,
+          "settlement_exceptions": {},
+          "snapshot_records": 15,
+          "source_rejection_reasons": {
+            "not_normalized_by_live_parser": 590,
+            "spreads_excluded": 216
+          }
+        },
+        "generated_at": "2026-11-03T03:32:36.742786+00:00",
+        "limitations": [
+          "Market/model/blended scores use exactly the same decisive observations.",
+          "Bookmaker-specific void, push, reduced-leg and unusual settlement rules remain unsupported; full-cohort returns are withheld.",
+          "Recorded offered prices do not establish venue access, limits or actual fills.",
+          "Historical pilot remains coverage-only; no historical rows enter this prospective cohort.",
+          "Original receipt times for older training box scores are unknown; hashes, cutoff, frozen features and fitted artifacts are preserved."
+        ],
+        "parlays": {
+          "candidate_snapshots": 0,
+          "metrics": null,
+          "returns": null,
+          "status": "Unvalidated: no verified exact-ticket prices or matched market joint probabilities. Singles do not validate parlays."
+        },
+        "policy": {
+          "calibration_bins": 10,
+          "id": "forward-paper-v2",
+          "log_loss_clip": 1e-06,
+          "parlays": {
+            "candidate_selection": "One lexicographically first nonconflicting pair of eligible markets per game, without ranking by edge. Candidate snapshots remain coverage-only.",
+            "cohort": "Separate from singles; no inferred market-only joint probability or combined quote",
+            "current_status": "No verified exact-ticket provider or validated parlay strategy; coverage and abstentions only"
+          },
+          "primary": {
+            "blended_baseline": "Logit blend of the model and the same-book no-vig probability using the archived stat weights.",
+            "deployed_strategy": "Abstains from recommendations while model validation is unestablished",
+            "market_baseline": "Power de-vig of two fresh opposing outcomes at the exact same bookmaker, player, stat and line; one-sided prices excluded from the matched cohort. Consensus forecasts are preserved as separate diagnostics.",
+            "material_compatibility": "Verified unchanged supported inputs; required sources received within 300 seconds and complete for affected teams. Missing injury records are not clearance.",
+            "max_horizon_seconds_inclusive": 86400,
+            "max_quote_age_seconds_exclusive": 1200,
+            "min_horizon_seconds_exclusive": 120,
+            "model_baseline": "Frozen model conditional probability from the original prediction simulation. Price updates cannot change it.",
+            "paper_policy": "All eligible singles at each recorded book price; separate diagnostic positive-estimated-EV subset, never a recommendation",
+            "probability_target": "Win conditional on a decisive (non-push, non-void) outcome, matched model/market/blend observations",
+            "selection": "First eligible archived snapshot for each game/book/market/athlete/stat/side, irrespective of edge; line and refresh do not create another primary decision",
+            "settlement": "Decisive outcomes only for scoring and paper returns; pushes, DNP/voids, missing players, unusual rules and corrections are explicit exceptions, with no assumed refunds",
+            "unit_stake": 1
+          },
+          "primary_horizon_buckets_seconds": [
+            120,
+            3600,
+            21600,
+            86400
+          ],
+          "prior_policy": "forward-paper-v1 is immutable and remains a separate legacy cohort; no retrospective relabeling.",
+          "promotion": "Never automatic by elapsed days, sample size, a positive return or quote verification",
+          "purpose": "Prospective forecasting and paper execution research; no validated recommendations or automated wagering",
+          "registered_at": "2026-11-03T02:15:11Z",
+          "secondary": "Score all eligible snapshot forecasts descriptively on matched outcomes, including alternate lines and refreshes. Their count is not independent decisions; do not aggregate strategy returns across refreshes. Primary decisions break simultaneous ties by record_id hash.",
+          "uncertainty": {
+            "block_dates": 7,
+            "level": 0.95,
+            "method": "paired circular moving-block bootstrap of slate dates, preserving all games, books, sides and markets within dates",
+            "minimum_dates": 14,
+            "replicates": 1000,
+            "seed": 7112026
+          },
+          "versioning": "Append-only capture, settlement and report versions; policy/code/model changes start separate cohorts. No retrospective eligibility or period tuning."
+        },
+        "recommendations_enabled": false,
+        "record_set_sha256": "8cac5ba32b32428c8834b27f7fde33b426c06b7553cd430a002cb60a91837bdf",
+        "schema": "hoopsedge-forward-report-v1",
+        "settlement_set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "singles_by_model_version": {},
+        "source_capture_manifests": {
+          "3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d": "da13141791e36fbb14cea55c4e866a236121a4423a2170416b91de43b283501a"
+        },
+        "status": "No settled prospective observations yet",
+        "validation_status": "unvalidated"
+      },
+      "raw_event_schedule": [
+        {
+          "id": "6907851d65a9d0046d4c6c2f4ffb5e80",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Milwaukee Bucks",
+          "commence_time": "2026-11-03T01:10:51Z"
+        },
+        {
+          "id": "df7f8fce0b1c11db5140d60e1e126eb3",
+          "home_team": "Dallas Mavericks",
+          "away_team": "Sacramento Kings",
+          "commence_time": "2026-11-03T01:11:00Z"
+        },
+        {
+          "id": "6579d9162df09172d12f48eecc5220fb",
+          "home_team": "Memphis Grizzlies",
+          "away_team": "New Orleans Pelicans",
+          "commence_time": "2026-11-03T01:11:33Z"
+        },
+        {
+          "id": "d6cb49b0ae478270e74d0e7ce7082e57",
+          "home_team": "Houston Rockets",
+          "away_team": "Boston Celtics",
+          "commence_time": "2026-11-03T01:40:36Z"
+        },
+        {
+          "id": "fe9664deb3e21a28b10a3de39adfb82a",
+          "home_team": "San Antonio Spurs",
+          "away_team": "Utah Jazz",
+          "commence_time": "2026-11-03T01:40:42Z"
+        },
+        {
+          "id": "1dd700c1205f0c7287e5df99c7a17822",
+          "home_team": "Denver Nuggets",
+          "away_team": "Portland Trail Blazers",
+          "commence_time": "2026-11-03T02:10:53Z"
+        },
+        {
+          "id": "f4e4165c2b9e53531629f6d0ab982b13",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-11-03T03:10:54Z"
+        },
+        {
+          "id": "27c333f22603d4eda3b9b6a3888476dc",
+          "home_team": "Golden State Warriors",
+          "away_team": "Phoenix Suns",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "afde8462706839f30115ea9d5f761066",
+          "home_team": "Los Angeles Clippers",
+          "away_team": "Toronto Raptors",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "a6555e8b7252dfb32f1817fc8c59ad83",
+          "home_team": "New York Knicks",
+          "away_team": "San Antonio Spurs",
+          "commence_time": "2026-12-25T17:10:00Z"
+        },
+        {
+          "id": "d60e7fc0690e4dff121a086395e24de4",
+          "home_team": "Boston Celtics",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-12-25T19:40:00Z"
+        },
+        {
+          "id": "dfd908bad3a3bfcae9e08bf128273b18",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Philadelphia 76ers",
+          "commence_time": "2026-12-25T22:10:00Z"
+        },
+        {
+          "id": "2b7218aa25cf98318a40e6f2469a5c5d",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Oklahoma City Thunder",
+          "commence_time": "2026-12-26T01:10:00Z"
+        },
+        {
+          "id": "85a2379bc49135f2759709e55af0c4c6",
+          "home_team": "Golden State Warriors",
+          "away_team": "Denver Nuggets",
+          "commence_time": "2026-12-26T03:40:00Z"
+        },
+        {
+          "id": "6907851d65a9d0046d4c6c2f4ffb5e80",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Milwaukee Bucks",
+          "commence_time": "2026-11-03T01:10:51Z"
+        },
+        {
+          "id": "df7f8fce0b1c11db5140d60e1e126eb3",
+          "home_team": "Dallas Mavericks",
+          "away_team": "Sacramento Kings",
+          "commence_time": "2026-11-03T01:11:00Z"
+        },
+        {
+          "id": "6579d9162df09172d12f48eecc5220fb",
+          "home_team": "Memphis Grizzlies",
+          "away_team": "New Orleans Pelicans",
+          "commence_time": "2026-11-03T01:11:33Z"
+        },
+        {
+          "id": "d6cb49b0ae478270e74d0e7ce7082e57",
+          "home_team": "Houston Rockets",
+          "away_team": "Boston Celtics",
+          "commence_time": "2026-11-03T01:40:36Z"
+        },
+        {
+          "id": "fe9664deb3e21a28b10a3de39adfb82a",
+          "home_team": "San Antonio Spurs",
+          "away_team": "Utah Jazz",
+          "commence_time": "2026-11-03T01:40:42Z"
+        },
+        {
+          "id": "1dd700c1205f0c7287e5df99c7a17822",
+          "home_team": "Denver Nuggets",
+          "away_team": "Portland Trail Blazers",
+          "commence_time": "2026-11-03T02:10:53Z"
+        },
+        {
+          "id": "f4e4165c2b9e53531629f6d0ab982b13",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-11-03T03:10:54Z"
+        },
+        {
+          "id": "27c333f22603d4eda3b9b6a3888476dc",
+          "home_team": "Golden State Warriors",
+          "away_team": "Phoenix Suns",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "afde8462706839f30115ea9d5f761066",
+          "home_team": "Los Angeles Clippers",
+          "away_team": "Toronto Raptors",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "a6555e8b7252dfb32f1817fc8c59ad83",
+          "home_team": "New York Knicks",
+          "away_team": "San Antonio Spurs",
+          "commence_time": "2026-12-25T17:10:00Z"
+        },
+        {
+          "id": "d60e7fc0690e4dff121a086395e24de4",
+          "home_team": "Boston Celtics",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-12-25T19:40:00Z"
+        },
+        {
+          "id": "dfd908bad3a3bfcae9e08bf128273b18",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Philadelphia 76ers",
+          "commence_time": "2026-12-25T22:10:00Z"
+        },
+        {
+          "id": "2b7218aa25cf98318a40e6f2469a5c5d",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Oklahoma City Thunder",
+          "commence_time": "2026-12-26T01:10:00Z"
+        },
+        {
+          "id": "85a2379bc49135f2759709e55af0c4c6",
+          "home_team": "Golden State Warriors",
+          "away_team": "Denver Nuggets",
+          "commence_time": "2026-12-26T03:40:00Z"
+        }
+      ],
+      "actual_publication_at": "2026-11-03T03:32:28.220439Z",
+      "supabase_run_id": 10,
+      "source_quote_time_range": {
+        "oldest": "2026-11-03T03:18:40+00:00",
+        "newest": "2026-11-03T03:30:12+00:00",
+        "fresh_at_decision": 590
+      },
+      "verification_seconds_left_at_actual_publication": 151.497024
+    },
+    {
+      "run_id": "41575484114",
+      "url": "https://github.com/Boat1x/hoopsedge/actions/runs/41575484114",
+      "commit": "d5b6e8ca514adde46836cac49e5903f79e8a8aeb",
+      "scheduled_due": "2026-11-02T23:41:00+00:00",
+      "cron": "41 23 * * *",
+      "created_at": "2026-11-03T04:00:08Z",
+      "job_start": "2026-11-03T04:00:16Z",
+      "schedule_delay_seconds": 15548.0,
+      "price_step": {
+        "completedAt": "2026-11-03T04:03:17Z",
+        "conclusion": "success",
+        "name": "Price tonight",
+        "number": 10,
+        "startedAt": "2026-11-03T04:01:14Z",
+        "status": "completed"
+      },
+      "publication_step": {
+        "completedAt": "2026-11-03T04:03:42Z",
+        "conclusion": "success",
+        "name": "Publish to the app",
+        "number": 15,
+        "startedAt": "2026-11-03T04:03:35Z",
+        "status": "completed"
+      },
+      "run_end": "2026-11-03T04:03:54Z",
+      "decision_at": "2026-11-03T04:03:16.681300+00:00",
+      "prediction_run_id": "2026-11-03T04:01:30.681644+00:00",
+      "quote_snapshot_id": "0468beafecef0316ed287c791d4ed0bf56376b91e42a916c6c49a045c0e802d5",
+      "game_status_counts": {
+        "STATUS_FINAL": 10,
+        "STATUS_IN_PROGRESS": 5
+      },
+      "games": [
+        {
+          "game_id": "401909907",
+          "home_abbr": "CLE",
+          "away_abbr": "OKC",
+          "start_utc": "2026-11-03 00:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909908",
+          "home_abbr": "CHA",
+          "away_abbr": "DET",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909909",
+          "home_abbr": "IND",
+          "away_abbr": "ATL",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909910",
+          "home_abbr": "NY",
+          "away_abbr": "BKN",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909911",
+          "home_abbr": "ORL",
+          "away_abbr": "WSH",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909912",
+          "home_abbr": "PHI",
+          "away_abbr": "CHI",
+          "start_utc": "2026-11-03 00:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909913",
+          "home_abbr": "DAL",
+          "away_abbr": "SAC",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909914",
+          "home_abbr": "MEM",
+          "away_abbr": "NO",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909915",
+          "home_abbr": "MIN",
+          "away_abbr": "MIL",
+          "start_utc": "2026-11-03 01:00:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909916",
+          "home_abbr": "HOU",
+          "away_abbr": "BOS",
+          "start_utc": "2026-11-03 01:30:00+00:00",
+          "status": "STATUS_FINAL"
+        },
+        {
+          "game_id": "401909917",
+          "home_abbr": "SA",
+          "away_abbr": "UTAH",
+          "start_utc": "2026-11-03 01:30:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909918",
+          "home_abbr": "DEN",
+          "away_abbr": "POR",
+          "start_utc": "2026-11-03 02:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909919",
+          "home_abbr": "GS",
+          "away_abbr": "PHX",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909920",
+          "home_abbr": "LAC",
+          "away_abbr": "TOR",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        },
+        {
+          "game_id": "401909921",
+          "home_abbr": "LAL",
+          "away_abbr": "MIA",
+          "start_utc": "2026-11-03 03:00:00+00:00",
+          "status": "STATUS_IN_PROGRESS"
+        }
+      ],
+      "raw_quote_rows": 430,
+      "normalized_source_quotes": 0,
+      "priced_markets": 0,
+      "paid_credits_in_existing_scheduled_run": 3,
+      "material_status_counts": {
+        "verified_unchanged": 12,
+        "required_unavailable": 3
+      },
+      "material_rejections": {
+        "401909910": "injury source does not explicitly cover both teams",
+        "401909915": "injury source does not explicitly cover both teams",
+        "401909921": "injury source does not explicitly cover both teams"
+      },
+      "source_times": [
+        {
+          "kind": "injuries",
+          "source_timestamp": "2026-11-03T04:01:07Z",
+          "requested_at": "2026-11-03T04:01:16.418530+00:00",
+          "received_at": "2026-11-03T04:01:16.574981+00:00"
+        },
+        {
+          "kind": "scoreboard",
+          "source_timestamp": null,
+          "requested_at": "2026-11-03T04:01:16.085983+00:00",
+          "received_at": "2026-11-03T04:01:16.219376+00:00"
+        }
+      ],
+      "verification_expiry": "2026-11-03T04:06:16.219376+00:00",
+      "verification_seconds_left_at_publication_completion": 154.219376,
+      "capture_id": "5d67c0827005c8ba57de72ead787f2dd5ee5b7f7f9daba3e571ec4c20275dd2a",
+      "manifest_sha256": "a0ea82a9fd03f67c041de03754192065ec957f9929756a9e897a28417805a62f",
+      "artifact_count": 49,
+      "capture_counts": {
+        "eligible_singles": 0,
+        "predictions": 15,
+        "raw_source_quotes": 430,
+        "rejected_source_quotes": 430
+      },
+      "prediction_kinds": {
+        "compatibility_observation": 15
+      },
+      "prediction_exclusion_reasons": {
+        "injury source does not explicitly cover both teams": 3
+      },
+      "source_rejection_reasons": {
+        "not_normalized_by_live_parser": 430,
+        "spreads_excluded": 158
+      },
+      "receipt": [
+        {
+          "capture_id": "5d67c0827005c8ba57de72ead787f2dd5ee5b7f7f9daba3e571ec4c20275dd2a",
+          "manifest_sha256": "0945ec7343d4b77ef4d95016ef804744157026bd563e29d32b72370cb0454d24",
+          "path": "forward/v1/captures/5d67c0827005c8ba57de72ead787f2dd5ee5b7f7f9daba3e571ec4c20275dd2a/manifest.json",
+          "source_archive": {
+            "bytes": 24028128,
+            "sha256": "73d6f3d9a21aa2ed72d01ea2fec9b0e714f60c0f931fc1c52ac36a452550b906",
+            "url": "https://github.com/Boat1x/hoopsedge/blob/data-odds-snapshots/raw/2026-11-02-41575484114-1.tar.gz"
+          },
+          "stored_at": "2026-11-03T04:03:33Z"
+        }
+      ],
+      "source_archive": {
+        "record_manifest": {
+          "path": "forward/5d67c0827005c8ba57de72ead787f2dd5ee5b7f7f9daba3e571ec4c20275dd2a/manifest.json",
+          "sha256": "a0ea82a9fd03f67c041de03754192065ec957f9929756a9e897a28417805a62f",
+          "schema": "hoopsedge-forward-v1"
+        },
+        "source_archive": {
+          "url": "https://github.com/Boat1x/hoopsedge/blob/data-odds-snapshots/raw/2026-11-02-41575484114-1.tar.gz",
+          "sha256": "73d6f3d9a21aa2ed72d01ea2fec9b0e714f60c0f931fc1c52ac36a452550b906",
+          "bytes": 24028128
+        }
+      },
+      "report": {
+        "all_eligible_snapshot_diagnostics": {},
+        "coverage": {
+          "eligible_snapshot_forecasts": 0,
+          "exclusions": {},
+          "pending": 0,
+          "primary_singles": 0,
+          "raw_quote_snapshots": 1020,
+          "raw_rejected_quote_snapshots": 1020,
+          "settlement_exceptions": {},
+          "snapshot_records": 30,
+          "source_rejection_reasons": {
+            "not_normalized_by_live_parser": 1020,
+            "spreads_excluded": 374
+          }
+        },
+        "generated_at": "2026-11-03T04:03:46.832713+00:00",
+        "limitations": [
+          "Market/model/blended scores use exactly the same decisive observations.",
+          "Bookmaker-specific void, push, reduced-leg and unusual settlement rules remain unsupported; full-cohort returns are withheld.",
+          "Recorded offered prices do not establish venue access, limits or actual fills.",
+          "Historical pilot remains coverage-only; no historical rows enter this prospective cohort.",
+          "Original receipt times for older training box scores are unknown; hashes, cutoff, frozen features and fitted artifacts are preserved."
+        ],
+        "parlays": {
+          "candidate_snapshots": 0,
+          "metrics": null,
+          "returns": null,
+          "status": "Unvalidated: no verified exact-ticket prices or matched market joint probabilities. Singles do not validate parlays."
+        },
+        "policy": {
+          "calibration_bins": 10,
+          "id": "forward-paper-v2",
+          "log_loss_clip": 1e-06,
+          "parlays": {
+            "candidate_selection": "One lexicographically first nonconflicting pair of eligible markets per game, without ranking by edge. Candidate snapshots remain coverage-only.",
+            "cohort": "Separate from singles; no inferred market-only joint probability or combined quote",
+            "current_status": "No verified exact-ticket provider or validated parlay strategy; coverage and abstentions only"
+          },
+          "primary": {
+            "blended_baseline": "Logit blend of the model and the same-book no-vig probability using the archived stat weights.",
+            "deployed_strategy": "Abstains from recommendations while model validation is unestablished",
+            "market_baseline": "Power de-vig of two fresh opposing outcomes at the exact same bookmaker, player, stat and line; one-sided prices excluded from the matched cohort. Consensus forecasts are preserved as separate diagnostics.",
+            "material_compatibility": "Verified unchanged supported inputs; required sources received within 300 seconds and complete for affected teams. Missing injury records are not clearance.",
+            "max_horizon_seconds_inclusive": 86400,
+            "max_quote_age_seconds_exclusive": 1200,
+            "min_horizon_seconds_exclusive": 120,
+            "model_baseline": "Frozen model conditional probability from the original prediction simulation. Price updates cannot change it.",
+            "paper_policy": "All eligible singles at each recorded book price; separate diagnostic positive-estimated-EV subset, never a recommendation",
+            "probability_target": "Win conditional on a decisive (non-push, non-void) outcome, matched model/market/blend observations",
+            "selection": "First eligible archived snapshot for each game/book/market/athlete/stat/side, irrespective of edge; line and refresh do not create another primary decision",
+            "settlement": "Decisive outcomes only for scoring and paper returns; pushes, DNP/voids, missing players, unusual rules and corrections are explicit exceptions, with no assumed refunds",
+            "unit_stake": 1
+          },
+          "primary_horizon_buckets_seconds": [
+            120,
+            3600,
+            21600,
+            86400
+          ],
+          "prior_policy": "forward-paper-v1 is immutable and remains a separate legacy cohort; no retrospective relabeling.",
+          "promotion": "Never automatic by elapsed days, sample size, a positive return or quote verification",
+          "purpose": "Prospective forecasting and paper execution research; no validated recommendations or automated wagering",
+          "registered_at": "2026-11-03T02:15:11Z",
+          "secondary": "Score all eligible snapshot forecasts descriptively on matched outcomes, including alternate lines and refreshes. Their count is not independent decisions; do not aggregate strategy returns across refreshes. Primary decisions break simultaneous ties by record_id hash.",
+          "uncertainty": {
+            "block_dates": 7,
+            "level": 0.95,
+            "method": "paired circular moving-block bootstrap of slate dates, preserving all games, books, sides and markets within dates",
+            "minimum_dates": 14,
+            "replicates": 1000,
+            "seed": 7112026
+          },
+          "versioning": "Append-only capture, settlement and report versions; policy/code/model changes start separate cohorts. No retrospective eligibility or period tuning."
+        },
+        "recommendations_enabled": false,
+        "record_set_sha256": "4c698033ec0ce04472b673ae33c0ab286dad361eeaec38db99f5264119663527",
+        "schema": "hoopsedge-forward-report-v1",
+        "settlement_set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "singles_by_model_version": {},
+        "source_capture_manifests": {
+          "3da5c30d337a920a0e8398333c3c8cb485b06d555c044b4f7596502a5110686d": "da13141791e36fbb14cea55c4e866a236121a4423a2170416b91de43b283501a",
+          "5d67c0827005c8ba57de72ead787f2dd5ee5b7f7f9daba3e571ec4c20275dd2a": "0945ec7343d4b77ef4d95016ef804744157026bd563e29d32b72370cb0454d24"
+        },
+        "status": "No settled prospective observations yet",
+        "validation_status": "unvalidated"
+      },
+      "raw_event_schedule": [
+        {
+          "id": "d6cb49b0ae478270e74d0e7ce7082e57",
+          "home_team": "Houston Rockets",
+          "away_team": "Boston Celtics",
+          "commence_time": "2026-11-03T01:40:36Z"
+        },
+        {
+          "id": "fe9664deb3e21a28b10a3de39adfb82a",
+          "home_team": "San Antonio Spurs",
+          "away_team": "Utah Jazz",
+          "commence_time": "2026-11-03T01:40:42Z"
+        },
+        {
+          "id": "1dd700c1205f0c7287e5df99c7a17822",
+          "home_team": "Denver Nuggets",
+          "away_team": "Portland Trail Blazers",
+          "commence_time": "2026-11-03T02:10:53Z"
+        },
+        {
+          "id": "f4e4165c2b9e53531629f6d0ab982b13",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-11-03T03:10:54Z"
+        },
+        {
+          "id": "27c333f22603d4eda3b9b6a3888476dc",
+          "home_team": "Golden State Warriors",
+          "away_team": "Phoenix Suns",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "afde8462706839f30115ea9d5f761066",
+          "home_team": "Los Angeles Clippers",
+          "away_team": "Toronto Raptors",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "a6555e8b7252dfb32f1817fc8c59ad83",
+          "home_team": "New York Knicks",
+          "away_team": "San Antonio Spurs",
+          "commence_time": "2026-12-25T17:10:00Z"
+        },
+        {
+          "id": "d60e7fc0690e4dff121a086395e24de4",
+          "home_team": "Boston Celtics",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-12-25T19:40:00Z"
+        },
+        {
+          "id": "dfd908bad3a3bfcae9e08bf128273b18",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Philadelphia 76ers",
+          "commence_time": "2026-12-25T22:10:00Z"
+        },
+        {
+          "id": "2b7218aa25cf98318a40e6f2469a5c5d",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Oklahoma City Thunder",
+          "commence_time": "2026-12-26T01:10:00Z"
+        },
+        {
+          "id": "85a2379bc49135f2759709e55af0c4c6",
+          "home_team": "Golden State Warriors",
+          "away_team": "Denver Nuggets",
+          "commence_time": "2026-12-26T03:40:00Z"
+        },
+        {
+          "id": "d6cb49b0ae478270e74d0e7ce7082e57",
+          "home_team": "Houston Rockets",
+          "away_team": "Boston Celtics",
+          "commence_time": "2026-11-03T01:40:36Z"
+        },
+        {
+          "id": "fe9664deb3e21a28b10a3de39adfb82a",
+          "home_team": "San Antonio Spurs",
+          "away_team": "Utah Jazz",
+          "commence_time": "2026-11-03T01:40:42Z"
+        },
+        {
+          "id": "1dd700c1205f0c7287e5df99c7a17822",
+          "home_team": "Denver Nuggets",
+          "away_team": "Portland Trail Blazers",
+          "commence_time": "2026-11-03T02:10:53Z"
+        },
+        {
+          "id": "f4e4165c2b9e53531629f6d0ab982b13",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-11-03T03:10:54Z"
+        },
+        {
+          "id": "27c333f22603d4eda3b9b6a3888476dc",
+          "home_team": "Golden State Warriors",
+          "away_team": "Phoenix Suns",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "afde8462706839f30115ea9d5f761066",
+          "home_team": "Los Angeles Clippers",
+          "away_team": "Toronto Raptors",
+          "commence_time": "2026-11-03T03:13:00Z"
+        },
+        {
+          "id": "a6555e8b7252dfb32f1817fc8c59ad83",
+          "home_team": "New York Knicks",
+          "away_team": "San Antonio Spurs",
+          "commence_time": "2026-12-25T17:10:00Z"
+        },
+        {
+          "id": "d60e7fc0690e4dff121a086395e24de4",
+          "home_team": "Boston Celtics",
+          "away_team": "Miami Heat",
+          "commence_time": "2026-12-25T19:40:00Z"
+        },
+        {
+          "id": "dfd908bad3a3bfcae9e08bf128273b18",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Philadelphia 76ers",
+          "commence_time": "2026-12-25T22:10:00Z"
+        },
+        {
+          "id": "2b7218aa25cf98318a40e6f2469a5c5d",
+          "home_team": "Minnesota Timberwolves",
+          "away_team": "Oklahoma City Thunder",
+          "commence_time": "2026-12-26T01:10:00Z"
+        },
+        {
+          "id": "85a2379bc49135f2759709e55af0c4c6",
+          "home_team": "Golden State Warriors",
+          "away_team": "Denver Nuggets",
+          "commence_time": "2026-12-26T03:40:00Z"
+        }
+      ],
+      "actual_publication_at": "2026-11-03T04:03:39.150334Z",
+      "supabase_run_id": 11,
+      "source_quote_time_range": {
+        "oldest": "2026-11-03T03:54:27+00:00",
+        "newest": "2026-11-03T04:01:29+00:00",
+        "fresh_at_decision": 430
+      },
+      "verification_seconds_left_at_actual_publication": 157.069042
+    }
+  ],
+  "settlement_events": 0,
+  "commissioning": {
+    "real_pregame_publication_demonstrated": false,
+    "real_forecast_to_settlement_demonstrated": false,
+    "task_initiated_paid_requests": 0,
+    "task_initiated_monitor_source_requests": 0,
+    "task_initiated_historical_downloads": 0
+  }
+}

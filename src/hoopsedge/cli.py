@@ -108,7 +108,7 @@ def slate(date: str = typer.Option(str(_date.today()), help="YYYY-MM-DD"), sims:
                       f"{r.ev:+.1%}", f"${r.stake_frac * bankroll:,.0f}")
         con.print(t)
     else:
-        con.print("[yellow]No straight bets clear the EV floor.[/yellow]")
+        con.print("[yellow]Model research is available; validated recommendations are disabled.[/yellow]")
     for p in res.parlays[:5]:
         con.print(f"PARLAY {p['offered_american']:+d} (fair {p['fair_american']:+d}, EV {p['ev']:+.1%}): " + " | ".join(p["legs"]))
     for p in res.sgps[:8]:

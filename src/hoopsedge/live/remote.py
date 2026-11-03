@@ -274,6 +274,31 @@ def pack_sims(blob: bytes) -> int:
     return int(json.loads(raw[4:4 + m])["n"])
 
 
+def check_publication_window(payload: dict, now=None) -> list[str]:
+    """Late full-slate guard, repeated by SQL under the publication lock.
+
+    Closed runs still keep their archive/forward receipt; they cannot replace the
+    last recorded pregame board. Unverified research remains labeled research.
+    """
+    from .slate import pregame_games
+    from ..pricing.market import fresh_quote
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    meta = payload["slate"]["meta"]
+    games = pd.DataFrame(meta.get("decision_inputs", {}).get("games", []))
+    eligible = pregame_games(games, now)
+    gids = set(eligible["game_id"].astype(str)) if len(eligible) else set()
+    if not gids:
+        return []
+    for row in payload["picks"]:
+        if row["game_id"] not in gids or not fresh_quote(row.get("quoted_at"), now):
+            raise ValueError("Quote expired or game crossed the pre-tip cutoff while recording; not published")
+        check = meta.get("material_by_game", {}).get(row["game_id"], {})
+        until = pd.to_datetime(check.get("valid_until"), utc=True, errors="coerce")
+        if check.get("status") == "verified_unchanged" and (pd.isna(until) or now >= until):
+            raise ValueError("Material verification expired while recording; not published")
+    return sorted(gids)
+
+
 def publish(date: str, ingest: Ingest | None = None) -> dict:
     ingest = ingest or Ingest()
     payload = slate_payload(date)
@@ -283,6 +308,8 @@ def publish(date: str, ingest: Ingest | None = None) -> dict:
     verified = verify_record(slate_dir(date))
     if verified["manifest_sha256"] != payload["slate"]["meta"].get("record_manifest", {}).get("sha256"):
         raise ValueError("Publication reference does not match the verified model archive")
+    if not check_publication_window(payload):
+        return {"published": False, "reason": "no_eligible_pregame_games", "forward_receipt": payload["slate"]["meta"]["forward_receipt"]}
     cand = candidates_file(date)
     # the ingest function publishes a run only with its candidate file (see candidates_file)
     out = {"sim_packs": 0, "pack_bytes": 0}
@@ -297,6 +324,8 @@ def publish(date: str, ingest: Ingest | None = None) -> dict:
         payload["slate"]["meta"]["model_pack_hashes"][gid] = verified["artifacts"][f"sims/{f.name}"]["sha256"]
         out["sim_packs"] += 1
         out["pack_bytes"] += len(blob)
+    if not check_publication_window(payload):
+        return {"published": False, "reason": "all_games_crossed_cutoff_during_processing"}
     out["slate"] = ingest.call("slate", payload=payload, candidates_b64=base64.b64encode(cand).decode())
     return out
 

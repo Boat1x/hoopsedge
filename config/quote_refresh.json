@@ -1,5 +1,6 @@
 {
   "approved": false,
+  "monitor_approval": null,
   "approval_reference": null,
   "budget_id": "quote-refresh-v1",
   "approval": null,

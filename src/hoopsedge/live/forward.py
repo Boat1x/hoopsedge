@@ -215,7 +215,7 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
             reasons.append("missing_frozen_calibration_configuration")
         material = context.get("material_by_game", {}).get(leg.game_id, {})
         verified_until = stamp(material.get("valid_until"))
-        if material.get("status") != "verified_unchanged" or pd.isna(verified_until) or verified_until < at:
+        if material.get("status") != "verified_unchanged" or pd.isna(verified_until) or verified_until <= at:
             reasons.append("material_input_compatibility_unverified")
         if any(stamp(r["received_at"]) > at or pd.isna(stamp(r["received_at"])) for r in input_times):
             reasons.append("input_not_received_by_prediction")
