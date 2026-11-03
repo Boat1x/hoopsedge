@@ -4,6 +4,10 @@ The app is **Slide Picks** ("Slide" for short); see [docs/BRAND.md](docs/BRAND.m
 The repository, the Python package (`hoopsedge`), environment variables (`HOOPSEDGE_*`), storage keys
 and the model version string keep the original name on purpose: they are technical identifiers, not branding.
 
+**NHL:** the `/nhl` board adds matchup modals, player projections and unconfirmed
+goalie-save scenarios using a separate, explicitly uncalibrated statistical
+baseline. See [NHL implementation and validation status](docs/NHL.md).
+
 NBA pricing engine: a correlated game simulator that prices every total,
 moneyline, team total and player prop from one set of draws, compares each to
 de-vigged market odds, and builds straight bets, cross-game parlays and

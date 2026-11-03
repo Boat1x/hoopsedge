@@ -1,0 +1,176 @@
+{
+  "checkedAt": "2026-11-03T14:39:54.747Z",
+  "date": "2026-11-03",
+  "status": "unavailable",
+  "games": 11,
+  "availableForecasts": 0,
+  "sourceReceipts": 32,
+  "observations": [
+    "Daily schedule returned HTTP 200; daily games omit gameDate and inherit the enclosing day date.",
+    "Real adapter smoke loaded 11 scheduled games after date normalization fix.",
+    "Cold full-slate retrieval encountered HTTP 429; no game had sufficient verified history for a forecast.",
+    "Subsequent code adds warm-process Retry-After cooldown and stops queued requests on 429/403; this change is verified by tests, not another live burst."
+  ],
+  "sources": [
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/ANA/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.868Z",
+      "sha256": "f3378005aa2c313abfea5a3e0e84db51440625657670d04f04dd1a3675edd893"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/CAR/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.846Z",
+      "sha256": "5a7939ff64f0367bac26566d068277072cf9b6eff25d856719654cc2a0ef5fbc"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/CBJ/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.741Z",
+      "sha256": "c3f99c4d9cd1b20081a159e5960c227fd97666c0e4e35e5c0b41e9a93cc1bbc9"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/COL/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.808Z",
+      "sha256": "4fc7c4f703588b4f552222048a536728f9dd38dffa5d76089df2f8662b662156"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/DAL/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.742Z",
+      "sha256": "c0fa4bf139b79ab75dc06ad91ef2924c7302be71d20f110909023691f37ce4ad"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/DET/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.683Z",
+      "sha256": "759cfccc79c1d699270ceadb46fe11b98fee7e9ec8ffbcb71da2b1ad0af88601"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/EDM/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.809Z",
+      "sha256": "9eaaa63e47d0bf2dd6339ee820d00de942b44dbc7b9e310f84ab4b227fbf6db2"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/MIN/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.684Z",
+      "sha256": "9224313baeb318abecd28ffc046b7ecd57f3e95797ba8223db5dbc288442b309"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/MTL/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.563Z",
+      "sha256": "883bf99628869f7acc76e122ac7e147a28c765c1f3fa8781628812860d4e4331"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/NJD/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.806Z",
+      "sha256": "ee72ef33147f7e0a5bcce1e44f3a1493689197d61109a837050e01542f0aea61"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/NSH/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.844Z",
+      "sha256": "acec764ceb494f2fde45d8d4683c0ba434cc4757ef0c5ed4b32b1fc8f1fa4423"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/NYR/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.59Z",
+      "sha256": "acc0044dd7c2ff4cd72955b3b89637c9d6d0e7c688a02d70ba16a9883d1fde26"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/PHI/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.619Z",
+      "sha256": "110dc0cdc8a0cb1360b7fad2eaf4dbac17498fdd04154c584e584ec5f969c398"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/PIT/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.686Z",
+      "sha256": "abacd4bbe8feee1b410596d238070bd59937bbb86ffa05a0bd9fda251462e3d8"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/STL/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.609Z",
+      "sha256": "cfb83386c3062466f8cdfa75f3c107be7a743ca1aa2b490b70ba088fa2e2cef4"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/TBL/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.81Z",
+      "sha256": "68a58034e35fe2f01de380b30e1f46a4193e97b4e1596460bcb398906fea2527"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/TOR/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.467Z",
+      "sha256": "b24fabe1f6cdb31ecf90a82a7f0ef6857fdce025ef5bfd6fd9ce2a578c845e06"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/UTA/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.562Z",
+      "sha256": "ff80a84e6336982a4e7da686aead382fda21fe15bb69bb31e570b41f83224195"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/VAN/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.848Z",
+      "sha256": "db17f7848c56e8cd8d384ac9a98398b2bfe5a91d6f8f0d53ac5d6b8e9d19fdc6"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/VGK/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.719Z",
+      "sha256": "25abfa9741197f866df79313567d8a5c3f930f44e2a2a1b2195b025d5651737b"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/WPG/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.499Z",
+      "sha256": "3596684debcd9ada6d22d9c10e1e1bbe5596a643d8b7d82f0be389cf734c72b7"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/club-schedule-season/WSH/20262027",
+      "fetchedAt": "2026-11-03T14:39:53.712Z",
+      "sha256": "89b1f6e7a14e180b7a8d1d9888a7c6bc7f01a6bf1b0cac27010f804eb0d83dbf"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020125/boxscore",
+      "fetchedAt": "2026-11-03T14:39:53.955Z",
+      "sha256": "d41440204864dfc53c1e94a2e63f0f560f5ea479c8d8643e0d066adc348f14de"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020139/boxscore",
+      "fetchedAt": "2026-11-03T14:39:53.928Z",
+      "sha256": "6aa2ad8dcb9faa6ba82cbf65dfb4e8ea9673780c66596f8b7e02f7bf5f0f651a"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020145/boxscore",
+      "fetchedAt": "2026-11-03T14:39:54.069Z",
+      "sha256": "cd4d5e1c2749c282402358e3801ffb11c748bcf55d35d4b330e87e6e7c8ecd0c"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020155/boxscore",
+      "fetchedAt": "2026-11-03T14:39:54.061Z",
+      "sha256": "d3206c338aeeeb155f1328d27b96ea09246992bc0fbec4f7c74d499da8079c78"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020176/boxscore",
+      "fetchedAt": "2026-11-03T14:39:53.928Z",
+      "sha256": "ec4ca917750a3a322bcfa0ddbaf1b4dc09c9f6bb9779db4f4209e54c5cc69a43"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020186/boxscore",
+      "fetchedAt": "2026-11-03T14:39:54.052Z",
+      "sha256": "2a5f730cdb63a1ba4a44bb48f35ade0b391fe243a9d6f481cbfb3636cfec71d0"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020202/boxscore",
+      "fetchedAt": "2026-11-03T14:39:54.053Z",
+      "sha256": "39dbdc4548eebc6ca6046367a984df4454b5b38573f45cedc78afa1ea696bf2c"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020224/boxscore",
+      "fetchedAt": "2026-11-03T14:39:53.872Z",
+      "sha256": "53b2eae0cfed3a697e364fe0b42bf9c448251d08840fd78da152cf48742eb99d"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/gamecenter/2026020227/boxscore",
+      "fetchedAt": "2026-11-03T14:39:53.966Z",
+      "sha256": "f0afad0506675c1a975d011ee9b3496ff3bf332a4cafe0ec7baf31a17c2d704e"
+    },
+    {
+      "url": "https://api-web.nhle.com/v1/schedule/2026-11-03",
+      "fetchedAt": "2026-11-03T14:39:53.437Z",
+      "sha256": "9bb96f12ece032dc2340a500d5da4189aeaaaab342d9e8dbf06c034b516146ab"
+    }
+  ]
+}

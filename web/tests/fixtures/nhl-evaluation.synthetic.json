@@ -1,0 +1,33 @@
+[
+  {
+    "gameId": "synthetic-game-1",
+    "startTime": "2026-11-03T23:00:00Z",
+    "predictedAt": "2026-11-03T14:00:00Z",
+    "archivedAt": "2026-11-03T14:00:01Z",
+    "inputsObservedThrough": "2026-11-03T13:00:00Z",
+    "trainingThrough": "2026-11-02T12:00:00Z",
+    "outcomeObservedAt": "2026-11-04T03:00:00Z",
+    "modelVersion": "synthetic-candidate",
+    "baselineVersion": "synthetic-baseline",
+    "inputSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source": "synthetic",
+    "prediction": {
+      "homeWin": 0.75,
+      "regulation": [0.5, 0.3, 0.2],
+      "totalPmf": [0, 0, 0.5, 0.5],
+      "players": [{ "playerId": "synthetic-goalie", "stat": "saves", "pmf": [0, 0.5, 0.5] }]
+    },
+    "baseline": {
+      "homeWin": 0.5,
+      "regulation": [0.4, 0.2, 0.4],
+      "totalPmf": [0, 0, 0.5, 0.5],
+      "players": [{ "playerId": "synthetic-goalie", "stat": "saves", "pmf": [0, 0.5, 0.5] }]
+    },
+    "outcome": {
+      "homeWon": true,
+      "regulation": "home",
+      "finalTotal": 3,
+      "players": [{ "playerId": "synthetic-goalie", "stat": "saves", "value": 2 }]
+    }
+  }
+]
