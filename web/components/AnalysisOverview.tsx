@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { finite, gameTakeaway, probability, RECOMMENDATION_STATUS } from "@/lib/analysis";
+import { finite, gameTakeaway, probability, predictionRun, RECOMMENDATION_STATUS } from "@/lib/analysis";
+import type { MaterialCheck } from "@/lib/material";
+import { MaterialStatus } from "./MaterialStatus";
 import { pct, shortDay, tipTime } from "@/lib/format";
 import { quoteTime } from "@/lib/market";
 import type { Game, InjuryNote, Slate } from "@/lib/types";
@@ -8,7 +10,7 @@ import styles from "./Analysis.module.css";
 
 export function ModelRun({ slate }: { slate: Slate }) {
   return <div className={styles.status} aria-label="Model provenance">
-    <span>Model run: {quoteTime(slate.run_at)}</span>
+    <span>Model run: {quoteTime(predictionRun(slate))}</span>
     <span>Box scores through {slate.data_through ? shortDay(slate.data_through) : "an unavailable cutoff"}</span>
     <span>Version {slate.model_version || "unavailable"}</span>
     {(slate.meta?.data_stale_days ?? 0) > 1 && <strong>Historical inputs {slate.meta.data_stale_days} days old</strong>}
@@ -44,13 +46,14 @@ export function GameFacts({ game }: { game: Game }) {
   </dl>;
 }
 
-export function GameCard({ game, notes, now }: { game: Game; notes: InjuryNote[]; now: number }) {
+export function GameCard({ game, notes, now, material }: { game: Game; notes: InjuryNote[]; now: number; material?: MaterialCheck }) {
   return <article className={styles.gameCard}>
     <div className={styles.cardTop}><h2>{game.away_abbr} at {game.home_abbr}</h2><span className={styles.tag}>Model analysis</span></div>
     <div className={styles.status}><time dateTime={game.start_utc ?? undefined}>{tipTime(game.start_utc)} ET</time><GameStatus start={game.start_utc} now={now}/></div>
     <ProjectedScore game={game}/><GameFacts game={game}/>
     <p className={styles.takeaway}>{gameTakeaway(game)}</p>
     <Availability notes={notes} compact/>
+    <MaterialStatus check={material} serverNow={now} compact/>
     <Link className={styles.view} href={`/game/${game.game_id}?d=${game.slate_date}`}>View analysis <span aria-hidden="true">→</span><span className="visually-hidden">: {game.away_abbr} at {game.home_abbr}</span></Link>
   </article>;
 }

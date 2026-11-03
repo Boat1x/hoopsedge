@@ -1,3 +1,4 @@
+import { verifiedMaterial } from "./fixtures/material";
 import { describe, expect, it } from "vitest";
 import { analysisLines, gameStatus, gameTakeaway, lineProbabilities, matchingMarkets, RECOMMENDATION_STATUS } from "@/lib/analysis";
 import { eligibleOffer, pickAtOffer, quoteStatus, quoteTime, type Offer } from "@/lib/market";
@@ -6,7 +7,7 @@ import type { Game, Pick, Projection } from "@/lib/types";
 import type { Leg } from "@/lib/legs";
 
 const run = "2026-11-02T22:56:00Z", now = Date.parse("2026-11-02T23:00:00Z");
-const offer = (book = "A", quoted_at = run): Offer => ({ book, book_key: book.toLowerCase(), quoted_at, price: -110, fetched_at: run, estimated_ev: .1, link: null });
+const offer = (book = "A", quoted_at = run): Offer => ({ book, book_key: book.toLowerCase(), quoted_at, price: -110, fetched_at: run, material: verifiedMaterial(now), estimated_ev: .1, link: null });
 const player: Projection = { game_id: "1", athlete_id: "2", player: "Test Player", team: "NYK", minutes: 32, status_note: null, proj: { pts: [23, 22.5, .49] } };
 const row = (side = "over", line = 22.5, book = "A"): Pick => ({ id: 1, game_id: "1", market: "player", athlete_id: "2", player: player.player,
   stat: "pts", selection: side, line, book, price: -110, p_model: side === "over" ? .6 : .4, p_fair: .55,

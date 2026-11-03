@@ -182,6 +182,7 @@ def evaluate(records, receipts, settlements, policy=None):
             breakdown[field] = {name: {**metric_values(group, policy), "uncertainty": uncertainty(group, policy)} for name, group in sorted(groups.items())}
         reports[version] = {**metric_values(rows, policy), "pending": pending[version], "uncertainty": uncertainty(rows, policy), "breakdown": breakdown}
     return {"schema": "hoopsedge-forward-report-v1", "generated_at": utcnow(), "policy": policy,
+            "status": "No settled prospective observations yet" if not any(versions.values()) else "Prospective research; validation unestablished",
             "record_set_sha256": digest(sorted(r["record_id"] for r in records)),
             "settlement_set_sha256": digest(sorted(e["event_id"] for e in settlements)),
             "coverage": {"snapshot_records": len(records), "eligible_snapshot_forecasts": len(all_eligible), "primary_singles": len(selected), "exclusions": exclusions,

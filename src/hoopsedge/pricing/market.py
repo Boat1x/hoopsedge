@@ -78,7 +78,8 @@ def price_quotes(legs, sims, weights, policy, now=None):
                         "source_outcome": l.source_outcome, "source_player": l.player_name, "line": l.line,
                         "p_model": pick.p_model, "p_market": by_book.get(l.book),
                         "p_blended": None if by_book.get(l.book) is None else float(blend(pick.p_model, by_book[l.book], model_weight(weights, best))),
-                        "estimated_ev": float(pick.p_fair*l.decimal + pick.p_push-1)} for l in offers],
+                        "consensus_market": pick.p_market,
+                        "estimated_ev": float((pick.p_model if by_book.get(l.book) is None else blend(pick.p_model, by_book[l.book], model_weight(weights, best))) * (1-pick.p_push)*l.decimal + pick.p_push-1)} for l in offers],
         }
         priced.append(pick)
     return priced, skipped

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { verifiedMaterial } from "./fixtures/material";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarketComparison } from "@/components/MarketComparison";
@@ -12,7 +13,7 @@ afterEach(cleanup);
 const now = Date.parse("2026-11-02T22:05:00Z");
 const run = "2026-11-02T22:00:00Z";
 const offer = (book: string, price: number, quoted_at: string | null): Offer => ({
-  book, book_key: book.toLowerCase(), price, quoted_at, fetched_at: run, link: null, estimated_ev: .1,
+  book, book_key: book.toLowerCase(), price, quoted_at, fetched_at: run, link: null, material: verifiedMaterial(now), estimated_ev: .1,
 });
 const fresh = offer("DraftKings", 110, "2026-11-02T22:04:00Z");
 const other = offer("FanDuel", -105, "2026-11-02T22:03:00Z");

@@ -11,7 +11,7 @@ export function createClient() {
     rpc: async (name: string, args: unknown) => {
       st().calls.push({ rpc: name, args });
       if (name === "check_ingest_token") return { data: "test-token", error: null };
-      if (name === "ingest_slate") return { data: { run_id: 99 }, error: null };
+      if (name === "publish_recorded_analysis") return { data: { run_id: 99 }, error: null };
       return { data: null, error: null };
     },
     storage: {

@@ -1,3 +1,4 @@
+import { materialVerified } from "./material";
 import { freshQuote, pickAtOffer } from "./market";
 import { american } from "./format";
 import { conflicts, sameLeg, type Leg } from "./legs";
@@ -40,7 +41,7 @@ export function legFromPick(p: Pick, teams?: Teams): SlipLeg {
     pickId: p.id,
     teams,
     book: p.book,
-    book_key: p.book_key ?? p.extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.book_key ?? null,
+    book_key: p.book_key ?? p.extra?.offers?.find((o) => o.book === p.book && o.price === p.price)?.book_key ?? null,
     quoted_at: p.quoted_at ?? null,
     source_run: p.source_run ?? null,
   };
@@ -52,7 +53,7 @@ export function matchPick(picks: Pick[] | undefined, l: Leg): Pick | undefined {
   const book = (l as SlipLeg).book;
   if (!p || !book) return p;
   const bookKey = (l as SlipLeg).book_key;
-  const offer = p.extra?.offers.find((o) => bookKey ? o.book_key === bookKey : o.book === book);
+  const offer = p.extra?.offers?.find((o) => bookKey ? o.book_key === bookKey : o.book === book);
   if (p.extra?.offers.length) return offer ? pickAtOffer(p, offer) : undefined;
   return book === p.book ? p : undefined;
 }
@@ -150,9 +151,9 @@ export function priceSlip(
       const pick = matchPick(picks.get(gid), l);
       const run = pick?.prediction_run_id ?? pick?.source_run;
       if (run && run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
-      if (pick?.estimate_status && pick.estimate_status !== "compatible") throw new Error("Material model inputs changed or could not be verified. Recompute this game's predictions before analysis.");
+      if (pick?.estimate_status === "invalidated") throw new Error("Material model inputs changed or could not be verified. Recompute this game's predictions before analysis.");
       const own = parseOdds(l.priceText);
-      const eligible = !!l.book && !!pick && own === pick.price && freshQuote(pick.quoted_at, now);
+      const eligible = !!l.book && !!pick && own === pick.price && freshQuote(pick.quoted_at, now) && materialVerified(pick.extra?.material, now);
       quoteEligible[idx[k]] = eligible;
       if (!eligible) quoteWarnings.push(`${l.player ?? l.game_id}: ${!pick ? "no exact market quote" : !freshQuote(pick.quoted_at, now) ? "quote stale or timestamp unavailable" : "price unverified or moved"}. Model analysis only; no executable EV.`);
       // Old/missing/typed prices never influence a probability or executable EV.

@@ -303,7 +303,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       replace: (next) => {
         // a parlay with a game whose pricing has closed isn't loaded at all (dropping that leg
         // would quietly make it a different ticket)
-        if (next.length > MAX_LEGS || next.some((l) => started(l.game_id) || l.market === "spread")) return false;
+        if (next.length > MAX_LEGS || next.some((l) => started(l.game_id) || settings.invalidated?.[l.game_id] || l.market === "spread")) return false;
         setLegs(next);
         return true;
       },

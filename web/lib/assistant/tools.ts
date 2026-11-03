@@ -25,8 +25,10 @@ export interface ToolEnv {
   slip: SlipLeg[];
   /** when the slate's book prices were captured (ISO), if known */
   pricesAt?: string | null;
-  /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
+  /** Frozen prediction identity carried by every simulation pack. */
   packRun?: string | null;
+  /** One coherent publication for all market metadata used by this request. */
+  quoteSnapshotId?: string | null;
   invalidated?: Record<string, string>;
   /** Trusted provider responses only. Never populated from chat or HTTP request bodies. */
   ticketQuotes?: readonly TicketQuote[];
@@ -64,7 +66,8 @@ export class ToolState {
     const missing = [...new Set(gameIds)].filter((g) => !this.picks.has(g));
     if (!missing.length) return;
     const rows = await getPicksForGames(this.env.date, missing);
-    if (this.env.packRun && rows.some((r) => r.source_run !== this.env.packRun)) {
+    if (this.env.packRun && rows.some((r) => r.source_run !== this.env.packRun)
+      || this.env.quoteSnapshotId && rows.some((r) => r.quote_snapshot_id !== this.env.quoteSnapshotId)) {
       throw new Error("New prices were published during this chat. Refresh before pricing the ticket.");
     }
     for (const g of missing) this.picks.set(g, []);

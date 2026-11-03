@@ -1,6 +1,7 @@
-import { predictionRun } from "@/lib/analysis";
+import { changedGames } from "@/lib/material";
+import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { runChat, type ChatTurn } from "@/lib/assistant/agent";
-import { getLatestSlate, getViewer } from "@/lib/data";
+import { assertSnapshot, getLatestSlate, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 import type { SlipLeg } from "@/lib/slip";
 
@@ -47,10 +48,12 @@ export async function POST(req: Request) {
         slip,
         pricesAt: slate.meta?.prices_at ?? slate.run_at,
         packRun: predictionRun(slate),
-      invalidated: slate?.meta?.estimates_invalidated ?? {},
+        quoteSnapshotId: quoteSnapshot(slate),
+        invalidated: changedGames(slate),
       },
       history,
     );
+    await assertSnapshot(slate.slate_date, slate);
     return Response.json(out);
   } catch (e) {
     const msg = (e as Error).message ?? "";

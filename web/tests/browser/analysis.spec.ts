@@ -113,3 +113,38 @@ test('player and team scoping and supported stats do not depend on qualifying re
   await expect(page.getByRole('article', { name: 'Jalen Brunson Pts+Reb+Ast analysis' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Odds comparison' })).toHaveCount(0);
 });
+
+for (const width of [1440,390]) {
+  test(`${width}px material verification expiry preserves recorded research and disables fresh quotes`, async ({page}) => {
+    await page.setViewportSize({width,height:1000});
+    await page.goto('/game/401909910?d=2026-11-02');
+    await page.getByLabel('Search player or team').fill('Brunson');
+    const card=page.getByRole('article',{name:'Jalen Brunson Points analysis'});
+    await card.getByRole('button',{name:'Compare odds',exact:true}).click();
+    const panel=card.getByRole('region',{name:'Odds comparison',exact:true});
+    await expect(panel.locator('button:not([disabled])').first()).toBeVisible();
+    await page.clock.fastForward(300001);
+    await expect(page.getByLabel('Input compatibility')).toContainText('Input verification expired');
+    await expect(panel.locator('button:not([disabled])')).toHaveCount(0);
+    await expect(panel.getByText('Unavailable',{exact:true}).first()).toBeVisible();
+    await expect(card.getByRole('button',{name:'Add over to slip'})).toBeEnabled();
+    await card.getByRole('button',{name:'Add over to slip'}).click();
+    await page.locator('.gslip-bar').click();
+    await expect(page.getByRole('heading',{name:'Explore this candidate'})).toBeVisible();
+    await noOverflow(page);
+    await screenshot(page,`material-expired-research-${width}`);
+  });
+  test(`${width}px injury change preserves recorded game analysis and blocks affected selections`, async ({page}) => {
+    await page.setViewportSize({width,height:1000});
+    await page.goto('/game/401909907?d=2026-11-02');
+    await expect(page.getByLabel('Input compatibility')).toContainText('Fixture injury change');
+    await expect(page.getByLabel('Model projected score')).not.toContainText('—');
+    await expect(page.getByRole('heading',{name:'Player & prop analysis'})).toBeVisible();
+    const card=page.getByRole('article').first();
+    await expect(card.getByRole('button',{name:'Add over to slip'})).toBeDisabled();
+    await expect(card.getByRole('button',{name:'View details',exact:true})).toBeEnabled();
+    await noOverflow(page);
+    await page.getByLabel('Input compatibility').scrollIntoViewIfNeeded();
+    await screenshot(page,`material-changed-recorded-${width}`);
+  });
+}

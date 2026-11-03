@@ -29,7 +29,7 @@ beforeAll(async () => {
 
 const TOKEN = "t".repeat(40);
 const cand = gzipSync(Buffer.from("prices_at,selected\n")).toString("base64");
-const slate = { slate_date: "2026-11-02" };
+const slate = { slate_date: "2026-11-02", meta: {forward_receipt:{capture_id:"a".repeat(64),manifest_sha256:"b".repeat(64),stored_at:"2026-11-02T21:00:00Z"}} };
 const good = { prices_at: "2026-11-02T20:58:36.854505+00:00", seed: 7, n_candidates: 0 };
 
 async function call(body: unknown, upload?: Stub["upload"]) {
@@ -39,9 +39,21 @@ async function call(body: unknown, upload?: Stub["upload"]) {
   );
   return { status: r.status, body: (await r.json()) as Record<string, string>, calls: g.__ingestStub.calls };
 }
-const published = (c: { calls: Record<string, unknown>[] }) => c.calls.some((x) => x.rpc === "ingest_slate");
+const published = (c: { calls: Record<string, unknown>[] }) => c.calls.some((x) => x.rpc === "publish_recorded_analysis");
 
 describe("ingest publishes a run whole or not at all", () => {
+  it("refuses standalone packs that could replace an archived prediction", async () => {
+    const c = await call({action:"sim_pack",slate_date:"2026-11-02",game_id:"g",n_sims:100,pack_b64:"AA=="});
+    expect(c.status).toBe(410);
+    expect(c.calls.some(x=>x.rpc === "ingest_sim_pack")).toBe(false);
+  });
+  it("rejects an unrecorded decision before storage or publication", async () => {
+    const c = await call({action:"slate",payload:{slate:{slate_date:"2026-11-02"},ledger:good},candidates_b64:cand});
+    expect(c.status).toBe(400);
+    expect(c.body.error).toContain("Immutable forward decision receipt");
+    expect(published(c)).toBe(false);
+    expect(c.calls.some(x=>"upload" in x)).toBe(false);
+  });
   it("refuses a run without its price time or seed, and writes nothing", async () => {
     for (const ledger of [{ ...good, prices_at: undefined }, { ...good, prices_at: "yesterday-ish" }, { ...good, seed: undefined }, undefined]) {
       const c = await call({ action: "slate", payload: { slate, ledger }, candidates_b64: cand });
@@ -80,7 +92,7 @@ describe("ingest publishes a run whole or not at all", () => {
       candidates_b64: cand,
     });
     expect(c.status).toBe(200);
-    const rpc = c.calls.find((x) => x.rpc === "ingest_slate") as { args: { p_payload: { ledger: Record<string, unknown> } } };
+    const rpc = c.calls.find((x) => x.rpc === "publish_recorded_analysis") as { args: { p_payload: { ledger: Record<string, unknown> } } };
     const led = rpc.args.p_payload.ledger;
     expect(led.published_by).toBe("token test-token");
     expect(led.candidates_sha256).toMatch(/^[0-9a-f]{64}$/);

@@ -1,3 +1,4 @@
+import { changedGames } from "@/lib/material";
 import Link from "next/link";
 
 import GlobalSlip from "@/components/GlobalSlip";
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           pricesAt: slate.meta?.quote_fetched_at ?? slate.meta?.prices_at ?? slate.run_at ?? null,
           quoteSnapshotId: quoteSnapshot(slate),
           packRun: predictionRun(slate),
-          invalidated: slate.meta?.estimates_invalidated ?? {},
+          invalidated: changedGames(slate),
           starts: Object.fromEntries(games.map((g) => [g.game_id, g.start_utc])),
           modelVersion: slate.model_version ?? null,
           dataThrough: slate.data_through ?? null,

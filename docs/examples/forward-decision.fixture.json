@@ -1,0 +1,314 @@
+{
+  "notice": "SYNTHETIC CONTROLLED FIXTURE. Not a live forecast, accepted wager or prospective outcome. Credentials omitted; synthetic model bytes are never executed. Original-commit and decision-fixture-code are explicit fixture identities.",
+  "generated_by": "tests/test_material_refresh_integration.py::test_refreshed_decisions_reuse_original_version_and_are_recorded_before_publication",
+  "decision": {
+    "abstention_reasons": [
+      "model_validation_unestablished"
+    ],
+    "capture_id": "ed04c30905116fc8069f4a0d6b13181d346cebc75da34fef2af9ee9dc65d0e25",
+    "decision_key": "4d86d19bd48d2a1814187c7595d6d4b3224de4dc0914fa1df49077473e98f335",
+    "display_artifact": "publication_payload.json",
+    "displayed_market_estimate": {
+      "book": "FanDuel",
+      "ev": -0.0793,
+      "p_fair": 0.4823,
+      "p_market": 0.5181,
+      "p_model": 0.4,
+      "price": -110.0
+    },
+    "eligible": true,
+    "estimated_ev": -0.0793006398608943,
+    "exclusion_reasons": [],
+    "horizon_seconds": 3600.0,
+    "kind": "single",
+    "leg": {
+      "book": "FanDuel",
+      "book_key": "fanduel",
+      "fetched_at": "2026-11-03T22:00:00+00:00",
+      "game_id": "g",
+      "label": "",
+      "line": 22.5,
+      "link": "https://sportsbook.fanduel.com/",
+      "market": "player",
+      "player_id": "a",
+      "player_name": "Nic Claxton",
+      "price": -110.0,
+      "quoted_at": "2026-11-03T22:00:00+00:00",
+      "selection": "over",
+      "source_event_id": "e",
+      "source_id": null,
+      "source_market": "player_points",
+      "source_outcome": "Over",
+      "stat": "pts"
+    },
+    "material": {
+      "checked_at": "2026-11-03T22:00:00+00:00",
+      "material_input_version": "47539d11d53b86a6f1f40e1ae2a0dc049e0700887d2abde3047682b8242a0f21",
+      "optional_inputs": {
+        "confirmed_starting_lineup": "unsupported: model uses historical starting-role features",
+        "live_transactions": "unsupported: projected membership comes from the verified processed box-score history",
+        "structured_minutes_restriction": "unsupported: injury text is monitored, restrictions are not quantified"
+      },
+      "reason": null,
+      "status": "verified_unchanged",
+      "valid_until": "2026-11-03T22:05:00+00:00"
+    },
+    "material_input_version": "47539d11d53b86a6f1f40e1ae2a0dc049e0700887d2abde3047682b8242a0f21",
+    "model_version": "original-model",
+    "paper_stake_units": 1,
+    "policy_id": "forward-paper-v2",
+    "policy_sha256": "addbd680ee17ef8435ed07e665a89b2ee543c408b4a3fce4212c635ef685f150",
+    "prediction_run_id": "2026-11-03T21:57:00+00:00",
+    "probabilities": {
+      "blended": 0.48227109340619817,
+      "blended_unconditional_win": 0.48227109340619817,
+      "consensus_blended": 0.48227109340619817,
+      "consensus_market": 0.5180971497339402,
+      "market": 0.5180971497339402,
+      "model": 0.4,
+      "push_or_void": 0.0,
+      "raw_win": 0.4,
+      "venue_market_conditional": 0.5180971497339402
+    },
+    "quote": {
+      "away_team": "New York Knicks",
+      "bet_limit": null,
+      "book": "fanduel",
+      "book_title": "FanDuel",
+      "commence_time": "2026-11-03T23:00:00+00:00",
+      "event_id": "e",
+      "home_team": "Brooklyn Nets",
+      "last_update": "2026-11-03T22:00:00+00:00",
+      "link": "https://sportsbook.fanduel.com/",
+      "market": "player_points",
+      "outcome": "Over",
+      "player": "Nic Claxton",
+      "point": 22.5,
+      "price": -110,
+      "received_at": "2026-11-03T22:00:00+00:00",
+      "requested_at": "2026-11-03T22:00:00+00:00",
+      "response_file": "raw_odds/403596035c70bc1a48ba3d1679ed0d0ad389ae9157de1b320ed37bfa0c4db5b1.json",
+      "response_sha256": "403596035c70bc1a48ba3d1679ed0d0ad389ae9157de1b320ed37bfa0c4db5b1",
+      "source_id": null
+    },
+    "quote_snapshot_id": "06e63b370fd526b2efc644f148b1017dacd62e9139d38a42851e1a5040c99bad",
+    "recommended": false,
+    "record_id": "8a9ad4146b0d213a3b8b35a89822ede2da51457b48e179f9c4e458d447141300",
+    "schema": "hoopsedge-prediction-v1",
+    "selected_candidate": true,
+    "settlement_rule": "decisive_outcomes_only; exceptions_require_book_rules",
+    "slate_date": "2026-11-03",
+    "snapshot_at": "2026-11-03T22:00:00+00:00",
+    "start_utc": "2026-11-03T23:00:00+00:00"
+  },
+  "manifest": {
+    "artifacts": {
+      "calibration_configuration.json": {
+        "bytes": 16,
+        "sha256": "ffbc2dfc402782325da71132100e74ff511d1585dd80e4ea196ed4bcace3fef2"
+      },
+      "decision_snapshot.json": {
+        "bytes": 13795,
+        "sha256": "916e032d473e3b646d7c985c66deb7d6bb241fe2b3b8c42bda55a10cd6af388d"
+      },
+      "material_observation.json": {
+        "bytes": 2675,
+        "sha256": "1f58ecf834007e477d8ffded115d76a6d446138f13f254c4fbea3554e4acb24e"
+      },
+      "normalization_rejections.json": {
+        "bytes": 2,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "publication_payload.json": {
+        "bytes": 3744,
+        "sha256": "59fa73b089debf59e5f9a49ac001cf6cf086d788d810e969cc40e0b6a2f42815"
+      },
+      "raw_inputs/injuries-f36332be0992164650bae122a0b1eb1d968fe4fb04fc97cbd88d37e1de29f471.json": {
+        "bytes": 224,
+        "sha256": "f36332be0992164650bae122a0b1eb1d968fe4fb04fc97cbd88d37e1de29f471"
+      },
+      "raw_inputs/scoreboard-2dc9deb2f0cfb103ddd3b85bb0195bcab9ff48b51afae0d7b9aa5d773cf71b4f.json": {
+        "bytes": 226,
+        "sha256": "2dc9deb2f0cfb103ddd3b85bb0195bcab9ff48b51afae0d7b9aa5d773cf71b4f"
+      },
+      "raw_odds/403596035c70bc1a48ba3d1679ed0d0ad389ae9157de1b320ed37bfa0c4db5b1.json": {
+        "bytes": 868,
+        "sha256": "403596035c70bc1a48ba3d1679ed0d0ad389ae9157de1b320ed37bfa0c4db5b1"
+      },
+      "slate.json": {
+        "bytes": 21,
+        "sha256": "f0f8b12e7918ccbcf8c5e1069353af2220b2276b09a010a3ce84c977fad08379"
+      }
+    },
+    "capture_id": "ed04c30905116fc8069f4a0d6b13181d346cebc75da34fef2af9ee9dc65d0e25",
+    "captured_at": "2026-11-03T22:00:00+00:00",
+    "code": {
+      "commit": "original-commit",
+      "dirty": false
+    },
+    "configuration": {
+      "calibration": {
+        "fixture": true
+      },
+      "n_sims": 1000,
+      "ratings": {},
+      "simulation": {}
+    },
+    "counts": {
+      "eligible_singles": 2,
+      "predictions": 3,
+      "raw_source_quotes": 2,
+      "rejected_source_quotes": 0
+    },
+    "decision_code": {
+      "commit": "decision-fixture-code",
+      "dirty": false
+    },
+    "features": "parent_prediction.artifacts/decision_features.parquet",
+    "inputs": [
+      {
+        "kind": "injuries",
+        "received_at": "2026-11-03T22:00:00+00:00",
+        "requested_at": "2026-11-03T22:00:00+00:00",
+        "source": null,
+        "source_timestamp": null
+      },
+      {
+        "kind": "scoreboard",
+        "received_at": "2026-11-03T22:00:00+00:00",
+        "requested_at": "2026-11-03T22:00:00+00:00",
+        "source": null,
+        "source_timestamp": null
+      }
+    ],
+    "material_by_game": {
+      "g": {
+        "checked_at": "2026-11-03T22:00:00+00:00",
+        "material_input_version": "47539d11d53b86a6f1f40e1ae2a0dc049e0700887d2abde3047682b8242a0f21",
+        "optional_inputs": {
+          "confirmed_starting_lineup": "unsupported: model uses historical starting-role features",
+          "live_transactions": "unsupported: projected membership comes from the verified processed box-score history",
+          "structured_minutes_restriction": "unsupported: injury text is monitored, restrictions are not quantified"
+        },
+        "reason": null,
+        "status": "verified_unchanged",
+        "valid_until": "2026-11-03T22:05:00+00:00"
+      }
+    },
+    "model_artifact": {
+      "bytes": 32,
+      "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+    },
+    "model_version": "original-model",
+    "parent_prediction": {
+      "artifacts": {
+        "all_priced.csv": {
+          "bytes": 32,
+          "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+        },
+        "decision_features.parquet": {
+          "bytes": 32,
+          "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+        },
+        "decision_sims/g.bin.gz": {
+          "bytes": 262,
+          "sha256": "d1ba86019be4add78d60dc2d8a6e09e9b6b86ff9d20a4f4222c6b66aded7c55b"
+        },
+        "fitted_models.pkl": {
+          "bytes": 32,
+          "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+        },
+        "policy.json": {
+          "bytes": 31,
+          "sha256": "c5c13d3bbd4ff648ad4d4a512f6023cda9075d7b53187e5118c02534e40cc476"
+        },
+        "projections.csv": {
+          "bytes": 12,
+          "sha256": "1fb6c5f973aabc9dfcaa42b27580c660b7ae0430233208265dd041eb55c98aab"
+        },
+        "props_fair.csv": {
+          "bytes": 32,
+          "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+        },
+        "run_inputs.json": {
+          "bytes": 2170,
+          "sha256": "84fbe2ebbb91134b2c66c189cf2c9f7aa5883d63bf3af2bb31f2648c626337b3"
+        },
+        "slate.json": {
+          "bytes": 137,
+          "sha256": "146f991869847d4ec2ba052ec7de6a4d4cb8e02b3453eea8de1f1d55a77100b5"
+        }
+      },
+      "code": {
+        "commit": "original-commit",
+        "dirty": false
+      },
+      "configuration": {
+        "calibration": {
+          "fixture": true
+        },
+        "n_sims": 1000,
+        "ratings": {},
+        "simulation": {}
+      },
+      "manifest_sha256": "d8555828f7b62de4f4a966a423b599ee314599bafb609b497d5924a0721c012d",
+      "model_artifact": {
+        "bytes": 32,
+        "sha256": "5fee3274d0bdce77e8df56a0365c517c26b5421a562d487130ba76edee9b9907"
+      },
+      "model_version": "original-model",
+      "policy_sha256": "d00ed1464074feedd6dc2d535a900730f6f518dfdc9f96c2e1b4cf8ebc924cc9",
+      "random_seed": 7,
+      "record_files": {},
+      "rng": "frozen draw fixture",
+      "schema": "hoopsedge-forward-v1",
+      "source_archive": {
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "url": "https://example.test/original.tar.gz"
+      },
+      "training_data_cutoff": {
+        "exclusive_date": "2026-11-03"
+      },
+      "training_inputs": {
+        "player_games.parquet": "fixture-sha"
+      }
+    },
+    "policy_id": "forward-paper-v2",
+    "policy_sha256": "addbd680ee17ef8435ed07e665a89b2ee543c408b4a3fce4212c635ef685f150",
+    "prediction_run_id": "2026-11-03T21:57:00+00:00",
+    "projected_roster_and_injuries": "material_observation.json",
+    "quote_snapshot_id": "06e63b370fd526b2efc644f148b1017dacd62e9139d38a42851e1a5040c99bad",
+    "random_seed": 7,
+    "record_files": {
+      "predictions-0000.json.gz": "b6f413076f26a4f834c7404054fa8fecbb09a09f52f75bc1dce033e2174a21d6"
+    },
+    "rng": "frozen draw fixture",
+    "runtime": {
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "python": "3.12.10",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "threads": {
+        "HOOPSEDGE_THREADS": null,
+        "OMP_NUM_THREADS": null,
+        "OPENBLAS_NUM_THREADS": null
+      }
+    },
+    "schema": "hoopsedge-forward-v1",
+    "slate_date": "2026-11-03",
+    "source_rejection_reasons": {},
+    "strategy": {
+      "automated_wagering": false,
+      "recommendations": false,
+      "status": "unvalidated"
+    },
+    "training_data_cutoff": {
+      "exclusive_date": "2026-11-03"
+    },
+    "training_inputs": {
+      "player_games.parquet": "fixture-sha"
+    }
+  }
+}

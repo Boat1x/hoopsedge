@@ -85,10 +85,22 @@ Deno.serve(async (req) => {
   }
 
   switch (body.action) {
+    case "refresh_base": {
+      if (!isDate(body.slate_date) || typeof body.prediction_run_id !== "string") return json({ error: "Date and prediction identity required" }, 400);
+      const { data, error } = await db.rpc("refresh_analysis_base", { p_date: body.slate_date, p_prediction: body.prediction_run_id });
+      return error ? json({ error: error.message }, 409) : json(data);
+    }
     case "slate": {
       const payload = body.payload as Record<string, unknown> | undefined;
       const slate = payload?.slate as Record<string, unknown> | undefined;
       if (!payload || !slate || !isDate(slate.slate_date)) return json({ error: "payload.slate.slate_date is required" }, 400);
+      const meta = slate.meta as Record<string, unknown> | undefined;
+      const receipt = meta?.forward_receipt as Record<string, unknown> | undefined;
+      if (!receipt || typeof receipt.capture_id !== "string" || !/^[a-f0-9]{64}$/.test(receipt.capture_id)
+        || typeof receipt.manifest_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(receipt.manifest_sha256)
+        || typeof receipt.stored_at !== "string" || !Number.isFinite(Date.parse(receipt.stored_at))) {
+        return json({ error: "Immutable forward decision receipt required; nothing was published" }, 400);
+      }
       // the caller supplies only what it knows (price time, seed, count); the rest is set here
       const given = (payload.ledger ?? {}) as Record<string, unknown>;
       const pricesAt = typeof given.prices_at === "string" && !Number.isNaN(Date.parse(given.prices_at)) ? given.prices_at : null;
@@ -117,28 +129,13 @@ Deno.serve(async (req) => {
         candidates_path: path,
         candidates_sha256: sha,
       };
-      const { data, error } = await db.rpc("ingest_slate", { p_payload: { ...payload, ledger } });
+      const { data, error } = await db.rpc("publish_recorded_analysis", { p_payload: { ...payload, ledger } });
       if (error) return json({ error: error.message, details: error.details, hint: error.hint }, 400);
       console.log(`slate published by ${who}`, data);
       return json({ ok: true, by: who, ...(data as object) });
     }
     case "sim_pack": {
-      const { slate_date, game_id, n_sims, pack_b64 } = body;
-      if (!isDate(slate_date) || typeof game_id !== "string" || typeof pack_b64 !== "string" ||
-        typeof n_sims !== "number") {
-        return json({ error: "slate_date, game_id, n_sims and pack_b64 are required" }, 400);
-      }
-      const { data, error } = await db.rpc("ingest_sim_pack", {
-        p_date: slate_date,
-        p_game: game_id,
-        p_n: n_sims,
-        p_pack_b64: pack_b64,
-      });
-      if (error) return json({ error: error.message }, 400);
-      const cutoff = new Date(Date.now() - PACK_RETENTION_DAYS * 86_400_000).toISOString().slice(0, 10);
-      const purge = await db.from("sim_packs").delete().lt("slate_date", cutoff);
-      if (purge.error) console.warn("sim pack retention failed", purge.error.message);
-      return json({ ok: true, bytes: data });
+      return json({ error: "Standalone simulation uploads are closed. Publish the recorded slate and its packs atomically." }, 410);
     }
     case "pending": {
       if (!isDate(body.before)) return json({ error: "before (YYYY-MM-DD) is required" }, 400);

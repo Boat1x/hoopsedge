@@ -31,7 +31,7 @@ export default function Workbench({ date, game, projections, picks, initial, run
   };
   return <div className={styles.workbench}>
     {!live && <p className={styles.notice}>This analysis belongs to a different slate or run. Reload the current slate before adding a candidate.</p>}
-    {invalidated ? <p className={styles.notice}>Material inputs changed or could not be verified. Updated predictions are required before analysis.</p> : live && closed && <p className={styles.notice}>Pregame pricing closed two minutes before tip. Recorded model analysis remains visible; current EV and new slip selections are unavailable.</p>}
+    {invalidated ? <p className={styles.notice}>Material inputs changed or could not be verified. Recorded analysis remains visible. Recomputed predictions are required for current analysis.</p> : live && closed && <p className={styles.notice}>Pregame pricing closed two minutes before tip. Recorded model analysis remains visible; current EV and new slip selections are unavailable.</p>}
     <PlayerAnalysis game={game} projections={projections} picks={picks} notes={notes} run={run}
       now={slip?.now ?? 0} disabled={closed} onCandidate={candidate}
       onQuote={p => slip?.addQuote(p, teams) ?? false} selected={slip?.legs ?? []}/>

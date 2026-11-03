@@ -1,7 +1,8 @@
 {
   "approved": false,
   "approval_reference": null,
-  "budget_id": "refresh-awaiting-approval",
+  "budget_id": "quote-refresh-v1",
+  "approval": null,
   "period_start": null,
   "period_end": null,
   "approved_credits": 0,

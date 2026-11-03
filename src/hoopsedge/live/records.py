@@ -24,6 +24,9 @@ def canonical(value) -> bytes:
 
 
 def material_fingerprint(inputs: dict, game_id: str) -> str:
+    if inputs.get("material_recipe"):
+        from .material import normalized
+        return digest(canonical(normalized(inputs, game_id)))
     game = next((g for g in inputs.get("games", []) if str(g.get("game_id")) == game_id), None)
     if not game or not inputs.get("data_through") or "injuries" not in inputs or "projected_roster" not in inputs:
         raise ValueError("Incomplete material inputs")

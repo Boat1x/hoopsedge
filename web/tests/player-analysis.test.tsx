@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { verifiedMaterial } from "./fixtures/material";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { PlayerMarketCard } from "@/components/PlayerMarketCard";
@@ -8,7 +9,7 @@ import type { Pick, Projection } from "@/lib/types";
 afterEach(cleanup);
 const run = "2026-11-02T22:56:00Z";
 const offer = (book: string, quoted_at: string): Offer => ({ book, book_key: book.toLowerCase(), price: -110,
-  quoted_at, fetched_at: run, estimated_ev: -.05, link: null });
+  quoted_at, fetched_at: run, material: verifiedMaterial(Date.parse("2026-11-02T23:00:00Z")), estimated_ev: -.05, link: null });
 const a = offer("A", run), b = offer("B", "2026-11-02T22:59:00Z");
 const player: Projection = { game_id: "1", athlete_id: "2", player: "Test Player", team: "NY", minutes: 32,
   status_note: null, proj: { pts: [23, 22.5, .49] } };

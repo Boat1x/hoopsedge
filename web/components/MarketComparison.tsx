@@ -6,6 +6,7 @@ import { legLabel, type Leg } from "@/lib/legs";
 import { bookHome, eligibleOffer, pickAtOffer, quoteStatus, quoteTime, safeBookLink } from "@/lib/market";
 import type { Pick } from "@/lib/types";
 import styles from "./MarketComparison.module.css";
+import { materialReason } from "@/lib/material";
 
 export function MarketComparison({ picks, market, now, disabled, run, onSelect, bothSides = false }: {
   picks: Pick[]; market: Leg; now: number; disabled: boolean; run: string | null;
@@ -28,10 +29,11 @@ export function MarketComparison({ picks, market, now, disabled, run, onSelect, 
         return <article className={styles.offer} key={`${o.book_key}-${i}`} aria-label={`${o.book} ${p.selection} ${p.line}`}>
           <div className={styles.book}><strong>{o.book}</strong><span>{Number.isFinite(o.price) && Math.abs(o.price) >= 100 ? american(o.price) : "Price unavailable"}</span></div>
           <dl className={styles.facts}>
-            <div><dt>Estimated EV · market-blended</dt><dd>{usable && Number.isFinite(o.estimated_ev) ? signedPct(o.estimated_ev) : "Unavailable"}</dd></div>
+            <div><dt>Estimated EV · {o.p_market === null ? "model only" : "market-blended"}</dt><dd>{usable && Number.isFinite(o.estimated_ev) ? signedPct(o.estimated_ev) : "Unavailable"}</dd></div>
             <div><dt>Source quote time</dt><dd><time dateTime={o.quoted_at ?? undefined}>{quoteTime(o.quoted_at)}</time></dd></div>
             <div><dt>Fetched at</dt><dd><time dateTime={o.fetched_at || undefined}>{quoteTime(o.fetched_at)}</time></dd></div>
             <div><dt>Source</dt><dd>{p.extra!.source === "the-odds-api" ? "The Odds API" : p.extra!.source || "Unavailable"}</dd></div>
+            <div><dt>Input compatibility</dt><dd>{materialReason(o.material, now)}</dd></div>
             <div><dt>Price status</dt><dd>{disabled ? "Pregame pricing unavailable" : !consistent ? "Run mismatch or unavailable" : quoteStatus(o.quoted_at, now)}{!fresh && quoteStatus(o.quoted_at, now) === "Fresh" ? " · invalid offer" : ""}</dd></div>
           </dl>
           <div className={styles.actions}><button type="button" className="add" disabled={!usable} onClick={() => setMessage(onSelect(pickAtOffer(p, o)) ? `${o.book} ${american(o.price)} selected in the slip.` : "This quote could not be selected. Refresh the current run or check the slip limit.")}>Use {o.book} quote</button>

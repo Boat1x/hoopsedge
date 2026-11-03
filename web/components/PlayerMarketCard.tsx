@@ -47,7 +47,7 @@ export function PlayerMarketCard({ player, stat, picks, note, now, run, disabled
         <h4>{side === "over" ? "Over" : "Under"} {line}</h4><span className={styles.prob}>{pct(chance, 1)}</span>
         <span className={styles.muted}>Model fair odds: {probability(chance) && chance > 0 && chance < 1 ? american(decimalToAmerican(1 / chance)) : "unavailable"}</span>
         <span className={styles.muted}>{p ? `${p.book} ${american(p.price)} · ${quoteStatus(p.quoted_at, now)}` : "No recorded price for this side"}</span>
-        <span className={styles.muted}>Est. EV (market-blended): {usable && finite(p?.ev) ? signedPct(p.ev) : "unavailable"}</span>
+        <span className={styles.muted}>Est. EV ({p?.p_market == null ? "model only" : "market-blended"}): {usable && finite(p?.ev) ? signedPct(p.ev) : "unavailable"}</span>
         <button className="add" type="button" disabled={disabled || added || !finite(line)} onClick={() => {
           if (usable && p) setMessage(onQuote(p) ? `${side} ${line} at ${p.book} added to the slip.` : "Quote could not be added. Refresh the run or check the slip limit.");
           else setMessage(onCandidate(candidate) ? `${side} ${line} added as model analysis without a current bookmaker price.` : "Candidate could not be added. Check the game status or slip limit.");

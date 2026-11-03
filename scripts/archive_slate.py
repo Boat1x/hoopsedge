@@ -30,5 +30,5 @@ key = f"{date}-{run_id}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.tar.gz"
 GitHubLedger(repo, "data-odds-snapshots", 6100).archive(key, blob)
 meta["source_archive"] = {"url": f"https://github.com/{repo}/blob/data-odds-snapshots/raw/{key}",
                           "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
-(root / "slate.json").write_text(json.dumps(meta, indent=2))
+(root / "publication_reference.json").write_text(json.dumps({k: meta[k] for k in ("record_manifest", "source_archive")}, indent=2))
 print(json.dumps(meta["source_archive"]))

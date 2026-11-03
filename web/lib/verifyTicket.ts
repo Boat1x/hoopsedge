@@ -1,3 +1,4 @@
+import { materialVerified } from "./material";
 import { conflicts, type Leg } from "./legs";
 import { validTicketQuote, type TicketQuote } from "./ticketQuote";
 import { freshQuote } from "./market";
@@ -11,7 +12,7 @@ export function verifySingleMarket(legs: Leg[], book: string, run: string | null
   const p = matchPick(picks, leg);
   const valid = p && p.book === book && (p.prediction_run_id ?? p.source_run) === run && !!run
     && (!p.estimate_status || p.estimate_status === "compatible") && p.is_current !== false
-    && Number.isFinite(p.price) && Math.abs(p.price) >= 100 && freshQuote(p.quoted_at, now);
+    && materialVerified(p.extra?.material, now) && Number.isFinite(p.price) && Math.abs(p.price) >= 100 && freshQuote(p.quoted_at, now);
   return valid ? {
     execution: { status: "verified", reason: "Exact current individual-market quote matched. A full-parlay quote is not required for a single bet.",
       price: p.price, book: p.book, quotedAt: p.quoted_at, expiresAt: new Date(Date.parse(p.quoted_at!) + 20 * 60_000).toISOString() },

@@ -1,5 +1,6 @@
+import { changedGames } from "@/lib/material";
 import { secondsUntilClose } from "@/lib/board";
-import { getGames, getLatestSlate, getPicksForGames, getViewer } from "@/lib/data";
+import { assertSnapshot, getGames, getSlate, getPicksForGames, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 
@@ -18,7 +19,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ date: string }>
   const noStore = { "cache-control": "no-store" };
   try {
     const ids = [...new Set(games)];
-    const [slateGames, slate] = await Promise.all([getGames(date), getLatestSlate()]);
+    const [slateGames, slate] = await Promise.all([getGames(date), getSlate(date)]);
     const starts = ids.map((id) => slateGames.find((g) => g.game_id === id)?.start_utc);
     if (starts.some((s) => s === undefined)) {
       return Response.json({ error: "That game isn't on this slate." }, { status: 404, headers: noStore });
@@ -32,9 +33,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ date: string }>
     }
     const rows = await getPicksForGames(date, ids);
     if (secondsUntilClose(starts) <= 0) return Response.json({ error: "Pregame analysis closed while loading." }, { status: 409, headers: noStore });
-    if (ids.some((id) => slate?.meta?.estimates_invalidated?.[id])) return Response.json({ error: "Model inputs changed or could not be checked. Predictions need recomputation." }, { status: 409, headers: noStore });
+    if (ids.some((id) => changedGames(slate)[id])) return Response.json({ error: "Model inputs changed or could not be checked. Predictions need recomputation." }, { status: 409, headers: noStore });
     const requested = new URL(req.url).searchParams.get("v");
     if (requested && requested !== quoteSnapshot(slate)) return Response.json({ error: "A newer quote snapshot is available. Reload the page." }, { status: 409, headers: noStore });
+    await assertSnapshot(date, slate);
     const headers: Record<string, string> = { "cache-control": "private, no-store" };
     // the run these prices are from, so the slip can tell them from a newer run's
     const run = slate?.slate_date === date ? predictionRun(slate) : null;
