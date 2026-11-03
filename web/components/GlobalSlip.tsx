@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSlip } from "@/components/SlipProvider";
 import { TicketAnalysis } from "@/components/TicketAnalysis";
+import { MarketComparison } from "@/components/MarketComparison";
 import { american, line as fmtLine, pct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { quoteTime } from "@/lib/market";
@@ -266,13 +267,18 @@ export default function GlobalSlip() {
                               )}
                               {v && Number.isFinite(v.legFair[i]) && (
                                 <span>
-                                  model wins {pct(v.legFair[i], 1)}
+                                  {legs.length === 1 && v.quoteEligible[i] ? "Blended" : "Model"} wins {pct(v.legFair[i], 1)}
                                   {Math.abs(v.legFair[i] / Math.max(1e-9, 1 - v.legPush[i]) - v.legModel[i]) >= 0.02 && (
                                     <span className="hint"> (model {pct(v.legModel[i], 1)})</span>
                                   )}
                                 </span>
                               )}
                             </span>
+                            <details className="slip-comparison">
+                              <summary>Compare odds</summary>
+                              <MarketComparison picks={s.picks.get(gid) ?? []} market={l} now={s.now} run={s.packRun}
+                                disabled={s.started(gid) || !!failed || !!s.invalidated?.[gid]} onSelect={p => s.addQuote(p, teams)}/>
+                            </details>
                           </li>
                         );
                       })}

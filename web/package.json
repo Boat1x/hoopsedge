@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:analysis": "playwright test --config playwright.analysis.config.ts",
     "test:browser:update": "playwright test --update-snapshots",
     "demo": "HOOPSEDGE_DEMO=1 next dev"
   },

@@ -20,6 +20,8 @@ export interface SlipLeg extends Leg {
   book_key?: string | null;
   quoted_at?: string | null;
   source_run?: string | null;
+  /** Explicit unpriced research selection; never silently attach an offer. */
+  researchOnly?: boolean;
   /** the slate's price moved since this leg was added (a newer run): what it was, what it is */
   moved?: { from: string; to: string | null; book?: string | null } | null;
 }

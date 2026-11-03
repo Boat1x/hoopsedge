@@ -1,0 +1,12 @@
+{
+  "source_workflow_run": 41541363688,
+  "source_commit": "9de02257d6167d732c3c29480be3003d709c61d7",
+  "source": "already-downloaded live artifact",
+  "provider_requests": 0,
+  "subset_game_ids": [
+    "401909907",
+    "401909910"
+  ],
+  "fixed_test_clock": "2026-11-02T23:00:00Z",
+  "notice": "Existing saved observations only. Test clock controls freshness; these are not current sportsbook offers."
+}
