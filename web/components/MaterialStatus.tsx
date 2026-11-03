@@ -4,6 +4,7 @@ import { materialReason, materialVerified, type MaterialCheck } from "@/lib/mate
 import { quoteTime } from "@/lib/market";
 import styles from "./Analysis.module.css";
 
+/** Full form on a game page; on the board, a short label with the full reason kept for screen readers and hover. */
 export function MaterialStatus({ check, serverNow, compact = false }: { check?: MaterialCheck; serverNow: number; compact?: boolean }) {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
@@ -12,10 +13,19 @@ export function MaterialStatus({ check, serverNow, compact = false }: { check?: 
     return () => clearInterval(timer);
   }, [serverNow]);
   const ok = materialVerified(check, now);
-  return <div className={`${styles.notice}${compact ? ` ${styles.compact}` : ""}${ok ? ` ${styles.ok}` : ""}`} aria-label="Input compatibility">
-    <strong>{materialReason(check, now)}.</strong>
-    {!ok && !compact && <span> Recorded model analysis remains visible.</span>}
-    {!compact && <><p>{check?.checked_at ? `Source check received: ${quoteTime(check.checked_at)}.` : "No current verified source check."}</p>
-      <p>Confirmed lineups, structured minutes restrictions and live transactions are not supplied to this model. Projected rosters use recorded box-score history.</p></>}
+  const reason = materialReason(check, now);
+  if (compact) {
+    const short = ok ? "Prices usable" : check?.status === "material_changed" ? "Inputs changed" : "Live prices not verified";
+    return <span className={`${styles.chipStatus}${ok ? ` ${styles.ok}` : ""}`} title={`${reason}.`}>
+      <span aria-hidden="true">{short}</span><span className="visually-hidden">{reason}.</span>
+    </span>;
+  }
+  return <div className={`${styles.notice}${ok ? ` ${styles.ok}` : ""}`} aria-label="Input compatibility">
+    <strong>{reason}.</strong>
+    {!ok && <span> Recorded model analysis remains visible.</span>}
+    <details className={styles.more}><summary>About these inputs</summary>
+      <p>{check?.checked_at ? `Source check received: ${quoteTime(check.checked_at)}.` : "No current verified source check."}</p>
+      <p>Confirmed lineups, structured minutes restrictions and live transactions are not supplied to this model. Projected rosters use recorded box-score history.</p>
+    </details>
   </div>;
 }

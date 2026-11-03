@@ -1,6 +1,6 @@
 /* Slide Picks
  * One idea carries the identity: a slider set to an estimate. Blue is always
- * the model (estimates, projections, the slider), ink is always the book
+ * the model (estimates and projections), ink is always the book
  * (offered prices), amber is an estimated edge, green and red are only ever
  * settled results and errors. A selected item is shown inverted in ink, never
  * in a semantic color. Archivo throughout, wide for display, tabular figures
@@ -374,68 +374,6 @@ main.shell {
   text-align: center;
   padding: 6px var(--gutter-r) 6px var(--gutter-l);
   border-bottom: 1px solid var(--line);
-}
-
-/* ------------------------------------------------------------------ the slider (estimated probability) */
-
-.slider {
-  display: grid;
-  gap: 8px;
-}
-
-.slider-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.86rem;
-  color: var(--ink-2);
-}
-
-.slider-labels strong {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.slider-track {
-  position: relative;
-  height: 18px;
-}
-
-.slider-track::before,
-.slider-fill {
-  content: "";
-  position: absolute;
-  top: 6px;
-  height: 6px;
-  border-radius: 3px;
-}
-
-.slider-track::before {
-  left: 0;
-  right: 0;
-  background: var(--track);
-}
-
-.slider-fill {
-  background: var(--accent-fill);
-}
-
-.slider-knob {
-  position: absolute;
-  top: 0;
-  width: 18px;
-  height: 18px;
-  margin-left: -9px;
-  border-radius: 50%;
-  background: var(--accent-fill);
-  box-shadow: 0 0 0 3px var(--mark-bg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .slider-knob { animation: slide-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .slider-fill { animation: fill-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  @keyframes slide-in { from { left: 50%; transform: scale(0.6); } }
-  @keyframes fill-in { from { opacity: 0; } }
 }
 
 /* ------------------------------------------------------------------ page header */
@@ -1630,10 +1568,10 @@ main.with-slip {
 
 .cand {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(4.5rem, 0.8fr)) minmax(7.5rem, auto);
+  grid-template-columns: minmax(0, 2.6fr) repeat(4, minmax(5rem, 0.9fr)) minmax(7.5rem, auto);
   align-items: center;
   gap: 12px;
-  padding: 14px 18px;
+  padding: 13px 18px;
   border-bottom: 1px solid var(--line);
   font-size: 0.93rem;
 }
@@ -1642,46 +1580,76 @@ main.with-slip {
 .cand:not(.cand-head):hover { background: color-mix(in srgb, var(--sunk) 55%, transparent); }
 
 .cand-head {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-3);
-  padding-top: 12px;
-  padding-bottom: 12px;
+  padding-top: 11px;
+  padding-bottom: 11px;
 }
 
 .cand .num { text-align: right; display: grid; justify-items: end; gap: 2px; }
 .cand-what { display: grid; gap: 3px; min-width: 0; }
 .cand-what a { font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .cand-what a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.cand-what .quote-meta, .cand .quote-meta { margin: 0; }
+.cand .quote-meta { margin: 0; }
 .cand-price strong { font-size: 1.02rem; font-weight: 750; }
 .cand-act { justify-self: end; }
 .cand-k { display: none; }
-.model-num { color: var(--accent); font-weight: 650; }
+.model-num { color: var(--accent); font-weight: 700; }
+
+.why summary { cursor: pointer; font-size: 0.86rem; font-weight: 650; color: var(--ink-2); min-height: 40px; display: flex; align-items: center; }
+.why p { margin-top: 4px; }
 
 @media (max-width: 720px) {
   .cand-head { display: none; }
   .cand {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-      "what what what price"
-      "m mk b ev"
-      "act act act act";
+      "what what price"
+      "imp est ev"
+      "act act act";
     row-gap: 12px;
     padding: 14px 16px;
   }
   .cand > :nth-child(1) { grid-area: what; }
   .cand > :nth-child(2) { grid-area: price; }
-  .cand > :nth-child(3) { grid-area: m; }
-  .cand > :nth-child(4) { grid-area: mk; }
-  .cand > :nth-child(5) { grid-area: b; }
-  .cand > :nth-child(6) { grid-area: ev; }
-  .cand > :nth-child(7) { grid-area: act; justify-self: stretch; }
+  .cand > :nth-child(3) { grid-area: imp; }
+  .cand > :nth-child(4) { grid-area: est; }
+  .cand > :nth-child(5) { grid-area: ev; }
+  .cand > :nth-child(6) { grid-area: act; justify-self: stretch; }
   .cand-act .add { width: 100%; min-height: 40px; }
   .cand .num:not(.cand-price) { justify-items: start; text-align: left; }
+  .cand > :nth-child(5) { justify-items: end; text-align: right; }
   .cand-k { display: block; font-size: 0.72rem; color: var(--ink-3); }
   .cand-price .cand-k { display: none; }
   .cand-price strong { font-size: 1.15rem; }
 }
+
+/* ------------------------------------------------------------------ ask: chat and builder as two surfaces */
+
+.ask { gap: 20px; }
+.ask > .section {
+  margin-top: 0;
+  padding: 20px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+}
+.ask .chat-form input { border-radius: var(--r-pill); padding-left: 18px; }
+.ask .chat-log:empty { display: none; }
+@media (max-width: 560px) { .ask > .section { padding: 16px; } }
+
+/* section heads stack: title, then one line of context */
+.section-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+.section-head p { max-width: 72ch; }
+
+/* the no-picks banner: text left, action right */
+@media (min-width: 721px) {
+  .analysis-banner { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: start; }
+  .analysis-banner > strong, .analysis-banner > p, .analysis-banner > .why { grid-column: 1; }
+  .analysis-banner > .refresh-quotes { grid-column: 2; grid-row: 1 / span 3; margin: 0; justify-items: end; text-align: right; }
+}
+.analysis-banner .why summary { min-height: 32px; }
