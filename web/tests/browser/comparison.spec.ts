@@ -118,6 +118,13 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       const add = rows.nth(0).getByRole("button");
       await reachable(add);
       await visual(page, "offers.png");
+      // Cold Next dev routes can compile slowly on a hosted Windows runner.
+      // Observe the real fixture responses before requiring a priced slip, while
+      // still changing venues during loading to exercise the preservation race.
+      const fixtureData = Promise.all([
+        page.waitForResponse(r => r.url().includes('/api/simpack/2026-11-02/401909910?'), { timeout: 60_000 }),
+        page.waitForResponse(r => r.url().includes('/api/picks/2026-11-02?g=401909910&'), { timeout: 60_000 }),
+      ]);
       await add.click();
       await expect(comparison.getByText(/DraftKings candidate added for analysis.*No wager placed/)).toBeVisible();
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("hoopsedge:slip:v2")!));
@@ -132,6 +139,10 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
         player: "Alexandria Montgomery-Wellington III", athlete_id: old.athlete_id, book: "FanDuel", book_key: "fanduel",
         price: 105, priceText: "+105", quoted_at: "2026-11-02T22:03:00Z", source_run: RUN });
       // Let real offline simulation/pick loading settle; it must not restore the old venue.
+      for (const response of await fixtureData) {
+        expect(response.status(), response.url()).toBe(200);
+        expect(await response.finished()).toBeNull();
+      }
       await expect(page.locator('.gslip-sum')).toContainText("model");
       expect((await saved()).legs[0].book).toBe("FanDuel");
       await page.locator('.gslip-bar').click();

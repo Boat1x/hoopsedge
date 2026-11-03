@@ -13,6 +13,10 @@ images before committing updated baselines; a passing geometry check alone is
 not visual approval. CI runs the same suite in four single-worker shards on
 `windows-latest`. Native zoom must reach the exact expected CSS viewport before
 layout checks; hosted resize delivery is allowed 30 seconds.
+The venue-switch test observes completion of both real local API responses before
+asserting a priced slip. Cold dev-route compilation may take longer than the UI
+assertion deadline; switching venues still happens while those requests load.
+Neither endpoint is mocked and non-local requests remain blocked.
 
 The suite uses the actual `/game/401909910?d=2026-11-02` route, layout,
 comparison, slip provider, and offline simulation-loading path. The banner
