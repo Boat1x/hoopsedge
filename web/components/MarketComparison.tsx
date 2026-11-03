@@ -30,6 +30,7 @@ export function MarketComparison({ picks, market, now, disabled, run, onSelect, 
           <dl className={styles.facts}>
             <div><dt>Estimated EV · market-blended</dt><dd>{usable && Number.isFinite(o.estimated_ev) ? signedPct(o.estimated_ev) : "Unavailable"}</dd></div>
             <div><dt>Source quote time</dt><dd><time dateTime={o.quoted_at ?? undefined}>{quoteTime(o.quoted_at)}</time></dd></div>
+            <div><dt>Fetched at</dt><dd><time dateTime={o.fetched_at || undefined}>{quoteTime(o.fetched_at)}</time></dd></div>
             <div><dt>Source</dt><dd>{p.extra!.source === "the-odds-api" ? "The Odds API" : p.extra!.source || "Unavailable"}</dd></div>
             <div><dt>Price status</dt><dd>{disabled ? "Pregame pricing unavailable" : !consistent ? "Run mismatch or unavailable" : quoteStatus(o.quoted_at, now)}{!fresh && quoteStatus(o.quoted_at, now) === "Fresh" ? " · invalid offer" : ""}</dd></div>
           </dl>

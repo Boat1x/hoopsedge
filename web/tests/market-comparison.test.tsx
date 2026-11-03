@@ -75,6 +75,9 @@ describe("MarketComparison", () => {
     const { container } = mount();
     expect(screen.getAllByText("Estimated EV · market-blended")).toHaveLength(5);
     expect(screen.getAllByText("The Odds API")).toHaveLength(5);
+    expect(screen.getAllByText("Fetched at")).toHaveLength(5);
+    const venue = screen.getByRole("article", { name: "DraftKings over 7.5" });
+    expect([...venue.querySelectorAll("time")].map(t => t.dateTime)).toEqual([fresh.quoted_at, fresh.fetched_at]);
     expect(screen.getByText("Stale")).toBeTruthy();
     expect(screen.getByText("Invalid timestamp")).toBeTruthy();
     expect(screen.getByText("Time unavailable")).toBeTruthy();

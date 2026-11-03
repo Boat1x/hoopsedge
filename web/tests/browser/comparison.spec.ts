@@ -113,6 +113,12 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await noOverflow(page);
       await visual(page, info, 'odds-comparison.png');
       const first = panel.getByRole('button', { name: 'Use BetMGM quote', exact: true }).first();
+      // Wait for real local API completion, not a short UI assertion deadline.
+      // Venue switching below still happens while cold dev routes are loading.
+      const fixtureData = Promise.all([
+        page.waitForResponse(r => r.url().includes('/api/simpack/2026-11-02/401909910?'), { timeout: 60_000 }),
+        page.waitForResponse(r => r.url().includes('/api/picks/2026-11-02?g=401909910&'), { timeout: 60_000 }),
+      ]);
       await reachable(first); await first.click();
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('hoopsedge:slip:v2')!));
       await expect.poll(async () => (await saved()).legs[0]?.book).toBe('BetMGM');
@@ -121,6 +127,10 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await expect.poll(async () => (await saved()).legs[0]?.book).toBe('Bovada');
       expect((await saved()).legs).toHaveLength(1);
       expect((await saved()).legs[0]).toMatchObject({ game_id: '401909910', market: 'player', player: 'Jalen Brunson', stat: 'pts', line: 24.5, selection: 'over', book_key: 'bovada', price: 100 });
+      for (const response of await fixtureData) {
+        expect(response.status(), response.url()).toBe(200);
+        expect(await response.finished()).toBeNull();
+      }
       await expect(page.locator('.gslip-sum')).toContainText('model');
       expect((await saved()).legs[0].book).toBe('Bovada');
       await page.locator('.gslip-bar').click();
