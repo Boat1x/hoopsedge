@@ -37,13 +37,13 @@ const KINDS = [
   { key: "games", label: "Game lines", markets: ["total", "moneyline", "team_total"] },
 ] as const;
 
-export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnabled: boolean; scopeKey: string; date: string; games:{id:string;label:string}[] }) {
+export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnabled: boolean; scopeKey: string; date: string | null; games:{id:string;label:string}[] }) {
   const slip = useMaybeSlip();
   return (
     <div className="ask">
       <AskChat chatEnabled={chatEnabled} scopeKey={scopeKey} date={date} games={games} />
-      <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
-      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} /></details>
+      {date && <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
+      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} /></details>}
     </div>
   );
 }

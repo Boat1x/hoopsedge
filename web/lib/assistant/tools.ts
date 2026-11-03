@@ -27,6 +27,8 @@ export interface ToolEnv {
   pricesAt?: string | null;
   /** Frozen prediction identity carried by every simulation pack. */
   packRun?: string | null;
+  modelVersion?: string | null;
+  materialByGame?: Record<string, import("../material").MaterialCheck>;
   /** One coherent publication for all market metadata used by this request. */
   quoteSnapshotId?: string | null;
   invalidated?: Record<string, string>;

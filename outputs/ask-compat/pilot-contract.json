@@ -1,0 +1,67 @@
+{
+  "pilot_commit": "689a4ce49f8e88930c2c90695bf96ba8f5b150de",
+  "application_base": "e354219848fba944fba506af1fa643dd9845712a",
+  "observed_at": "2026-11-03T17:34:03.4070957+00:00",
+  "files": [
+    {
+      "path": "src/hoopsedge/live/simpack.py",
+      "baseline_blob": "a019509e04b51447dd19ff5397409d160545a9b6",
+      "application_blob": "a019509e04b51447dd19ff5397409d160545a9b6",
+      "equal": true
+    },
+    {
+      "path": "scripts/run_decision_slot.py",
+      "baseline_blob": "c61ba090eab8a93130bb535fe4db7205f49700fb",
+      "application_blob": "c61ba090eab8a93130bb535fe4db7205f49700fb",
+      "equal": true
+    },
+    {
+      "path": "src/hoopsedge/live/forward.py",
+      "baseline_blob": "cc62daaf32489936f9e437e35712bfc8033597a2",
+      "application_blob": "cc62daaf32489936f9e437e35712bfc8033597a2",
+      "equal": true
+    },
+    {
+      "path": "src/hoopsedge/live/forward_evaluate.py",
+      "baseline_blob": "ba48786e96f96db785111e0180b9835358e66ab9",
+      "application_blob": "ba48786e96f96db785111e0180b9835358e66ab9",
+      "equal": true
+    },
+    {
+      "path": "config/forward-paper-v2.json",
+      "baseline_blob": "771ab3a9dab9de3243035d6d6ad4036aef61a706",
+      "application_blob": "771ab3a9dab9de3243035d6d6ad4036aef61a706",
+      "equal": true
+    },
+    {
+      "path": "web/lib/simpack.ts",
+      "baseline_blob": "5e5db585d5743999d5ac87825f5ae7e42293830d",
+      "application_blob": "5e5db585d5743999d5ac87825f5ae7e42293830d",
+      "equal": true
+    },
+    {
+      "path": "web/lib/slipData.ts",
+      "baseline_blob": "6a45435720425fda2e765bd78416b7ee413619fa",
+      "application_blob": "6a45435720425fda2e765bd78416b7ee413619fa",
+      "equal": true
+    },
+    {
+      "path": "web/lib/types.ts",
+      "baseline_blob": "00c91545ac0228312b0da8d11fa1f4ae04506f6f",
+      "application_blob": "00c91545ac0228312b0da8d11fa1f4ae04506f6f",
+      "equal": true
+    },
+    {
+      "path": "web/lib/data.ts",
+      "baseline_blob": "435891242a890ea0a18ec50719b5dac533bf5c8d",
+      "application_blob": "435891242a890ea0a18ec50719b5dac533bf5c8d",
+      "equal": true
+    },
+    {
+      "path": "supabase/functions/ingest/index.ts",
+      "baseline_blob": "1e71e795eeecfac25d4b5eb490879dd1a354af49",
+      "application_blob": "1e71e795eeecfac25d4b5eb490879dd1a354af49",
+      "equal": true
+    }
+  ]
+}

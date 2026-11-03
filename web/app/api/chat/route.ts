@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { changedGames } from "@/lib/material";
 import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { runChat } from "@/lib/assistant/agent";
+import { standaloneResearch } from "@/lib/assistant/education";
 import {
   conversations,
   saveConversation,
@@ -139,15 +140,21 @@ export async function POST(req: Request) {
       throw new Error(
         "This conversation reached its history limit. Start a new conversation.",
       );
-    const slate = await getLatestSlate();
-    if (!slate) {
+    // Concepts and user-supplied arithmetic have no market identity to refresh.
+    // Keep ownership, admission and revision checks above, without borrowing any
+    // probability or price from an old card or the current slip.
+    const educational = standaloneResearch(question);
+    const slate = educational ? null : await getLatestSlate();
+    if (educational || !slate) {
       const out = {
+        ...(educational ?? {
         reply:
-          "No saved slate is available yet. Game and player analysis will appear when application data is published.",
+          "No saved slate is available yet. Game, roster, simulation and quote data are unavailable, so I cannot analyze a current game or update a ticket. You can still ask about fair odds, expected value, correlation or an explicitly hypothetical binary calculation.",
         artifacts: [],
         proposals: [],
         tools: [],
         unverified: [],
+        }),
         revision: Number(body.revision) + 1,
         requestId,
       };
@@ -233,6 +240,8 @@ export async function POST(req: Request) {
         slip: slip as SlipLeg[],
         pricesAt: slate.meta?.prices_at ?? slate.run_at,
         packRun: predictionRun(slate),
+        modelVersion: slate.model_version,
+        materialByGame: slate.meta?.material_by_game,
         quoteSnapshotId: quoteSnapshot(slate),
         invalidated: changedGames(slate),
         signal,

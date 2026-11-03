@@ -7,6 +7,9 @@ export interface AnalysisArtifact {
   title: string;
   date: string;
   modelRun: string | null;
+  /** Published model version, independent of the application deployment SHA. */
+  modelVersion?: string | null;
+  inputVerification?: string[];
   quoteSnapshot: string | null;
   calculatedAt: string;
   source: string;

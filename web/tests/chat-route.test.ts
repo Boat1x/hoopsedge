@@ -62,6 +62,24 @@ beforeEach(() => {
   fx.snapshot.mockReset().mockResolvedValue(undefined);
 });
 describe("authenticated chat request boundary", () => {
+  it("keeps education usable without a slate, provider or simulation", async () => {
+    fx.noSlate = true;
+    const r = await POST(request({ ...body(), question: "Explain expected value" }));
+    expect(r.status).toBe(200);
+    const out = await r.json();
+    expect(out.reply).toContain("Educational explanation");
+    expect(out.proposals).toEqual([]);
+    expect(fx.save.mock.calls[0][0].messages[1].content).toBe(out.reply);
+    expect(fx.run).not.toHaveBeenCalled(); expect(fx.snapshot).not.toHaveBeenCalled();
+  });
+  it("permits independent hypothetical arithmetic across an old snapshot without repricing its ticket", async () => {
+    const original = { role: "assistant", content: "original", artifacts: [{ modelRun: "old-run", quoteSnapshot: "old-quotes" }] };
+    fx.history = [{ revision: 1, group_id: "group", messages: [original] }];
+    const r = await POST(request({ ...body(), revision: 1, question: "Hypothetical binary probability 60%, odds +110" }));
+    expect(r.status).toBe(200); expect((await r.json()).reply).toContain("0.2600");
+    expect(fx.save.mock.calls[0][0].messages[0]).toEqual(original);
+    expect(fx.run).not.toHaveBeenCalled(); expect(fx.snapshot).not.toHaveBeenCalled();
+  });
   it("persists no-data answers so they can be reopened and continued", async () => {
     fx.noSlate = true;
     const r = await POST(request(body()));

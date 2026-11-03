@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { unsupportedChatNumbers } from "./numbers";
 import { conversationContext } from "./conversation";
+import { standaloneResearch } from "./education";
 import type { ResearchResult } from "./artifacts";
 import {
   analyzeTicket,
@@ -111,6 +112,8 @@ export async function runChat(
   env: ToolEnv,
   history: ChatTurn[],
 ): Promise<ChatResult> {
+  const educational = standaloneResearch(history.at(-1)?.content ?? "");
+  if (educational) return educational;
   const st = new ToolState(env),
     context = conversationContext(history);
   const direct = await researchRoute(st, history);

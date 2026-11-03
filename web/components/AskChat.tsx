@@ -60,7 +60,7 @@ export function AskChat({
   games,
 }: {
   scopeKey: string;
-  date: string;
+  date: string | null;
   chatEnabled: boolean;
   games: { id: string; label: string }[];
 }) {
@@ -274,7 +274,7 @@ export function AskChat({
       <header className="ask-toolbar">
         <div>
           <strong>Research assistant</strong>
-          <p className="hint">Saved slate: {date} · America/New_York</p>
+          <p className="hint">{date ? `Saved slate: ${date} · America/New_York` : "No saved slate · educational questions are available"}</p>
         </div>
         <span className="ask-research-badge">
           Research · recommendations disabled
@@ -469,7 +469,7 @@ export function AskChat({
         Enter to send · Shift+Enter for a new line. Saved-data analysis does not
         download odds or place wagers.
         {!chatEnabled
-          ? " General language-model conversation is not configured for this deployment."
+          ? " General language-model conversation is not configured here. Built-in explanations and hypothetical arithmetic remain available."
           : ""}
       </p>
     </section>
@@ -547,10 +547,12 @@ function AskCard({
       ))}
       <details>
         <summary>Sources and snapshot</summary>
+        {card.inputVerification?.map((status, index) => <p key={index}>Input verification at calculation: {status}</p>)}
         <p>
           {card.source} · {card.date}
         </p>
         <p>Model run: {card.modelRun ?? "unavailable"}</p>
+        <p>Model version: {card.modelVersion ?? "not recorded in this result"}</p>
         <p>Quote snapshot: {card.quoteSnapshot ?? "unavailable"}</p>
         <p>Calculated: {card.calculatedAt}</p>
       </details>

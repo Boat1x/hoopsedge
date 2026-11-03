@@ -51,6 +51,24 @@ beforeEach(() => {
 });
 
 describe('conversation workflows and provider boundaries',()=>{
+  it('renders pinned model provenance independently of application code and preserves exact-line simulation checks',async()=>{
+    const oldEnv={...env(),modelVersion:'689a4ce49f8e88930c2c90695bf96ba8f5b150de',materialByGame:{g1:verifiedMaterial()}};
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA','e354219848fba944fba506af1fa643dd9845712a');
+    try {
+      const out=await runChat(oldEnv,[{role:'user',content:'Show the saved slate'}]);
+      expect(out.artifacts[0].modelVersion).toBe(oldEnv.modelVersion);
+      expect(out.artifacts[0].modelRun).toBe(RUN);
+      expect(out.artifacts[0].inputVerification?.[0]).toContain('Inputs verified unchanged');
+      const legs=fx.picks.slice(0,2).map(p=>legFromPick(p,{home:'NYK',away:'CLE'}));
+      expect((await runChat({...oldEnv,slip:legs},[{role:'user',content:'Analyze my slip'}])).artifacts[0].legs).toHaveLength(2);
+      fx.pack=new Uint8Array(gzipSync(pack('incompatible-run')));
+      await expect(runChat({...oldEnv,slip:legs},[{role:'user',content:'Analyze my slip'}])).rejects.toThrow(/different run/);
+    } finally {vi.unstubAllEnvs();}
+  });
+  it('does not let an old tonight constraint block a later educational question',async()=>{
+    const out=await runChat(env(),[{role:'user',content:'Tonight on 2099-11-03'},{role:'user',content:'Explain expected value'}]);
+    expect(out.reply).toContain('Educational explanation');expect(fx.create).not.toHaveBeenCalled();
+  });
   it('revises leg count and persists exclusions before searching',async()=>{
     const history: {role:'user'|'assistant';content:string}[]=[];
     for(const text of ['Build a four-leg Knicks-player parlay','Make it three legs','No assists']) {

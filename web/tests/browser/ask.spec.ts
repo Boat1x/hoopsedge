@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-const evidence = "../outputs/ask";
+const evidence = "../outputs/ask-compat";
 mkdirSync(evidence, { recursive: true });
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-02T22:59:00Z") });
@@ -47,6 +47,8 @@ for (const width of [1440, 390, 320])
     log.push(game);
     expect(game.artifacts[0].title).toBe("BKN at NY");
     expect(game.artifacts[0].date).toBe("2026-11-02");
+    expect(game.artifacts[0].modelVersion).toBeTruthy();
+    expect(game.artifacts[0].inputVerification).toHaveLength(1);
     const player = await ask(
       page,
       "What do you think of Brunson over 27.5 points?",
@@ -107,6 +109,17 @@ for (const width of [1440, 390, 320])
         .facts,
     ).toHaveLength(3);
     log.push(compared);
+    const educational = await ask(page, "Explain expected value");
+    expect(educational.reply).toContain("Educational explanation");
+    expect(educational.proposals).toEqual([]);
+    log.push(educational);
+    const arithmetic = await ask(page, "Hypothetical binary win probability 60%, odds +110");
+    expect(arithmetic.reply).toContain("Expected net return per unit: 0.2600");
+    expect(arithmetic.slipAction).toBeUndefined();
+    log.push(arithmetic);
+    const retained = await ask(page, "Analyze my slip");
+    expect(retained.artifacts[0].legs).toHaveLength(3);
+    log.push(retained);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,

@@ -125,4 +125,5 @@ jobs:
             web/playwright-report
             web/test-results
             outputs/ask
+            outputs/ask-compat
           retention-days: 30

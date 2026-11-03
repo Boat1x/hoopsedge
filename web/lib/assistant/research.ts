@@ -2,6 +2,7 @@ import "server-only";
 import { getProjections } from "../data";
 import { gameTakeaway } from "../analysis";
 import { isPriceable } from "../board";
+import { materialReason } from "../material";
 import { american, pct } from "../format";
 import { legLabel, STATS, type Leg } from "../legs";
 import { eligibleOffer, pickAtOffer } from "../market";
@@ -54,6 +55,11 @@ function artifact(
     title,
     date: st.env.date,
     modelRun: st.env.packRun ?? null,
+    modelVersion: st.env.modelVersion ?? null,
+    inputVerification: gameIds.map((id) => {
+      const check = st.env.materialByGame?.[id];
+      return `${id}: ${st.env.invalidated?.[id] ?? materialReason(check, st.now)}. Checked ${check?.checked_at ?? "unavailable"}; valid until ${check?.valid_until ?? "unavailable"}.`;
+    }),
     quoteSnapshot: st.env.quoteSnapshotId ?? null,
     calculatedAt: new Date(st.now).toISOString(),
     source: "Saved application data",
