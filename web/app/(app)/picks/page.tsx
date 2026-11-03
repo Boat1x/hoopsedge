@@ -69,14 +69,18 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
     <>
       <div className="page-head">
         <h1>{recommendationsEnabled(slate) ? "Today’s picks" : "Picks"}</h1>
-        <p className="sub">
-          NBA · {slateDay(slate.slate_date)}. A pick needs a fresh executable price and validated evidence of positive estimated value.
-          {nStarted > 0 &&
-            ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started or tips within two minutes; pricing closes two minutes before tip, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
-        </p>
+        <p className="sub">NBA · {slateDay(slate.slate_date)}</p>
       </div>
+      {nStarted > 0 && <p className="note" style={{ marginBottom: 16 }}>
+        {nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started or tips within two minutes. Pricing closes two minutes before tip, so {nStarted === 1 ? "its lines are" : "their lines are"} off this page.
+      </p>}
 
-      {!recommendationsEnabled(slate) ? <div className="analysis-banner"><strong>No qualifying picks right now</strong><p>{ANALYSIS_STATUS}. Browse the estimates below or add candidate legs to your slip. This does not mean every market was tested and found unprofitable. No stakes are suggested.</p><RefreshQuotes /></div> : straight.length === 0 ? (
+      {!recommendationsEnabled(slate) ? <div className="analysis-banner">
+        <strong>No qualifying picks right now</strong>
+        <p>{ANALYSIS_STATUS}. A pick needs a fresh executable price and validated evidence of positive estimated value. You can still research the lines below and add them to your slip. No stakes are suggested.</p>
+        <details className="why"><summary>What this means</summary><p>Validation is a separate requirement; this status does not mean every market was tested and found unprofitable.</p></details>
+        <RefreshQuotes />
+      </div> : straight.length === 0 ? (
         <div className="empty">
           <strong>No qualifying picks right now</strong>
           <p>
@@ -140,7 +144,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
       {parlays.length > 0 && (
         <section className="section" aria-labelledby="parlays-h">
           <div className="section-head">
-            <h2 id="parlays-h">Parlays the model likes</h2>
+            <h2 id="parlays-h">Model-priced parlays</h2>
             <p>Same-game combos only appear when their legs land together more often than chance.</p>
           </div>
           <div className="table-wrap">
@@ -186,10 +190,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
       <section className="section" aria-labelledby="all-h">
         <div className="section-head">
-          <h2 id="all-h">Research candidates</h2>
+          <h2 id="all-h">Lines to research</h2>
           <p>
-            {nPriced.toLocaleString()} lines priced from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}; the{" "}
-            {Math.min(SHOWN, shown.length)} pregame market sides are below, ordered by snapshot estimated EV. This is an exploration order, not a recommendation. Every player line is on its game&rsquo;s page.
+            {Math.min(SHOWN, shown.length)} pregame lines from {nPriced.toLocaleString()} priced ({slate.meta?.odds_sources?.map((x) => x === "the-odds-api" ? "The Odds API" : x === "espn" ? "ESPN" : x).join(" and ") ?? "the books"}), ordered by estimated value at the snapshot price. An exploration order, not a recommendation. Every player line is on its game&rsquo;s page.
           </p>
         </div>
         <nav className="chip-row" aria-label="Filter by market">
@@ -201,17 +204,21 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         </nav>
         {shown.length === 0 ? (
           <p className="note">
-            No {filter.label.toLowerCase()} were priced on this slate.
+            {filter.key === "all" ? "No lines were priced on this slate." : `No ${filter.label.toLowerCase()} were priced on this slate.`}
             {filter.key === "player" && " DraftKings posts props on game days; fair prop lines are on each game page meanwhile."}
           </p>
         ) : (
           <ResearchCandidates picks={shown} games={gamesList} serverNow={Date.now()} />
         )}
-        <p className="note">
-          Model is the simulator alone. Market uses paired prices with the vig removed. Blended combines them
-          using retrospectively fitted weights that have not been validated at live decision times. EV is an
-          estimate at the displayed price. Source quotes expire after 20 minutes; confirm current prices at the venue.
-        </p>
+        <details className="why">
+          <summary>How these numbers work</summary>
+          <p className="note">
+            Price implies is the chance the book&rsquo;s price suggests, vig included. Slide est. blends the simulator (Model) with
+            paired market prices with the vig removed (Market), using retrospectively fitted weights that have not been validated at
+            live decision times. Est. EV is an estimate at the displayed price. Source quotes expire after 20 minutes; confirm current
+            prices at the venue. Prices come from The Odds API.
+          </p>
+        </details>
       </section>
     </>
   );

@@ -55,8 +55,6 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
   const slip = useMaybeSlip();
   return (
     <div className="ask">
-      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
-      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
       <Chat
         enabled={true}
         slip={slip?.legs ?? []}
@@ -64,6 +62,8 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
         canLoad={slip != null}
         closed={(legs) => !!slip && legs.some((l) => slip.started(l.game_id))}
       />
+      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
+      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
     </div>
   );
 }
@@ -141,9 +141,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   }
 
   return (
-    <section className="section ask-builder" aria-labelledby="build-h" style={{ marginTop: 0 }}>
+    <section className="section ask-builder" aria-labelledby="build-h">
       <div className="section-head">
-        <h2 id="build-h">Build parlays</h2>
+        <h2 id="build-h">Build a parlay</h2>
         <p>
           Build a team-specific candidate and explore model estimates, evaluate a price you enter, or check an exact sportsbook quote. Model validation is unestablished in every mode.
         </p>
@@ -381,9 +381,9 @@ function Chat({
   }
 
   return (
-    <section className="section ask-chat" aria-labelledby="chat-h">
+    <section className="section ask-chat" aria-labelledby="chat-h" style={{ marginTop: 0 }}>
       <div className="section-head">
-        <h2 id="chat-h">Ask Slide</h2>
+        <h2 id="chat-h">Ask a question</h2>
         <p>
           Answers come from Slide&rsquo;s own numbers: tonight&rsquo;s priced lines and the games&rsquo; simulations.
           When something can&rsquo;t be priced or a number is missing, it says so.
