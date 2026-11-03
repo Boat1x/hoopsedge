@@ -11,8 +11,9 @@ are separate. Board, Picks, Ask, games, ticket APIs, chat tools, navigation and
 slip settings use exact dates. Latest-slate reads remain only for a labeled
 history link or an explicit latest/saved-slate research request.
 
-NBA Today views refresh saved application data on focus, visibility return and
-every visible minute. This does not run on NHL or unrelated account pages.
+NBA Today views refresh saved application data on client mount, focus, visibility return and
+every visible minute. The mount check covers resume/midnight events arriving
+before hydration installs browser listeners. This does not run on NHL or unrelated account pages.
 React router refresh preserves client conversation and slip state. There are
 no model, odds, ESPN or historical-download calls in this path. Run cache keys
 include NBA, selected date and quote snapshot. Source quote and material-input

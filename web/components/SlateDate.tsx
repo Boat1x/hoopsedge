@@ -20,6 +20,9 @@ export function SlateDateProvider({ serverNow, children }: { serverNow: number; 
       router.refresh();
     };
     window.addEventListener("focus", check); document.addEventListener("visibilitychange", check);
+    // A tab can resume (or cross midnight) before hydration installs listeners.
+    // Revalidate once on mount as well, so that event cannot leave the SSR day stale.
+    check();
     const timer = window.setInterval(check, 60_000);
     return () => { clearInterval(timer); window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
   }, [router, pathname]);
