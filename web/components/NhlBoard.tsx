@@ -176,10 +176,14 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    if (typeof element.showModal === "function") element.showModal();
-    else element.setAttribute("open", "");
+    if (!element.open) {
+      if (typeof element.showModal === "function") element.showModal();
+      else element.setAttribute("open", "");
+    }
     element.querySelector<HTMLButtonElement>("button")?.focus();
-    const handleClose = () => onCloseRef.current();
+    // Native close events are queued. Strict Mode may already have reopened
+    // this element before the cleanup's close event reaches the new listener.
+    const handleClose = () => { if (!element.open) onCloseRef.current(); };
     element.addEventListener("close", handleClose);
     return () => {
       element.removeEventListener("close", handleClose);

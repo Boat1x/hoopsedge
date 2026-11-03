@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import NhlBoard, { NhlLoadingSkeleton } from "@/components/NhlBoard";
@@ -87,6 +88,32 @@ describe("NHL board and matchup", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(button);
     expect(document.body.style.overflow).toBe("");
+  });
+
+  it("ignores a queued cleanup close event after Strict Mode reopens the dialog, but honors a real close", async () => {
+    const synchronousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close")!;
+    // Native close() queues its close event. Strict Mode replays the effect
+    // before that task runs, so an old close event can reach the new listener.
+    Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      queueMicrotask(() => this.dispatchEvent(new Event("close")));
+    } });
+    try {
+      render(<StrictMode><NhlBoard slate={slate()} /></StrictMode>);
+      const { button, dialog } = openMatchup();
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("dialog", { name: "NYR at BOS" })).toBe(dialog);
+      expect((dialog as HTMLDialogElement).open).toBe(true);
+      expect(document.body.style.overflow).toBe("hidden");
+
+      await act(async () => { (dialog as HTMLDialogElement).close(); await Promise.resolve(); });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(button);
+      expect(document.body.style.overflow).toBe("");
+    } finally {
+      cleanup();
+      Object.defineProperty(HTMLDialogElement.prototype, "close", synchronousClose);
+    }
   });
 
   it("changes thresholds without treating integer pushes as losses and validates input", () => {
