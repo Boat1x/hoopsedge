@@ -12,7 +12,7 @@ const ITEMS: { href: string; label: string; wide?: string; icon: () => React.JSX
 ];
 
 function isActive(path: string, href: string) {
-  return href === "/" ? path === "/" || path.startsWith("/game") : path.startsWith(href);
+  return href === "/" ? path === "/" || path.startsWith("/game") || path === "/nhl" : path.startsWith(href);
 }
 
 export function TopNav() {

@@ -1,0 +1,7 @@
+.sports { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 24px; }
+.sports a { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.sports a span { font-weight: 400; letter-spacing: 0; }
+.sports a:hover { color: var(--ink); border-color: var(--ink); }
+.sports a[aria-current="page"] { color: var(--edge); background: var(--edge-wash); border-color: var(--edge); }
+.sports a:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+@media (max-width: 390px) { .sports a { padding: 10px 12px; gap: 7px; } }

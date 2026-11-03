@@ -1,0 +1,98 @@
+{
+  "checkedAt": "2026-11-03T15:47:28.023Z",
+  "date": "2026-11-03",
+  "status": "ready",
+  "games": 11,
+  "mode": "local-provider-integration",
+  "cacheUnderTest": "in-memory receipt map; Next persistent cache and deployed hosting not exercised",
+  "forecasts": 11,
+  "playerProjections": 499,
+  "elapsedMs": 13331,
+  "repeatedElapsedMs": 12,
+  "firstLoadNetworkRequests": 23,
+  "repeatedLoadNetworkRequests": 0,
+  "httpStatuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "secondStatus": "ready",
+  "sourceReceipts": 139,
+  "details": [
+    {
+      "game": "UTA at TOR",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "WPG at MTL",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "DET at TBL",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "STL at NYR",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "MIN at PHI",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "VGK at PIT",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "DAL at WSH",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "COL at CBJ",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "EDM at NJD",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "CAR at NSH",
+      "projected": true,
+      "warnings": []
+    },
+    {
+      "game": "ANA at VAN",
+      "projected": true,
+      "warnings": []
+    }
+  ]
+}

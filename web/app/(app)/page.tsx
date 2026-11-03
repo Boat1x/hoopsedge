@@ -6,13 +6,14 @@ import { RECOMMENDATION_STATUS, recommendationsEnabled } from "@/lib/analysis";
 import { openGameIds } from "@/lib/board";
 import { getGames, getLatestSlate, requireViewer } from "@/lib/data";
 import { ago, shortDay, slateDay } from "@/lib/format";
+import SportNav from "@/components/SportNav";
 
 export const metadata = { title: "Today's board" };
 export default async function BoardPage() {
   const viewer = await requireViewer();
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name}/>;
   const slate = await getLatestSlate();
-  if (!slate) return <div className="empty"><strong>No board published yet</strong><p>Today&rsquo;s games and model estimates appear after the scheduled model run.</p></div>;
+  if (!slate) return <><SportNav sport="NBA" /><div className="empty"><strong>No board published yet</strong><p>Today&rsquo;s games and model estimates appear after the scheduled model run.</p></div></>;
   const games = await getGames(slate.slate_date);
   const now = Date.now();
   const open = openGameIds(games).size;
@@ -20,6 +21,7 @@ export default async function BoardPage() {
   const enabled = recommendationsEnabled(slate);
   const stale = (slate.meta?.data_stale_days ?? 0) > 1;
   return <>
+    <SportNav sport="NBA" />
     <header className={styles.intro}>
       <span className={styles.eyebrow}>NBA · {slateDay(slate.slate_date)}</span>
       <h1>Today&rsquo;s board</h1>
