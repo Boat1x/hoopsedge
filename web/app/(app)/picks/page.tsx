@@ -68,17 +68,17 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="page-head">
-        <h1>Research &amp; picks</h1>
+        <h1>{recommendationsEnabled(slate) ? "Today’s picks" : "Picks"}</h1>
         <p className="sub">
-          {slateDay(slate.slate_date)}. Recommendations require a fresh executable price and validated evidence of positive expected value.
+          NBA · {slateDay(slate.slate_date)}. A pick needs a fresh executable price and validated evidence of positive estimated value.
           {nStarted > 0 &&
             ` ${nStarted === gamesList.length ? "Every game has" : `${nStarted} ${nStarted === 1 ? "game has" : "games have"}`} started or tips within two minutes; pricing closes two minutes before tip, so ${nStarted === 1 ? "its picks are" : "their picks are"} off this page.`}
         </p>
       </div>
 
-      {!recommendationsEnabled(slate) ? <div className="analysis-banner"><strong>{ANALYSIS_STATUS}</strong><p>Browse estimates below or add candidate legs to the slip. Validation is a separate requirement; this status does not mean every market was tested and found unprofitable. No stakes are suggested.</p><RefreshQuotes /></div> : straight.length === 0 ? (
+      {!recommendationsEnabled(slate) ? <div className="analysis-banner"><strong>No qualifying picks right now</strong><p>{ANALYSIS_STATUS}. Browse the estimates below or add candidate legs to your slip. This does not mean every market was tested and found unprofitable. No stakes are suggested.</p><RefreshQuotes /></div> : straight.length === 0 ? (
         <div className="empty">
-          <strong>No qualifying bets</strong>
+          <strong>No qualifying picks right now</strong>
           <p>
             Live calibration has not been validated at the app&rsquo;s decision times. Prices and estimated value are available for research; no stakes are recommended.
           </p>

@@ -86,7 +86,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await page.goto('/');
       await expect(page.getByText(/SAVED LIVE SNAPSHOT/)).toBeVisible();
       await nativeZoom(page, zoom, width);
-      await expect(page.getByRole('heading', { level: 1, name: "Today's analysis" })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: /Today.s board/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Odds comparison' })).toHaveCount(0);
       await noOverflow(page);
       await visual(page, info, "board.png");

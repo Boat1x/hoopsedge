@@ -59,7 +59,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
           : "Check the price at the book before you bet."}
       </p>
       <p className="hint">
-        Model {s.modelVersion ?? "unknown"}
+        Model {s.modelVersion ? s.modelVersion.replace(/^hoopsedge@/, "") : "unknown"}
         {s.dataThrough ? `, box scores through ${s.dataThrough}` : ""}.
       </p>
     </div>

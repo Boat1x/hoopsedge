@@ -2,6 +2,7 @@ import { changedGames } from "@/lib/material";
 import Link from "next/link";
 
 import GlobalSlip from "@/components/GlobalSlip";
+import { Logo } from "@/components/Logo";
 import { TabBar, TopNav } from "@/components/Nav";
 import { SlipProvider, type SlipSettings } from "@/components/SlipProvider";
 import { getGames, getLatestSlate, getViewer } from "@/lib/data";
@@ -34,9 +35,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <header className="topbar">
         <div className="shell">
-          <Link href="/" className="wordmark" aria-label="hoopsedge home">
-            hoops<span>edge</span>
+          <Link href="/" className="wordmark" aria-label="Slide Picks home">
+            <Logo />
           </Link>
+          <span className="league">NBA</span>
           <TopNav />
         </div>
       </header>
