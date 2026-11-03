@@ -108,6 +108,16 @@ describe('conversation workflows and provider boundaries',()=>{
     const out=await runChat({...env(),activeCandidate:[offered]},[{role:'user',content:'Add this to my slip'}]);
     expect(out.slipAction?.mode).toBe('add');expect(out.artifacts[0].legs).toEqual([offered]);
   });
+  it('keeps candidate comparisons separate from another existing slip and supplies model fair odds',async()=>{
+    const active=fx.picks.slice(0,3).map(p=>legFromPick(p,{home:'NYK',away:'CLE'}));
+    const e={...env(),slip:active.slice(0,1),activeCandidate:active};
+    const out=await runChat(e,[{role:'user',content:'Build a three-leg Knicks parlay'},{role:'user',content:'Which leg hurts the hit chance most?'}]);
+    expect(out.artifacts[0].legs).toHaveLength(3);
+    const fair=await runChat(e,[{role:'user',content:'What price would make this worth considering?'}]);
+    expect(fair.artifacts[0].facts.some(f=>f.label==='All-win fair odds')).toBe(true);
+    const current=await runChat(e,[{role:'user',content:'Analyze my slip'},{role:'user',content:'Which leg adds risk?'}]);
+    expect(current.artifacts[0].legs).toHaveLength(1);
+  });
   it('propagates provider timeout, and cancellation prevents provider calls',async()=>{
     vi.stubEnv('ANTHROPIC_API_KEY','fixture');fx.create.mockRejectedValue(new Error('Provider timeout'));
     try {await expect(runChat(env(),[{role:'user',content:'Help me inspect basketball'}])).rejects.toThrow('timeout');fx.create.mockClear();

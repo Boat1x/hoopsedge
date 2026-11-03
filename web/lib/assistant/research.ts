@@ -734,11 +734,38 @@ export async function researchRoute(
     /\b(my|current|saved)\s+(?:current\s+)?(?:slip|ticket)\b/i.test(text);
   const compare =
     /\b(riskiest|risk|hurts|without each|compare|which leg)\b/i.test(text);
-  const ticket = /\bcandidate\b/i.test(text)
+  const lastTicketRequest =
+    history
+      .slice(0, -1)
+      .reverse()
+      .find(
+        (turn) =>
+          turn.role === "user" &&
+          /\b(analy[sz]e|compare|build|parlay|candidate)\b/i.test(turn.content),
+      )?.content ?? "";
+  const followsCurrentSlip =
+    /\b(my|current)\s+(?:current\s+)?(?:slip|ticket)\b/i.test(
+      lastTicketRequest,
+    );
+  const ticket = /\bcandidate\b|\bthis ticket\b/i.test(text)
     ? (st.env.activeCandidate ?? [])
-    : st.env.slip.length
+    : followsCurrentSlip
       ? st.env.slip
-      : (st.env.activeCandidate ?? []);
+      : (st.env.activeCandidate ?? st.env.slip);
+  if (
+    /\b(what price|fair odds|break[ -]?even)\b/i.test(text) &&
+    !/\bexplain\b/i.test(text)
+  ) {
+    if (!ticket.length)
+      return empty(
+        "Which player selection or ticket should I calculate fair odds for? Analyze a market or build a candidate first.",
+      );
+    const fair = await analyzeTicket(st, ticket);
+    if (fair.artifacts.length)
+      fair.reply =
+        "The card shows model fair odds for an all-win binary outcome. A higher hypothetical payout would exceed that binary break-even threshold. Push/void rules can change the required price; this is not a verified offer or a validated recommendation.";
+    return fair;
+  }
   if (
     /\badd (?:this|that|it|these)(?: candidate| ticket| legs)? (?:to|into) (?:my |the )?slip\b|\breplace (?:my |the )?slip\b/i.test(
       text,

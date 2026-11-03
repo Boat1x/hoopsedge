@@ -36,10 +36,10 @@ Commands run from `web/`:
 
 | Command | Result |
 | --- | --- |
-| `npm test -- --reporter=dot` | 254 tests across 29 files passed after integrating current main |
+| `npm test -- --reporter=dot` | 255 tests across 29 files passed after integrating current main |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed; production Next build includes `/api/chat` and `/api/chat/slip` |
-| `npm run test:ask` | 7 conversation/browser workflows passed (17.0 seconds) |
+| `npm run test:ask` | 7 conversation/browser workflows passed (16.9 seconds) |
 | `npm run test:analysis` | 15 existing NBA/NHL analysis browser tests passed (20.9 seconds) |
 
 The Ask browser suite uses the actual application and real shared calculations against the already-downloaded November 2 fixture, with fixed clocks. It blocks outbound browser traffic. Provider tests mock only the language-model boundary. This is not a current pregame demonstration or prospective model validation.
