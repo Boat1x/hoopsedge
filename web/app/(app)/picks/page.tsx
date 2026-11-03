@@ -78,7 +78,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
       {!recommendationsEnabled(slate) ? <div className="analysis-banner"><strong>{ANALYSIS_STATUS}</strong><p>Browse estimates below or add candidate legs to the slip. Validation is a separate requirement; this status does not mean every market was tested and found unprofitable. No stakes are suggested.</p><RefreshQuotes /></div> : straight.length === 0 ? (
         <div className="empty">
-          <strong>Validated recommendations not yet enabled</strong>
+          <strong>No qualifying bets</strong>
           <p>
             Live calibration has not been validated at the app&rsquo;s decision times. Prices and estimated value are available for research; no stakes are recommended.
           </p>
