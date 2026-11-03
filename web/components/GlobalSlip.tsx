@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSlip } from "@/components/SlipProvider";
 import { TicketAnalysis } from "@/components/TicketAnalysis";
+import { MarketComparison } from "@/components/MarketComparison";
 import { american, line as fmtLine, pct } from "@/lib/format";
 import { legLabel, type Leg } from "@/lib/legs";
 import { decimalToAmerican } from "@/lib/odds";
@@ -250,6 +251,11 @@ export default function GlobalSlip() {
                                 </span>
                               )}
                             </span>
+                            <details className="slip-comparison">
+                              <summary>Compare odds</summary>
+                              <MarketComparison picks={s.picks.get(gid) ?? []} market={l} now={s.now} run={s.packRun}
+                                disabled={s.started(gid) || !!failed} onSelect={p => s.addQuote(p, teams)}/>
+                            </details>
                           </li>
                         );
                       })}

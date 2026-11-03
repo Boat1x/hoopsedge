@@ -1,0 +1,15 @@
+.panel { min-width: 0; max-width: 100%; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); display: grid; gap: 1rem; background: var(--sunk); container-type: inline-size; }
+.panel h4, .panel h5 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.note { font-size: .8rem; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.group { display: grid; gap: .75rem; min-width: 0; }
+.offers { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.offer { padding: 1rem; display: grid; gap: 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); min-width: 0; }
+.book { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; font-size: 1rem; overflow-wrap: anywhere; }
+.book > span { font-variant-numeric: tabular-nums; font-weight: 650; }
+.facts { margin: 0; display: grid; gap: .75rem; }
+.facts dt { font-size: .75rem; color: var(--ink-2); margin-bottom: .25rem; }
+.facts dd { margin: 0; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.actions { display: grid; gap: .5rem; align-self: end; }
+.actions button, .actions a { min-height: 44px; white-space: normal; }
+.actions a { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .875rem; color: var(--ink-2); text-underline-offset: .2em; padding: .5rem; }
+@container (max-width: 20rem) { .offer { padding: .75rem; } }

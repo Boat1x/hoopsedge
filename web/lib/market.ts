@@ -4,7 +4,7 @@ export interface Offer {
   book: string;
   book_key: string;
   price: number;
-  quoted_at: string;
+  quoted_at: string | null;
   fetched_at: string;
   estimated_ev: number;
   link: string | null;
@@ -27,6 +27,28 @@ export function freshQuote(at: string | null | undefined, now = Date.now()): boo
   if (!at) return false;
   const age = now - Date.parse(at);
   return Number.isFinite(age) && age >= -60_000 && age < 20 * 60_000;
+}
+
+export function quoteTime(at: string | null | undefined): string {
+  if (!at || !Number.isFinite(Date.parse(at))) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(at));
+}
+
+export function quoteStatus(at: string | null | undefined, now: number): string {
+  if (!at || !Number.isFinite(Date.parse(at))) return "Time unavailable";
+  if (Date.parse(at) > now + 60_000) return "Future timestamp";
+  return freshQuote(at, now) ? "Fresh" : "Stale";
+}
+
+export function eligibleOffer(offer: Offer, now: number): boolean {
+  return !!offer.book?.trim() && !!offer.book_key?.trim() && Number.isFinite(offer.price)
+    && Math.abs(offer.price) >= 100 && freshQuote(offer.quoted_at, now);
+}
+
+export function pickAtOffer(p: Pick, offer: Offer): Pick {
+  return { ...p, book: offer.book, book_key: offer.book_key, price: offer.price,
+    ev: offer.estimated_ev, quoted_at: offer.quoted_at };
 }
 
 export function safeBookLink(link: string | null | undefined): string | null {

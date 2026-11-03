@@ -64,7 +64,7 @@ function hydrateSlate(value: unknown): Slate | null {
 }
 
 export const getLatestSlate = cache(async (): Promise<Slate | null> => {
-  if (DEMO) return demo.slate();
+  if (DEMO) return hydrateSlate(demo.slate());
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").order("slate_date", { ascending: false }).limit(1).maybeSingle();
   if (error) fail("the slate", error);
@@ -72,7 +72,7 @@ export const getLatestSlate = cache(async (): Promise<Slate | null> => {
 });
 
 export const getSlate = cache(async (date: string): Promise<Slate | null> => {
-  if (DEMO) return demo.slate().slate_date === date ? demo.slate() : null;
+  if (DEMO) return demo.slate().slate_date === date ? hydrateSlate(demo.slate()) : null;
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
   if (error) fail("the slate", error);
@@ -124,7 +124,9 @@ interface PickQuery {
 
 async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
-    let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => ({ ...p, is_pick: false }));
+    const slate = hydrateSlate(demo.slate());
+    let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => ({ ...p,
+      extra: slate?.meta?.market_details?.[marketKey(p)], source_run: slate?.meta?.prices_at ?? null, is_pick: false }));
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
     if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
     if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));

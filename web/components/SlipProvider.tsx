@@ -5,8 +5,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { pricingClosed } from "@/lib/board";
 import { american } from "@/lib/format";
 import { sameLeg, type Leg } from "@/lib/legs";
+import { eligibleOffer } from "@/lib/market";
+import { parseOdds } from "@/lib/odds";
 import { decodePack, type SimPack } from "@/lib/simpack";
-import { matchPick, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
+import { legFromPick, matchPick, refreshLegQuote, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
 import { clockSkew, emptyRun, forRun, packFitsRun, withError, withLoaded, type RunData } from "@/lib/slipData";
 import type { BookLinks, Pick } from "@/lib/types";
 import type { TicketMode } from "@/lib/ticketAnalysis";
@@ -43,6 +45,7 @@ interface SlipState extends SlipSettings {
   setMode: (mode: TicketMode) => void;
   /** add a leg, or take it off when the same one is tapped again; another line or side of the same thing replaces it */
   toggle: (leg: Leg, teams: Teams, pick?: Pick | null) => void;
+  addQuote: (pick: Pick, teams: Teams) => boolean;
   remove: (i: number) => void;
   update: (i: number, patch: Partial<SlipLeg>) => void;
   clear: () => void;
@@ -186,24 +189,25 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     setLegs((cur) => {
       let changed = false;
       const next = cur.map((l) => {
+        if (l.researchOnly && !l.book) return l;
         const rows = picks.get(l.game_id);
         if (!rows) return l; // not loaded yet
         const p = matchPick(rows, l);
         if (!l.priceText && l.pickId == null) {
           if (!p) return l;
           changed = true;
-          return { ...l, price: p.price, priceText: american(p.price), pickId: p.id, book: p.book, moved: null };
+          return { ...legFromPick(p, l.teams), moved: null };
         }
         if (!l.book) return l;
         if (!p) {
           // that price is gone from this run: keep it as the user's own, with no book behind it
           changed = true;
-          return { ...l, book: null, pickId: null, moved: { from: l.priceText, to: null, book: l.book } };
+          return refreshLegQuote(l, undefined);
         }
         const now = american(p.price);
-        if (p.book !== l.book || now !== l.priceText.trim()) {
+        if (p.book !== l.book || now !== l.priceText.trim() || p.quoted_at !== l.quoted_at || p.source_run !== l.source_run || p.book_key !== l.book_key) {
           changed = true;
-          return { ...l, price: p.price, priceText: now, pickId: p.id, book: p.book, moved: { from: l.priceText, to: now, book: l.book } };
+          return refreshLegQuote(l, p);
         }
         return l;
       });
@@ -218,14 +222,11 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       const existing = cur.find((l) => thingKey(l) === k);
       // a leg can always come off; nothing goes on once its game's pricing has closed
       if (!(existing && sameLeg(existing, leg)) && started(leg.game_id)) return cur;
-      const p = pick ?? matchPick(picks.get(leg.game_id), leg);
-      const next: SlipLeg = {
+      const p = pick === null ? undefined : pick ?? matchPick(picks.get(leg.game_id), leg);
+      const next: SlipLeg = p ? legFromPick(p, teams) : {
         ...leg,
         teams,
-        price: p?.price ?? null,
-        priceText: p ? american(p.price) : "",
-        pickId: p?.id ?? null,
-        book: p?.book ?? null,
+        price: null, priceText: "", pickId: null, book: null, researchOnly: pick === null,
       };
       if (existing && sameLeg(existing, leg) && existing.book === next.book) return cur.filter((l) => l !== existing);
       if (existing) return cur.map((l) => (l === existing ? next : l));
@@ -234,6 +235,20 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     });
   }, [picks, started]);
 
+  const addQuote = useCallback((pick: Pick, teams: Teams): boolean => {
+    const offer = pick.extra?.offers.find(o => o.book_key === pick.book_key && o.book === pick.book
+      && o.price === pick.price && o.quoted_at === pick.quoted_at);
+    const at = Date.now() + skew.current;
+    if (pick.market === "spread" || pricingClosed(settings.starts[pick.game_id], at) || !offer || !eligibleOffer(offer, at)
+      || !pick.source_run || pick.source_run !== settings.packRun) return false;
+    const next = legFromPick(pick, teams);
+    const key = thingKey(next);
+    if (!legs.some(l => thingKey(l) === key) && legs.length >= MAX_LEGS) return false;
+    setLegs(cur => cur.some(l => thingKey(l) === key) ? cur.map(l => thingKey(l) === key ? next : l)
+      : cur.length < MAX_LEGS ? [...cur, next] : cur);
+    return true;
+  }, [legs, settings.starts, settings.packRun]);
+
   const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
     setLegs((cur) =>
       cur.map((l, j) => {
@@ -241,15 +256,22 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         const merged = { ...l, ...patch, moved: null };
         if ("line" in patch || "selection" in patch) {
           // the book's price belonged to the old line or side
-          const p = matchPick(picks.get(l.game_id), merged);
+          const p = l.researchOnly ? undefined : matchPick(picks.get(l.game_id), merged);
           merged.price = p?.price ?? null;
           merged.priceText = p ? american(p.price) : "";
           merged.pickId = p?.id ?? null;
           merged.book = p?.book ?? null;
+          merged.book_key = p?.book_key ?? null;
+          merged.quoted_at = p?.quoted_at ?? null;
+          merged.source_run = p?.source_run ?? null;
         } else if ("priceText" in patch) {
           // a typed price may be from any book: keep the book only if it still matches its price
           const p = matchPick(picks.get(l.game_id), merged);
           merged.book = p && american(p.price) === merged.priceText.trim() ? p.book : null;
+          merged.book_key = merged.book ? p?.book_key ?? null : null;
+          merged.quoted_at = merged.book ? p?.quoted_at ?? null : null;
+          merged.source_run = merged.book ? p?.source_run ?? null : null;
+          merged.price = parseOdds(merged.priceText);
         }
         return merged;
       }),
@@ -264,6 +286,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       setOpen,
       mode, setMode,
       toggle,
+      addQuote,
       remove: (i) => setLegs((cur) => cur.filter((_, j) => j !== i)),
       update,
       clear: () => setLegs([]),
@@ -281,7 +304,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       started,
       now,
     }),
-    [settings, legs, open, mode, toggle, update, packs, picks, errors, started, now],
+    [settings, legs, open, mode, toggle, addQuote, update, packs, picks, errors, started, now],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

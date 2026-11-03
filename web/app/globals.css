@@ -1689,3 +1689,10 @@ main.with-slip {
   .comparison-actions > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .comparison-actions .book-link { justify-content: center; padding: 10px 8px; }
 }
+/* Analysis panels and optional slip comparison reflow within their parent. */
+.game-page, .workbench, .section { min-width: 0; max-width: 100%; }
+.slip-leg { grid-template-columns: minmax(0, 1fr) auto; }
+.slip-leg .what { overflow-wrap: anywhere; }
+.slip-comparison { grid-column: 1 / -1; min-width: 0; }
+.slip-comparison summary { cursor: pointer; min-height: 44px; padding: .75rem 0; color: var(--ink-2); font-size: .875rem; }
+.gslip-body { grid-template-columns: minmax(0, 1fr); overflow-x: auto; }

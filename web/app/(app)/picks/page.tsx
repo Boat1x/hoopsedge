@@ -75,7 +75,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
       {straight.length === 0 ? (
         <div className="empty">
-          <strong>No qualifying bets</strong>
+          <strong>Validated recommendations not yet enabled</strong>
           <p>
             Live calibration has not been validated at the app&rsquo;s decision times. Prices and estimated value are available for research; no stakes are recommended.
           </p>

@@ -28,7 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${archivo.variable} ${doto.variable}`}>
       <body>
-        {DEMO && <div className="demo-flag">Demo data from web/fixtures. Nothing here is saved.</div>}
+        {DEMO && <div className="demo-flag">{process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1"
+          ? "SAVED LIVE SNAPSHOT · November 2, 2026 · Fixed test clock · Not current offers"
+          : "Demo data from web/fixtures. Nothing here is saved."}</div>}
         {children}
       </body>
     </html>
