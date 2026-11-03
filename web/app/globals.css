@@ -1617,3 +1617,71 @@ main.with-slip {
 .slip-comparison { grid-column: 1 / -1; min-width: 0; max-width: 100%; }
 .slip-comparison summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .gslip-body { min-width: 0; max-width: 100%; overflow-x: auto; }
+
+/* ------------------------------------------------------------------ research candidates */
+
+.cands {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.cand {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(4.5rem, 0.8fr)) minmax(7.5rem, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.93rem;
+}
+
+.cand:last-child { border-bottom: 0; }
+.cand:not(.cand-head):hover { background: color-mix(in srgb, var(--sunk) 55%, transparent); }
+
+.cand-head {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.cand .num { text-align: right; display: grid; justify-items: end; gap: 2px; }
+.cand-what { display: grid; gap: 3px; min-width: 0; }
+.cand-what a { font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.cand-what a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cand-what .quote-meta, .cand .quote-meta { margin: 0; }
+.cand-price strong { font-size: 1.02rem; font-weight: 750; }
+.cand-act { justify-self: end; }
+.cand-k { display: none; }
+.model-num { color: var(--accent); font-weight: 650; }
+
+@media (max-width: 720px) {
+  .cand-head { display: none; }
+  .cand {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "what what what price"
+      "m mk b ev"
+      "act act act act";
+    row-gap: 12px;
+    padding: 14px 16px;
+  }
+  .cand > :nth-child(1) { grid-area: what; }
+  .cand > :nth-child(2) { grid-area: price; }
+  .cand > :nth-child(3) { grid-area: m; }
+  .cand > :nth-child(4) { grid-area: mk; }
+  .cand > :nth-child(5) { grid-area: b; }
+  .cand > :nth-child(6) { grid-area: ev; }
+  .cand > :nth-child(7) { grid-area: act; justify-self: stretch; }
+  .cand-act .add { width: 100%; min-height: 40px; }
+  .cand .num:not(.cand-price) { justify-items: start; text-align: left; }
+  .cand-k { display: block; font-size: 0.72rem; color: var(--ink-3); }
+  .cand-price .cand-k { display: none; }
+  .cand-price strong { font-size: 1.15rem; }
+}

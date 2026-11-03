@@ -12,7 +12,7 @@ export function ModelRun({ slate }: { slate: Slate }) {
   return <div className={styles.status} aria-label="Model provenance">
     <span>Model run: {quoteTime(predictionRun(slate))}</span>
     <span>Box scores through {slate.data_through ? shortDay(slate.data_through) : "an unavailable cutoff"}</span>
-    <span>Version {slate.model_version || "unavailable"}</span>
+    <span>Model {slate.model_version ? slate.model_version.replace(/^hoopsedge@/, "") : "version unavailable"}</span>
     {(slate.meta?.data_stale_days ?? 0) > 1 && <strong>Historical inputs {slate.meta.data_stale_days} days old</strong>}
   </div>;
 }
