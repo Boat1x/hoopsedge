@@ -1,4 +1,5 @@
 import type { Pick } from "./types";
+import { materialVerified, type MaterialCheck } from "./material";
 
 export interface Offer {
   book: string;
@@ -7,9 +8,12 @@ export interface Offer {
   quoted_at: string | null;
   fetched_at: string;
   estimated_ev: number;
+  p_market?: number | null;
+  p_blended?: number | null;
   link: string | null;
   prediction_run_id?: string;
   quote_snapshot_id?: string;
+  material?: MaterialCheck;
 }
 
 export interface MarketDetail {
@@ -22,6 +26,8 @@ export interface MarketDetail {
   prediction_run_id?: string;
   quote_snapshot_id?: string;
   estimate_status?: string;
+  analysis_snapshot_id?: string;
+  material?: MaterialCheck;
 }
 
 export function marketKey(p: Pick): string {
@@ -52,7 +58,7 @@ export function quoteTime(at: string | null | undefined): string {
 
 export function eligibleOffer(o: Offer, now: number): boolean {
   return !!o.book?.trim() && !!o.book_key?.trim() && Number.isFinite(o.price)
-    && Math.abs(o.price) >= 100 && freshQuote(o.quoted_at, now);
+    && Math.abs(o.price) >= 100 && freshQuote(o.quoted_at, now) && materialVerified(o.material, now);
 }
 
 export function bestOffer(offers: Offer[], now: number): Offer | undefined {
@@ -64,6 +70,8 @@ export function bestOffer(offers: Offer[], now: number): Offer | undefined {
 /** Select a venue without changing the modeled event or the model-run identity. */
 export function pickAtOffer(p: Pick, o: Offer): Pick {
   return { ...p, book: o.book, book_key: o.book_key, price: o.price,
+    p_market: o.p_market === undefined ? p.p_market : o.p_market,
+    p_fair: o.p_blended === undefined ? p.p_fair : (o.p_blended ?? p.p_model) * (1 - (p.extra?.p_push ?? 0)),
     ev: o.estimated_ev, quoted_at: o.quoted_at };
 }
 

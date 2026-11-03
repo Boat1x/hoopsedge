@@ -28,11 +28,38 @@ class LocalLedger:
         directory.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(directory / ("credit-ledger.sqlite" if scope == "pilot" else f"credit-ledger-{scope}.sqlite"), timeout=30)
         self.db.execute("CREATE TABLE IF NOT EXISTS attempts (request TEXT PRIMARY KEY, reserved INTEGER NOT NULL)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS refresh_accounting (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)")
         self.db.commit()
 
     @property
     def reserved(self):
+        current = self.db.execute("SELECT state FROM refresh_accounting WHERE id=1").fetchone()
+        if current:
+            return sum(a.get("actual_cost", a["reserved"]) for a in json.loads(current[0])["attempts"].values())
         return self.db.execute("SELECT COALESCE(SUM(reserved),0) FROM attempts").fetchone()[0]
+
+    def mutate_refresh(self, change):
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            raw = self.db.execute("SELECT state FROM refresh_accounting WHERE id=1").fetchone()
+            if self.db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]:
+                raise BudgetExceeded("Legacy reservations require explicit migration before refresh")
+            state = json.loads(raw[0]) if raw else {}
+            change(state)
+            self.db.execute("INSERT OR REPLACE INTO refresh_accounting VALUES (1,?)", (json.dumps(state, sort_keys=True),))
+            self.db.commit()
+            return state
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def reserve_refresh(self, *args):
+        from .refresh_budget import reserve
+        return self.mutate_refresh(lambda state: reserve(state, *args))
+
+    def reconcile_refresh(self, *args):
+        from .refresh_budget import reconcile
+        return self.mutate_refresh(lambda state: reconcile(state, *args))
 
     def reserve(self, key: str, cost: int, available: int | None = None):
         if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
@@ -102,7 +129,32 @@ class GitHubLedger:
     @property
     def reserved(self):
         raw, _ = self.read(self.budget_path)
-        return sum(json.loads(raw).values()) if raw else 0
+        state = json.loads(raw) if raw else {}
+        if state.get("schema") == "refresh-budget-v1":
+            return sum(a.get("actual_cost", a["reserved"]) for a in state["attempts"].values())
+        return sum(state.values())
+
+    def mutate_refresh(self, change):
+        for _ in range(8):
+            raw, sha = self.read(self.budget_path)
+            state = json.loads(raw) if raw else {}
+            if state and state.get("schema") != "refresh-budget-v1":
+                raise BudgetExceeded("Legacy reservations require explicit migration before refresh")
+            change(state)
+            response = self.write(self.budget_path, json.dumps(state, sort_keys=True).encode(), sha)
+            if response.status_code in (200, 201):
+                return state
+            if response.status_code not in (409, 422):
+                raise RuntimeError("Durable refresh accounting failed; do not send or retry a paid request")
+        raise BudgetExceeded("Concurrent accounting contention; no paid request allowed")
+
+    def reserve_refresh(self, *args):
+        from .refresh_budget import reserve
+        return self.mutate_refresh(lambda state: reserve(state, *args))
+
+    def reconcile_refresh(self, *args):
+        from .refresh_budget import reconcile
+        return self.mutate_refresh(lambda state: reconcile(state, *args))
 
     def reserve(self, key, cost, available=None):
         if not isinstance(cost, int) or cost < 0: raise ValueError("Invalid credit reservation")
@@ -137,4 +189,6 @@ class GitHubLedger:
             return
         r = self.write(f"{self.raw_prefix}/{key}", blob)
         if r.status_code not in (200, 201):
+            if r.status_code in (409, 422) and self.read(f"{self.raw_prefix}/{key}")[0] == blob:
+                return
             raise RuntimeError(f"Historical archive failed ({r.status_code}); reservation retained")

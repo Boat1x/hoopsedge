@@ -1,6 +1,7 @@
-import { predictionRun } from "@/lib/analysis";
+import { changedGames } from "@/lib/material";
+import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { buildParlays, ToolState, type BuildInput } from "@/lib/assistant/tools";
-import { getLatestSlate, getViewer } from "@/lib/data";
+import { assertSnapshot, getLatestSlate, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // The parlay builder without the chat: the same search, driven by a form.
@@ -31,9 +32,12 @@ export async function POST(req: Request) {
       slip: [],
       pricesAt: slate.meta?.prices_at ?? slate.run_at,
       packRun: predictionRun(slate),
-      invalidated: slate?.meta?.estimates_invalidated ?? {},
+      quoteSnapshotId: quoteSnapshot(slate),
+      invalidated: changedGames(slate),
     });
-    return Response.json(await buildParlays(st, q));
+    const result = await buildParlays(st, q);
+    await assertSnapshot(slate.slate_date, slate);
+    return Response.json(result);
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 500 });
   }

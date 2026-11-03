@@ -18,7 +18,8 @@ from ..data.oddsapi import OddsAPI, LIVE_BOOKMAKERS, LIVE_PROP_MARKETS, GAME_MAR
 from ..data.credit_ledger import BudgetExceeded
 from ..pricing.bankroll import StakePolicy
 from ..pricing.market import price_quotes
-from .records import canonical, digest, material_fingerprint, ReplaySimulation, verify_record
+from .records import canonical, digest, ReplaySimulation, verify_record
+from .material import assess
 
 
 def checked_budget(config: dict, now=None):
@@ -30,6 +31,13 @@ def checked_budget(config: dict, now=None):
         raise BudgetExceeded("Outside the explicitly approved billing period")
     if not isinstance(config.get("approved_credits"), int) or config["approved_credits"] <= 0 or config.get("daily_cap", 0) <= 0:
         raise BudgetExceeded("No approved credit allowance")
+    approval = config.get("approval") or {}
+    approved_at = pd.to_datetime(approval.get("approved_at"), utc=True, errors="coerce")
+    if (config.get("budget_id") != "quote-refresh-v1" or not approval.get("id") or not approval.get("approved_by") or
+        approval.get("reference") != config["approval_reference"] or pd.isna(approved_at) or approved_at > now):
+        raise BudgetExceeded("An explicit, dated approval record in the fixed shared budget scope is required")
+    if config["approved_credits"] > 1500 or config["daily_cap"] > 50 or config.get("account_reserve", 0) < 4000:
+        raise BudgetExceeded("Approval exceeds the reviewed 1500/period, 50/day, 4000-reserve envelope")
     if config.get("interval_minutes", 0) < 15 or not 0 < config.get("max_games_per_day", 0) <= 2:
         raise ValueError("Refresh exceeds the reviewed request envelope")
     if not 0 < config.get("pregame_window_minutes", 0) <= 90 or not 0 < config.get("material_check_max_age_seconds", 0) <= 300:
@@ -43,23 +51,19 @@ def checked_budget(config: dict, now=None):
 def compatible_games(base: dict, current: dict, config: dict, now) -> tuple[list[dict], dict]:
     """Fresh material attestations are mandatory, even if prices could be fetched."""
     now = pd.Timestamp(now)
-    current_at = pd.to_datetime(current.get("observed_at"), utc=True, errors="coerce")
     inputs = current.get("inputs", {})
     reasons, eligible = {}, []
     day = now.tz_convert("America/New_York").strftime("%Y-%m-%d")
     selected = config.get("game_ids_by_date", {}).get(day, [])
     if len(set(selected)) != len(selected) or len(selected) > config["max_games_per_day"]:
         raise ValueError("Selected games exceed the fixed daily allowance")
-    fresh = pd.notna(current_at) and 0 <= (now-current_at).total_seconds() <= config["material_check_max_age_seconds"]
+    checks = assess(base, current, now, config["material_check_max_age_seconds"])
     for game in base.get("games", []):
         gid = str(game["game_id"])
         # Material invalidation covers every prediction, not only selected quotes.
         other = next((g for g in inputs.get("games", []) if str(g.get("game_id")) == gid), None)
-        try:
-            if not fresh or not other: raise ValueError("fresh material-input check unavailable")
-            if material_fingerprint(base, gid) != material_fingerprint(inputs, gid): raise ValueError("material inputs changed; recomputation required")
-        except ValueError as exc:
-            reasons[gid] = str(exc)
+        if checks[gid]["status"] != "verified_unchanged" or not other:
+            reasons[gid] = checks[gid]["reason"] or "required game unavailable"
             continue
         tip = pd.to_datetime(other.get("start_utc"), utc=True, errors="coerce")
         minutes = (tip - now).total_seconds()/60 if pd.notna(tip) else float("nan")
@@ -70,8 +74,9 @@ def compatible_games(base: dict, current: dict, config: dict, now) -> tuple[list
 
 
 class SharedQuoteClient:
-    def __init__(self, api: OddsAPI, ledger, config: dict, *, now=None):
+    def __init__(self, api: OddsAPI, ledger, config: dict, *, now=None, clock=None):
         self.now = checked_budget(config, now)
+        self.clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
         self.api, self.ledger, self.config = api, ledger, config
         self.quota = api.quota
         self.last_received_at = None
@@ -83,74 +88,95 @@ class SharedQuoteClient:
         return events
 
     def event_odds(self, event_id, _markets):
-        now = pd.Timestamp.now(tz="UTC")
+        now = self.clock()
         checked_budget(self.config, now)
         slot = now.floor(f"{self.config['interval_minutes']}min")
         params = {"event": event_id, "markets": sorted(self.config["markets"]), "bookmakers": LIVE_BOOKMAKERS}
-        key = slot.strftime("%Y-%m-%d/") + digest(canonical({**params, "slot": slot.isoformat()})) + ".json.gz"
+        request_scope = digest(canonical(params))
+        def slot_key(t):
+            return t.tz_convert("America/New_York").strftime("%Y-%m-%d/") + request_scope + f"/{t.value}.json.gz"
+        key = slot_key(slot)
         blob = self.ledger.cached(key)
+        if blob is None:
+            prior = self.ledger.cached(slot_key(slot-pd.Timedelta(minutes=self.config["interval_minutes"])))
+            if prior:
+                previous = json.loads(gzip.decompress(prior))
+                # Slot boundaries must not permit two paid calls a second apart.
+                age = (now-pd.Timestamp(previous["requested_at"])).total_seconds()
+                if 0 <= age < self.config["interval_minutes"]*60:
+                    blob = prior
         if blob is not None:
             record = json.loads(gzip.decompress(blob))
         else:
             cost = len(params["markets"]) * math.ceil(len(LIVE_BOOKMAKERS.split(","))/10)
-            if self.api.quota.remaining is None or self.api.quota.remaining-cost < self.config["account_reserve"]:
-                raise BudgetExceeded("Account reserve or unknown quota blocks quote refresh")
-            # Conservatively treat this scope's reservations as still outstanding;
-            # account headroom is checked in the same CAS/transaction as the cap.
-            self.ledger.reserve(key, cost, available=self.api.quota.remaining-self.config["account_reserve"])
+            self.ledger.reserve_refresh(key, cost, self.config, self.api.quota.__dict__, now)
             requested = now.isoformat()
             response = self.api.event_odds(event_id, params["markets"])
-            received = pd.Timestamp.now(tz="UTC").isoformat()
+            received = self.clock().isoformat()
             record = {"source": "the-odds-api", "params": params, "requested_at": requested,
                       "received_at": received, "quota": self.api.quota.__dict__, "reserved_credits": cost, "response": response}
             blob = gzip.compress(canonical(record), mtime=0)
             self.ledger.archive(key, blob)  # no refund if archive fails
+            state = self.ledger.reconcile_refresh(key, self.api.quota.__dict__, self.clock())
+            if state.get("halted"):
+                raise BudgetExceeded(state["halted"])
         self.last_received_at = record["received_at"]
         self.quota = self.api.quota
         self.records.append(record)
         return record["response"]
 
 
-def refresh_snapshot(root: Path, material: dict, config: dict, api: OddsAPI, ledger, now=None) -> dict:
+def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, ledger, now=None, *, clock=None, monitor_only=False) -> dict:
     """Pure quote evaluation against verified full draws. Caller archives before publishing.
 
     Invalidations are returned even with no fetch. The worker must publish those
     invalidations and never carry forward affected rows as compatible.
     """
-    now = checked_budget(config, now)
+    clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
+    now = pd.Timestamp(now) if now is not None else clock()
+    if not monitor_only:
+        checked_budget(config, now)
     manifest = verify_record(root)
     base = json.loads((root / "run_inputs.json").read_text())
     meta = json.loads((root / "slate.json").read_text())
-    games, invalid = compatible_games(base, material, config, now)
+    initial = material() if callable(material) else material
+    now = clock()  # Source receipts occur after the worker's start time.
+    games, invalid = compatible_games(base, initial, config, now)
     sims = {str(g["game_id"]): ReplaySimulation((root / "decision_sims" / f"{g['game_id']}.bin.gz").read_bytes()) for g in games}
     if any(s.run != manifest["prediction_run_id"] for s in sims.values()): raise ValueError("Prediction/run mismatch")
-    client = SharedQuoteClient(api, ledger, config, now=now)
-    legs = []
-    if games:
+    client = SharedQuoteClient(api, ledger, config, now=now, clock=clock) if not monitor_only else None
+    legs, audit = [], []
+    if games and client:
         from .slate import _legs_from_oddsapi
-        legs, _, _ = _legs_from_oddsapi(pd.DataFrame(games), sims, client, featured=False)
+        legs, _, _ = _legs_from_oddsapi(pd.DataFrame(games), sims, client, featured=False, audit=audit, clock=clock, strict_event_time=True)
     # Material checks can expire during provider I/O. No stale attestation use.
-    ended = pd.Timestamp.now(tz="UTC")
-    final_games, final_invalid = compatible_games(base, material, config, ended)
-    invalid.update(final_invalid)
+    final = material() if callable(material) and client and client.records else initial
+    ended = clock()
+    final_games, final_invalid = compatible_games(base, final, config, ended)
+    invalid = final_invalid
     open_ids = {str(g["game_id"]) for g in final_games}
     legs = [(l, p) for l, p in legs if l.game_id in open_ids and l.game_id not in invalid]
     prices, _ = price_quotes(legs, sims, base["weights"], StakePolicy(), now=ended)
-    snapshot_id = digest(canonical({"records": client.records, "checked_at": material.get("observed_at"), "invalid": invalid}))
+    checks = assess(base, final, ended, config["material_check_max_age_seconds"])
+    records = client.records if client else []
+    snapshot_id = digest(canonical({"prediction": manifest["manifest_sha256"], "records": records, "material": final, "invalid": invalid}))
     for p in prices:
-        p.extra.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id, estimate_status="compatible")
-        for o in p.extra["offers"]: o.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id)
+        p.extra.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id, estimate_status="compatible", material=checks[p.leg.game_id])
+        for o in p.extra["offers"]: o.update(prediction_run_id=manifest["prediction_run_id"], quote_snapshot_id=snapshot_id, material=checks[p.leg.game_id])
+    from dataclasses import asdict
     return {"prediction_run_id": manifest["prediction_run_id"], "quote_snapshot_id": snapshot_id,
         "decision_at": ended.isoformat(),
-        "model_version": meta["model_version"], "quote_fetched_at": max((r["received_at"] for r in client.records), default=None),
-        "material_checked_at": material.get("observed_at"), "estimates_invalidated": invalid,
-        "material_check": material, "refreshed_games": [str(g["game_id"]) for g in games], "refreshed_markets": config["markets"],
+        "model_version": meta["model_version"], "quote_fetched_at": max((r["received_at"] for r in records), default=None),
+        "material_checked_at": max((v["checked_at"] for v in checks.values() if v["checked_at"]), default=None), "estimates_invalidated": invalid,
+        "material_by_game": checks, "material_check": final, "initial_material_check": initial,
+        "refreshed_games": [str(g["game_id"]) for g in games] if not monitor_only else [], "refreshed_markets": config["markets"] if not monitor_only else [],
         "record_manifest_sha256": manifest["manifest_sha256"],
-        "quotes": [p.as_dict() for p in prices], "raw_records": client.records,
+        "quotes": [p.as_dict() for p in prices], "raw_records": records,
+        "normalized_legs": [{"leg": asdict(l), "venue_market": pm} for l, pm in legs], "normalization_rejections": audit,
         "recommendation_status": "disabled_unvalidated", "reserved_total": ledger.reserved}
 
 
-def publication_payload(base_payload: dict, snapshot: dict) -> dict:
+def publication_payload(base_payload: dict, snapshot: dict, *, require_record=True) -> dict:
     """Overlay only refreshed markets onto the existing publication contract.
 
     The existing append-only runs + candidate-file ledger records the snapshot.
@@ -161,6 +187,11 @@ def publication_payload(base_payload: dict, snapshot: dict) -> dict:
     from ..pricing.market import market_key
     payload = deepcopy(base_payload)
     meta = payload["slate"]["meta"]
+    expected_snapshot = meta.get("quote_snapshot_id")
+    previous_analysis = {"quote_snapshot_id": expected_snapshot, "forward_receipt": meta.get("forward_receipt"),
+                         "archive": meta.get("refresh_archive") or meta.get("source_archive")}
+    if require_record and not snapshot.get("forward_receipt"):
+        raise ValueError("Immutable forward decision receipt required before publication")
     run = meta.get("prediction_run_id")
     if not run or run != snapshot["prediction_run_id"] or payload["slate"]["model_version"] != snapshot["model_version"]:
         raise ValueError("Refresh publication does not match the prediction record")
@@ -179,14 +210,98 @@ def publication_payload(base_payload: dict, snapshot: dict) -> dict:
         payload["picks"].append(p)
         details[market_key(p)] = json.loads(row["extra"])
     for p in payload["picks"]: p.update(stake_frac=0, is_pick=False)
+    # All rows belong to this analysis snapshot; each offer keeps its original
+    # quote-snapshot provenance. Never label an incompatible prediction as current.
+    for detail in details.values():
+        if detail.get("prediction_run_id") != run:
+            raise ValueError("Mixed prediction runs in publication details")
+    for p in payload["picks"]:
+        detail = details.get(market_key(p))
+        if detail is None:
+            raise ValueError("Exact market detail missing from decision snapshot")
+        detail["analysis_snapshot_id"] = snapshot["quote_snapshot_id"]
+        detail["material"] = snapshot["material_by_game"].get(p["game_id"])
+        for offer in detail["offers"]:
+            offer["material"] = detail["material"]
     payload["parlays"] = []
     # Empty or invalidated refreshes still publish the invalidation observation.
     meta.update({k: snapshot[k] for k in ("prediction_run_id", "quote_snapshot_id", "estimates_invalidated", "recommendation_status")})
     meta["quote_fetched_at"] = snapshot["quote_fetched_at"] or meta.get("quote_fetched_at")
     meta["prices_at"] = snapshot["quote_fetched_at"] or meta["prices_at"]
     meta["material_checked_at"] = snapshot["material_checked_at"]
+    meta["material_by_game"] = snapshot["material_by_game"]
+    meta["decision_at"] = snapshot["decision_at"]
+    meta["previous_analysis"] = previous_analysis  # provenance of carried-forward offers
+    meta["forward_receipt"] = snapshot.get("forward_receipt")
+    meta["refresh_guard"] = {"prediction_run_id": run, "quote_snapshot_id": expected_snapshot,
+                             "refreshed_games": snapshot["refreshed_games"],
+                             "refreshed_quotes": [{k: p.get(k) for k in ("game_id", "market", "selection", "line", "stat", "athlete_id", "price", "quoted_at")} for p in snapshot["quotes"]]}
     meta["refresh_archive"] = snapshot.get("archive")
     meta["n_priced_legs"], meta["n_picks"] = len(payload["picks"]), 0
     meta["market_details_gzip"] = base64.b64encode(gzip.compress(canonical(details), mtime=0)).decode()
     payload["ledger"].update(prices_at=meta["prices_at"], n_candidates=len(payload["picks"]))
     return payload
+
+
+def capture_refresh(root: Path, output: Path, snapshot: dict, payload: dict, parent_archive: dict):
+    """Extend the existing forward capture with references to the original models.
+
+    No pickle is loaded, model fitted or simulation rerun. Both full distributions
+    and original forecasting code stay identified by the parent archive's hashes.
+    """
+    from .forward import capture, write_record, read_record
+    from ..parlay.legs import Leg
+    verified = verify_record(root, snapshot["record_manifest_sha256"])
+    parent = read_record(root / verified["manifest_path"])
+    parent.update(source_archive=parent_archive, manifest_sha256=verified["manifest_sha256"])
+    base = read_record(root / "run_inputs.json")
+    output.mkdir(parents=True, exist_ok=True)
+    for record in snapshot["raw_records"]:
+        write_record(output / "raw_odds" / f"{digest(canonical(record))}.json", record)
+    for source in snapshot["material_check"]["sources"]:
+        write_record(output / "raw_inputs" / f"{source['kind']}-{digest(canonical(source))}.json", source)
+    for name, value in (("decision_snapshot.json", snapshot), ("publication_payload.json", payload),
+                        ("material_observation.json", snapshot["material_check"]),
+                        ("normalization_rejections.json", snapshot["normalization_rejections"]),
+                        ("slate.json", {"date": payload["slate"]["slate_date"]})):
+        write_record(output / name, value)
+    write_record(output / "calibration_configuration.json", parent["configuration"]["calibration"])
+    legs = [(Leg(**r["leg"]), r["venue_market"]) for r in snapshot["normalized_legs"]]
+    gids = {l.game_id for l, _ in legs}
+    sims = {gid: ReplaySimulation((root / "decision_sims" / f"{gid}.bin.gz").read_bytes()) for gid in gids}
+    prices, _ = price_quotes(legs, sims, base["weights"], StakePolicy(), now=pd.Timestamp(snapshot["decision_at"]))
+    return capture(output, legs, sims, prices, {
+        "parent_prediction": parent, "prediction_run_id": snapshot["prediction_run_id"], "quote_snapshot_id": snapshot["quote_snapshot_id"],
+        "run": snapshot["prediction_run_id"], "slate_date": payload["slate"]["slate_date"],
+        "weights": base["weights"], "seed": parent["random_seed"], "n_sims": parent["configuration"]["n_sims"],
+        "ratings_configuration": parent["configuration"]["ratings"], "simulation_configuration": parent["configuration"]["simulation"],
+        "training_data_cutoff": parent["training_data_cutoff"], "training_inputs": parent["training_inputs"],
+        "games": base["games"], "material_by_game": snapshot["material_by_game"],
+    }, now=snapshot["decision_at"])
+
+
+def archive_refresh(output: Path, snapshot: dict, ledger, repo: str, store) -> dict:
+    """Record source bundle + existing forward chunks/receipt before use by ingest."""
+    import io
+    import tarfile
+    from .forward import write_record
+    stream = io.BytesIO()
+    # Deterministic archive bytes make retries create-only and idempotent.
+    with tarfile.open(fileobj=stream, mode="w") as archive:
+        for file in sorted(output.rglob("*")):
+            if file.is_file() and file.name not in ("publication_reference.json", "publication_receipts.json", "result.json"):
+                data = file.read_bytes()
+                entry = tarfile.TarInfo(str(file.relative_to(output)).replace("\\", "/"))
+                entry.size, entry.mtime = len(data), 0
+                archive.addfile(entry, io.BytesIO(data))
+    blob = gzip.compress(stream.getvalue(), mtime=0)
+    if len(blob) > 30_000_000:
+        raise ValueError("Refresh source archive exceeds the existing storage limit")
+    key = f"snapshots/{digest(blob)}.tar.gz"
+    ledger.archive(key, blob)
+    source = {"url": f"https://github.com/{repo}/blob/data-odds-snapshots/{ledger.raw_prefix}/{key}", "sha256": digest(blob), "bytes": len(blob)}
+    write_record(output / "publication_reference.json", {"source_archive": source})
+    receipts = store.publish_capture(output)
+    if len(receipts) != 1:
+        raise ValueError("Exactly one forward capture must describe a refresh")
+    return {**snapshot, "archive": source, "forward_receipt": receipts[0]}

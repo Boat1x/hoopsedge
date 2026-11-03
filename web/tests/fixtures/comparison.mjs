@@ -16,7 +16,7 @@ const offers = [
   ['Missing Timestamp Sportsbook', 'betrivers', 200, null],
   ['Invalid Timestamp Sportsbook', 'ballybet', 300, 'not-a-date'],
 ].map(([book, book_key, price, quoted_at]) => ({ book, book_key, price, quoted_at, fetched_at: RUN,
-  estimated_ev: .55 * (1 + price / 100) - 1, link: null }));
+  material: {status: 'verified_unchanged', checked_at: NOW, valid_until: '2026-11-02T22:10:00Z', material_input_version: 'synthetic-comparison-fixture'}, estimated_ev: .55 * (1 + price / 100) - 1, link: null }));
 export const fixture = {
   slate: { ...base.slate, slate_date: '2026-11-02', injury_notes: [],
     meta: { prices_at: RUN, recommendation_status: 'Live calibration unvalidated' } },

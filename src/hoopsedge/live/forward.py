@@ -21,7 +21,7 @@ from ..parlay.builder import price_leg
 from ..pricing.bankroll import StakePolicy
 from ..pricing.odds import consensus_prob
 
-POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "forward-paper-v1.json"
+POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "forward-paper-v2.json"
 
 
 def clean(value):
@@ -151,6 +151,9 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
                      "simulation": context["simulation_configuration"], "calibration": calibration,
                      "n_sims": context["n_sims"]}
     version = digest({"code": identity, "configuration": configuration})
+    parent = context.get("parent_prediction")
+    if parent:
+        configuration, version = parent["configuration"], parent["model_version"]
     artifacts = {str(p.relative_to(root)).replace("\\", "/"): {"sha256": file_hash(p), "bytes": p.stat().st_size}
                  for p in sorted(root.rglob("*")) if p.is_file() and "forward" not in p.relative_to(root).parts}
     capture_id = digest({"code": identity, "run": context["run"], "captured_at": now, "artifacts": artifacts})
@@ -167,6 +170,13 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
                     **{p: importlib.metadata.version(p) for p in ("numpy", "pandas", "scipy", "scikit-learn", "lightgbm")},
                     "threads": {k: os.environ.get(k) for k in ("HOOPSEDGE_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS")}},
                 "strategy": {"recommendations": False, "automated_wagering": False, "status": "unvalidated"}}
+    if parent:
+        manifest.update(parent_prediction=parent, model_artifact=parent["model_artifact"],
+                        code=parent["code"], decision_code=identity,
+                        rng=parent["rng"], features="parent_prediction.artifacts/decision_features.parquet",
+                        projected_roster_and_injuries="material_observation.json")
+    manifest.update(prediction_run_id=context.get("prediction_run_id", context["run"]),
+                    quote_snapshot_id=context.get("quote_snapshot_id"), material_by_game=context.get("material_by_game", {}))
     index, raw = source_index(root)
     by_key, calculations = defaultdict(list), {}
     for leg, pm in legs:
@@ -203,9 +213,13 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
             reasons.append("missing_frozen_model_or_live_inputs")
         if calibration is None:
             reasons.append("missing_frozen_calibration_configuration")
+        material = context.get("material_by_game", {}).get(leg.game_id, {})
+        verified_until = stamp(material.get("valid_until"))
+        if material.get("status") != "verified_unchanged" or pd.isna(verified_until) or verified_until < at:
+            reasons.append("material_input_compatibility_unverified")
         if any(stamp(r["received_at"]) > at or pd.isna(stamp(r["received_at"])) for r in input_times):
             reasons.append("input_not_received_by_prediction")
-        probabilities = None
+        probabilities, venue_pick = None, None
         try:
             if leg.key() not in calculations:
                 values = by_key[leg.key()]
@@ -216,6 +230,13 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
                              "blended": pick.p_fair / (1 - pick.p_push) if pick.p_push < 1 else None,
                              "raw_win": float((pick.out == 1).mean()), "push_or_void": pick.p_push,
                              "blended_unconditional_win": pick.p_fair, "venue_market_conditional": book_pm}
+            # v2 compares the same bookmaker's exact paired line, not an invented
+            # one-sided no-vig estimate or a different book's consensus.
+            venue_pick = price_leg(leg, sims[leg.game_id], book_pm, model_weight(context["weights"], leg), StakePolicy())
+            probabilities.update(consensus_market=pick.p_market,
+                                 consensus_blended=probabilities["blended"], market=book_pm,
+                                 blended=venue_pick.p_fair/(1-venue_pick.p_push) if venue_pick.p_push < 1 else None,
+                                 blended_unconditional_win=venue_pick.p_fair)
             if any(probabilities[k] is None or not np.isfinite(probabilities[k]) or not 0 <= probabilities[k] <= 1 for k in ("model", "market", "blended")):
                 reasons.append("missing_matched_probability")
         except (KeyError, ValueError):
@@ -232,12 +253,25 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
                   "slate_date": context["slate_date"], "start_utc": None if pd.isna(tip) else tip.isoformat(),
                   "horizon_seconds": horizon, "leg": ld, "quote": source,
                   "probabilities": probabilities, "eligible": not reasons, "exclusion_reasons": reasons,
+                  "prediction_run_id": manifest["prediction_run_id"], "quote_snapshot_id": manifest["quote_snapshot_id"],
+                  "material_input_version": material.get("material_input_version"), "material": material,
+                  "estimated_ev": float(venue_pick.ev) if venue_pick else None,
+                  "displayed_market_estimate": {k: deployed[leg.key()].as_dict()[k] for k in ("book", "price", "p_model", "p_market", "p_fair", "ev")} if leg.key() in deployed else None,
+                  "display_artifact": "publication_payload.json" if parent else "all_priced.csv",
                   "selected_candidate": leg.key() in deployed, "recommended": False, "abstention_reasons": execution,
                   "settlement_rule": "decisive_outcomes_only; exceptions_require_book_rules", "paper_stake_units": 1}
         record["record_id"] = digest(record)
         records.append(record)
         if not reasons and leg.key() not in [x[0].key() for x in candidate_pool[leg.game_id]]:
             candidate_pool[leg.game_id].append((leg, record, calculations[leg.key()]))
+    for gid, check in sorted(context.get("material_by_game", {}).items()):
+        event = {"schema": "hoopsedge-prediction-v1", "kind": "compatibility_observation", "capture_id": capture_id,
+                 "policy_id": policy["id"], "policy_sha256": digest(policy), "model_version": version,
+                 "prediction_run_id": manifest["prediction_run_id"], "quote_snapshot_id": manifest["quote_snapshot_id"],
+                 "snapshot_at": now, "game_id": gid, "material": check, "eligible": False,
+                 "recommended": False, "exclusion_reasons": [check["reason"]] if check.get("reason") else []}
+        event["record_id"] = digest(event)
+        records.append(event)
     # A deterministic, unranked candidate per game. Never substitutes singles' prices for a parlay quote.
     for gid, pool in sorted(candidate_pool.items()):
         pool.sort(key=lambda x: str(x[0].key()))

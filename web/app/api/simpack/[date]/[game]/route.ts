@@ -1,5 +1,8 @@
+import { changedGames } from "@/lib/material";
+import { predictionRun, quoteSnapshot } from "@/lib/analysis";
+import { decodePack } from "@/lib/simpack";
 import { secondsUntilClose } from "@/lib/board";
-import { getGames, getLatestSlate, getSimPack, getViewer } from "@/lib/data";
+import { assertSnapshot, getGames, getSlate, getSimPack, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
 
 // The gzip'd sim pack for one game. Membership is enforced by RLS on
@@ -27,8 +30,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ date: string; 
       );
     }
     bytes = await getSimPack(date, game);
-    const slate = await getLatestSlate();
-    if (slate?.meta?.estimates_invalidated?.[game]) return Response.json({ error: "Material model inputs changed or could not be verified; recomputation required." }, { status: 409, headers: noStore });
+    const slate = await getSlate(date);
+    if (changedGames(slate)[game]) return Response.json({ error: "Material model inputs changed or could not be verified; recomputation required." }, { status: 409, headers: noStore });
+    const requested = new URL(_req.url).searchParams.get("v");
+    if (requested && requested !== quoteSnapshot(slate)) throw new Error("Analysis snapshot changed. Reload the page.");
+    if (bytes) {
+      const pack = await decodePack(bytes);
+      if (pack.run !== predictionRun(slate) || pack.gameId !== game) throw new Error("Incompatible prediction simulation.");
+    }
+    await assertSnapshot(date, slate);
     open = secondsUntilClose([g.start_utc]);
     if (open <= 0) return Response.json({ error: "Pregame analysis closed while loading." }, { status: 409, headers: noStore });
   } catch (e) {

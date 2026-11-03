@@ -8,6 +8,7 @@ import { demo } from "./demo";
 import { DEMO } from "./env";
 import { freshQuote, marketKey } from "./market";
 import { predictionRun, quoteSnapshot, recommendationsEnabled } from "./analysis";
+import { changedGames, materialVerified } from "./material";
 import { supabaseServer } from "./supabase/server";
 import type { Bet, Game, Group, LeaderRow, Parlay, Pick, Projection, Slate, Viewer } from "./types";
 
@@ -74,6 +75,11 @@ export const getLatestSlate = cache(async (): Promise<Slate | null> => {
 
 export const getSlate = cache(async (date: string): Promise<Slate | null> => {
   if (DEMO) return demo.slate().slate_date === date ? hydrateSlate(demo.slate()) : null;
+  // The layout, Board and game page must share one request-scoped metadata
+  // snapshot. A second independent read could otherwise label new rows with
+  // the layout's older model or quote identity.
+  const latest = await getLatestSlate();
+  if (latest?.slate_date === date) return latest;
   const sb = await supabaseServer();
   const { data, error } = await sb.from("slates").select("*").eq("slate_date", date).maybeSingle();
   if (error) fail("the slate", error);
@@ -83,6 +89,7 @@ export const getSlate = cache(async (date: string): Promise<Slate | null> => {
 export const getGames = cache(async (date: string): Promise<Game[]> => {
   if (DEMO) return demo.games();
   const sb = await supabaseServer();
+  const slate = await getSlate(date);
   const { data, error } = await sb
     .from("games")
     .select("*")
@@ -91,9 +98,8 @@ export const getGames = cache(async (date: string): Promise<Game[]> => {
     .order("start_utc", { ascending: true })
     .order("game_id", { ascending: true });
   if (error) fail("tonight's games", error);
-  const slate = await getSlate(date);
-  return (data ?? []).map(numericGame).map((g) => slate?.meta?.estimates_invalidated?.[g.game_id]
-    ? { ...g, proj_home: null, proj_away: null, proj_total: null, p_home_win: null, p_ot: null, fair_home_spread: null } : g);
+  await assertSnapshot(date, slate);
+  return (data ?? []).map(numericGame);
 });
 
 export async function getGame(date: string, gameId: string): Promise<Game | null> {
@@ -102,7 +108,7 @@ export async function getGame(date: string, gameId: string): Promise<Game | null
 
 export async function getProjections(date: string, gameId: string): Promise<Projection[]> {
   if (DEMO) return demo.projections(gameId);
-  if ((await getSlate(date))?.meta?.estimates_invalidated?.[gameId]) return [];
+  const slate = await getSlate(date);
   const sb = await supabaseServer();
   const { data, error } = await sb
     .from("player_projections")
@@ -112,6 +118,7 @@ export async function getProjections(date: string, gameId: string): Promise<Proj
     .eq("is_current", true)
     .order("minutes", { ascending: false });
   if (error) fail("projections", error);
+  await assertSnapshot(date, slate);
   return (data ?? []).map((p) => ({ ...p, minutes: p.minutes == null ? null : Number(p.minutes) })) as unknown as Projection[];
 }
 
@@ -129,9 +136,7 @@ interface PickQuery {
 async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   if (DEMO) {
     const slate = hydrateSlate(demo.slate());
-    let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => ({ ...p,
-      extra: slate?.meta?.market_details?.[marketKey(p)], source_run: predictionRun(slate),
-      prediction_run_id: predictionRun(slate), quote_snapshot_id: quoteSnapshot(slate), is_pick: false }));
+    let rows = demo.picks().filter((p) => p.market !== "spread").map((p) => withSnapshot(p, slate));
     if (q.games) rows = rows.filter((p) => q.games!.includes(p.game_id));
     if (q.onlyPicks) rows = rows.filter((p) => p.is_pick);
     if (q.markets) rows = rows.filter((p) => q.markets!.includes(p.market));
@@ -160,12 +165,31 @@ async function queryPicks(date: string, q: PickQuery): Promise<Pick[]> {
   const afterRun = quoteSnapshot(after as Slate | null);
   if (afterRun !== quoteSnapshot(slate)) throw new Error("Prices changed while loading. Refresh before pricing this ticket.");
   return out.map(numericPick).map((p) => {
-    const extra = slate?.meta?.market_details?.[marketKey(p)];
-    const quoted_at = extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.quoted_at ?? p.quoted_at ?? null;
-    return { ...p, extra, quoted_at, source_run: predictionRun(slate), prediction_run_id: predictionRun(slate),
-      quote_snapshot_id: afterRun, estimate_status: slate?.meta?.estimates_invalidated?.[p.game_id] ? "invalidated" : extra?.estimate_status ?? "compatible",
-      is_pick: recommendationsEnabled(slate) && p.is_pick && extra?.recommendation_eligible === true && freshQuote(quoted_at) };
+    return withSnapshot(p, slate);
   }).filter((p) => !q.onlyPicks || p.is_pick);
+}
+
+function withSnapshot(p: Pick, slate: Slate | null): Pick {
+    const detail = slate?.meta?.market_details?.[marketKey(p)];
+    const run = predictionRun(slate), snapshot = quoteSnapshot(slate);
+    if (detail?.prediction_run_id && detail.prediction_run_id !== run || detail?.analysis_snapshot_id && detail.analysis_snapshot_id !== snapshot)
+      throw new Error("Market details belong to an incompatible prediction or analysis snapshot.");
+    if (detail?.offers.some(o => o.prediction_run_id && o.prediction_run_id !== run))
+      throw new Error("Bookmaker offers belong to a different prediction run.");
+    const material = slate?.meta?.material_by_game?.[p.game_id];
+    const extra = detail ? { ...detail, material, offers: detail.offers.map(o => ({ ...o, material })) } : undefined;
+    const quoted_at = extra?.offers.find((o) => o.book === p.book && o.price === p.price)?.quoted_at ?? p.quoted_at ?? null;
+    return { ...p, extra, quoted_at, source_run: run, prediction_run_id: run,
+      quote_snapshot_id: snapshot, estimate_status: changedGames(slate)[p.game_id] ? "invalidated" : materialVerified(material, Date.now()) ? "compatible" : "unverified",
+      is_pick: recommendationsEnabled(slate) && p.is_pick && extra?.recommendation_eligible === true && freshQuote(quoted_at) };
+}
+
+export async function assertSnapshot(date: string, expected: Slate | null) {
+  if (DEMO) return;
+  const sb = await supabaseServer();
+  const { data, error } = await sb.from("slates").select("meta").eq("slate_date", date).maybeSingle();
+  if (error || quoteSnapshot(data as Slate | null) !== quoteSnapshot(expected) || predictionRun(data as Slate | null) !== predictionRun(expected))
+    throw new Error("Analysis changed while loading. Reload the current snapshot.");
 }
 
 /** Every priced leg on the slate (paged). Prefer the narrower helpers below. */

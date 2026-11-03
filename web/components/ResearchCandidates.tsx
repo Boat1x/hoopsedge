@@ -1,4 +1,5 @@
 "use client";
+import { materialVerified } from "@/lib/material";
 import Link from "next/link";
 import { AddPick } from "./AddToSlip";
 import { useMaybeSlip } from "./SlipProvider";
@@ -16,6 +17,6 @@ export function ResearchCandidates({ picks, games, serverNow }: { picks: Pick[];
     const g = games.find((g) => g.game_id === p.game_id)!;
     const teams = { home: g.home_abbr, away: g.away_abbr };
     const fresh = freshQuote(p.quoted_at, now);
-    return <tr key={p.id}><td><div className="who"><Link href={`/game/${p.game_id}?d=${p.slate_date}`}>{legLabel(p as unknown as Leg, teams)}</Link><span className="quote-meta">{g.away_abbr} at {g.home_abbr} · {p.book}</span><span className="quote-meta">{p.quoted_at ? `${tipTime(p.quoted_at)} ET` : "Timestamp unavailable"} · The Odds API{fresh ? "" : " · expired snapshot"}</span><span className="quote-meta">Snapshot blended fair odds {american(p.fair_price)}</span></div></td><td className="num">{american(p.price)}</td><td className="num hide-sm">{pct(p.p_model, 1)}</td><td className="num hide-sm">{pct(p.p_market, 1)}</td><td className="num">{pct(p.p_fair, 1)}<span className="quote-meta">Snapshot</span></td><td className="num">{fresh && p.estimate_status !== "invalidated" ? signedPct(p.ev) : "Unavailable"}</td><td><AddPick pick={p} teams={teams} /></td></tr>;
+    return <tr key={p.id}><td><div className="who"><Link href={`/game/${p.game_id}?d=${p.slate_date}`}>{legLabel(p as unknown as Leg, teams)}</Link><span className="quote-meta">{g.away_abbr} at {g.home_abbr} · {p.book}</span><span className="quote-meta">{p.quoted_at ? `${tipTime(p.quoted_at)} ET` : "Timestamp unavailable"} · The Odds API{fresh ? "" : " · expired snapshot"}</span><span className="quote-meta">Snapshot blended fair odds {american(p.fair_price)}</span></div></td><td className="num">{american(p.price)}</td><td className="num hide-sm">{pct(p.p_model, 1)}</td><td className="num hide-sm">{pct(p.p_market, 1)}</td><td className="num">{pct(p.p_fair, 1)}<span className="quote-meta">Snapshot</span></td><td className="num">{fresh && materialVerified(p.extra?.material, now) ? signedPct(p.ev) : "Unavailable"}</td><td><AddPick pick={p} teams={teams} /></td></tr>;
   })}</tbody></table>{!shown.length && <p className="note">No remaining pregame candidates in this view.</p>}</div>;
 }

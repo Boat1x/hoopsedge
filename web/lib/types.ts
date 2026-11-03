@@ -36,6 +36,7 @@ export interface Slate {
     quote_snapshot_id?: string;
     quote_fetched_at?: string;
     estimates_invalidated?: Record<string, string>;
+    material_by_game?: Record<string, import("./material").MaterialCheck>;
     books?: string[];
     n_priced_legs?: number;
     n_picks?: number;

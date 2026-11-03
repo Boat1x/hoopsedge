@@ -2,6 +2,7 @@
 
 import { useMaybeSlip } from "@/components/SlipProvider";
 import { american } from "@/lib/format";
+import { materialVerified } from "@/lib/material";
 import { freshQuote } from "@/lib/market";
 import type { Leg } from "@/lib/legs";
 import { legFromPick, type SlipLeg, type Teams } from "@/lib/slip";
@@ -13,7 +14,7 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
   if (!slip || slip.date !== pick.slate_date) return null;
   const leg = legFromPick(pick, teams);
   const on = slip.has(leg);
-  const fresh = freshQuote(pick.quoted_at, slip.now);
+  const fresh = freshQuote(pick.quoted_at, slip.now) && materialVerified(pick.extra?.material, slip.now);
   if (!on && pick.estimate_status === "invalidated") return <button type="button" className="add" disabled>Recompute needed</button>;
   if (!on && slip.started(pick.game_id)) {
     return (
@@ -23,7 +24,7 @@ export function AddPick({ pick, teams }: { pick: Pick; teams: Teams }) {
     );
   }
   return (
-    <button type="button" className="add" aria-pressed={on} onClick={() => slip.toggle(leg, teams, pick)}>
+    <button type="button" className="add" aria-pressed={on} onClick={() => slip.toggle(leg, teams, fresh ? pick : null)}>
       {on ? "In slip" : fresh ? "Add candidate" : "Analyze line"}
     </button>
   );

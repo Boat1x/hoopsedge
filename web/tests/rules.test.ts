@@ -1,3 +1,4 @@
+import { verifiedMaterial } from "./fixtures/material";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -46,9 +47,11 @@ vi.mock("@/lib/data", async () => {
   return {
     getGames: async () => fx.games,
     getLatestSlate: async () => fx.slate,
+    getSlate: async () => fx.slate,
+    assertSnapshot: async () => {},
     getViewer: async () => ({ groups: [{ id: "g" }] }),
     getTopPicks: async () => [...(fx.picks as Pick[])].sort((a, b) => b.ev - a.ev),
-    getPicksForGames: async (_d: string, ids: string[]) => (fx.picks as Pick[]).filter((p) => ids.includes(p.game_id)).map((p) => ({ ...p, quoted_at: new Date().toISOString() })),
+    getPicksForGames: async (_d: string, ids: string[]) => (fx.picks as Pick[]).filter((p) => ids.includes(p.game_id)).map((p) => ({ ...p, extra: { offers: [], material: verifiedMaterial() }, quoted_at: new Date().toISOString() })),
     getSimPack: async (_d: string, g: string) =>
       g in fx.packRun ? stamped(g, fx.packRun[g] ?? null) : new Uint8Array(read(j(dir, `${g}.bin.gz`))),
   };
@@ -222,6 +225,7 @@ describe("API routes", () => {
   });
 
   it("serve an open game with its run, kept no longer than its close", async () => {
+    fx.packRun = { [G1]: RUN, [G2]: RUN };
     setGames(Date.now() + CLOSE_BEFORE_TIP_MS + 100_000, Date.now() + 3 * HOUR);
     const r = await picksRoute(req(`/api/picks/2026-11-02?g=${G1}`), params({ date: "2026-11-02" }));
     expect(r.status).toBe(200);

@@ -53,6 +53,12 @@ def todays_games(date: pd.Timestamp, archive_dir: Path | None = None) -> pd.Data
     requested_at = utcnow()
     sb = espn.scoreboard(date.strftime("%Y%m%d"))
     capture_input(archive_dir, "scoreboard", sb, requested_at)
+    return parse_scoreboard(sb, date)
+
+
+def parse_scoreboard(sb: dict, date: pd.Timestamp) -> pd.DataFrame:
+    if not isinstance(sb, dict) or not isinstance(sb.get("events"), list):
+        raise ValueError("Required scoreboard response unavailable")
     rows = []
     for e in sb.get("events", []):
         c = e["competitions"][0]
@@ -88,17 +94,27 @@ def injury_table(archive_dir: Path | None = None) -> pd.DataFrame:
     requested_at = utcnow()
     inj = espn.injuries()
     capture_input(archive_dir, "injuries", inj, requested_at)
+    return parse_injuries(inj)
+
+
+def parse_injuries(inj: dict) -> pd.DataFrame:
+    if not isinstance(inj, dict) or not isinstance(inj.get("injuries"), list):
+        raise ValueError("Required injury response unavailable")
     rows = []
     for team in inj.get("injuries", []):
+        if not team.get("displayName") or not isinstance(team.get("injuries"), list):
+            raise ValueError("Incomplete injury-team coverage")
         for it in team.get("injuries", []):
             ath = it.get("athlete", {}) or {}
-            aid = None
+            aid = str(ath["id"]) if ath.get("id") else None
             for ln in ath.get("links", []) or []:
                 m = re.search(r"/id/(\d+)", ln.get("href", ""))
                 if m:
                     aid = m.group(1)
                     break
             comment = it.get("shortComment", "") or ""
+            if not aid or not it.get("status"):
+                raise ValueError("Required injury identity or status unavailable")
             rows.append({"team_name": team.get("displayName"), "athlete_id": aid, "name": ath.get("displayName"),
                          "status": str(it.get("status", "")).strip(), "comment": comment,
                          "designation": designation(comment), "updated": it.get("date")})
@@ -269,7 +285,7 @@ def _legs_from_espn(lines: pd.DataFrame) -> list[tuple[Leg, float | None]]:
     return out
 
 
-def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], api=None, featured: bool = True, audit: list | None = None
+def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], api=None, featured: bool = True, audit: list | None = None, clock=None, strict_event_time=False
                        ) -> tuple[list[tuple[Leg, float | None]], int | None, int | None]:
     """Normalize exact event/market/line/side quotes, preserving one-sided offers."""
     from ..data.oddsapi import BOOK_NAMES, GAME_MARKETS, LIVE_PROP_MARKETS, PROP_MARKETS, OddsAPI, flatten, match_player
@@ -277,14 +293,18 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
     from ..pricing.market import fresh_quote
 
     api = api or OddsAPI()
+    clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
     evs = api.events()
     if games_today.empty:
         return [], api.quota.remaining, 0
     ev_map = match_events(evs, games_today)
     starts = games_today.set_index("game_id")["start_utc"]
     ev_map = {eid: gid for eid, gid in ev_map.items() if gid in sims and
-              pd.to_datetime(starts.loc[gid], utc=True) > pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2)}
-    fetched_at = pd.Timestamp.now(tz="UTC").isoformat()
+              pd.to_datetime(starts.loc[gid], utc=True) > clock() + pd.Timedelta(minutes=2)}
+    if strict_event_time:
+        ev_map = {e["id"]: ev_map[e["id"]] for e in evs if e["id"] in ev_map and
+                  pd.to_datetime(e.get("commence_time"), utc=True, errors="coerce") == pd.to_datetime(starts.loc[ev_map[e["id"]]], utc=True)}
+    fetched_at = clock().isoformat()
     def frame(payload):
         df = flatten(payload)
         df["fetched_at"] = getattr(api, "last_received_at", None) or fetched_at
@@ -292,7 +312,7 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
     frames = [frame(api.game_odds(GAME_MARKETS))] if featured and ev_map else []
     floor = int(os.environ.get("ODDS_API_MIN_REMAINING", "1500"))
     for eid, gid in ev_map.items():
-        if pd.to_datetime(starts.loc[gid], utc=True) <= pd.Timestamp.now(tz="UTC") + pd.Timedelta(minutes=2):
+        if pd.to_datetime(starts.loc[gid], utc=True) <= clock() + pd.Timedelta(minutes=2):
             continue
         left = api.quota.remaining
         if left is None or left < floor + len(LIVE_PROP_MARKETS):
@@ -308,7 +328,11 @@ def _legs_from_oddsapi(games_today: pd.DataFrame, sims: dict[str, SimResult], ap
     rejected(df[~df["event_id"].isin(ev_map)], "event_unmatched_or_no_pregame_simulation")
     df = df[df["event_id"].isin(ev_map)].copy()
     df["game_id"] = df["event_id"].map(ev_map)
-    now = pd.Timestamp.now(tz="UTC")
+    now = clock()
+    if strict_event_time:
+        exact_tip = df.apply(lambda r: pd.to_datetime(r["commence_time"], utc=True, errors="coerce") == pd.to_datetime(starts.loc[r["game_id"]], utc=True), axis=1)
+        rejected(df[~exact_tip], "provider_start_time_changed")
+        df = df[exact_tip]
     fresh = df["last_update"].map(lambda t: fresh_quote(t, now))
     rejected(df[~fresh], "stale_missing_or_future_source_timestamp")
     df = df[fresh]
@@ -619,12 +643,21 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                        for name, loaded in (("games.parquet", games_loaded_at), ("player_games.parquet", pg_loaded_at),
                            ("team_games.parquet", tg_loaded_at), ("closing.parquet", closing_loaded_at),
                            ("sim_params.json", params_loaded_at), ("sim_cov.npy", params_loaded_at))}
-    (out_dir / "run_inputs.json").write_text(json.dumps({
+    from .material import recipe, from_archive, assess
+    run_inputs = {
         "run": lines_at.isoformat(), "seed": seed, "n_sims": n_sims,
         "model_inputs": {name: info["sha256"] for name, info in training_inputs.items()},
         "data_through": str(latest.date()), "weights": weights,
         "games": today.to_dict("records"), "injuries": inj.to_dict("records"),
-        "projected_roster": proj.to_dict("records")}, default=str))
+        "projected_roster": proj.to_dict("records"), "material_recipe": recipe()}
+    (out_dir / "run_inputs.json").write_text(json.dumps(run_inputs, default=str))
+    material = from_archive(run_inputs, out_dir)
+    material_checks = assess(run_inputs, material, decision_at)
+    (out_dir / "material_observation.json").write_text(json.dumps(material, default=str))
+    for p in picks:
+        p.extra["material"] = material_checks[p.leg.game_id]
+        for offer in p.extra["offers"]:
+            offer["material"] = material_checks[p.leg.game_id]
 
     projections = pd.DataFrame(proj_rows)
     props_fair = pd.DataFrame(fair_rows)
@@ -650,7 +683,9 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "prediction_run_id": lines_at.isoformat(), "quote_snapshot_id": quote_snapshot_id,
             "quote_fetched_at": max((leg.fetched_at for leg, _ in legs if leg.fetched_at), default=None),
             "decision_at": decision_at.isoformat(), "model_version": model_version(),
-            "code_commit": os.environ.get("GITHUB_SHA"), "estimates_invalidated": {},
+            "code_commit": os.environ.get("GITHUB_SHA"),
+            "material_by_game": material_checks,
+            "estimates_invalidated": {gid: c["reason"] for gid, c in material_checks.items() if c["status"] != "verified_unchanged"},
             "quote_max_age_seconds": 1200, "n_source_quotes": len(legs),
             "books": sorted({leg.book for leg, _ in legs if leg.book}),
             "n_picks": len(straight), "min_edge": policy.min_edge, "kelly_mult": policy.kelly_mult}
@@ -667,6 +702,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
         "training_inputs": training_inputs,
         "ratings_configuration": asdict(RatingsConfig()), "simulation_configuration": clean(asdict(params)),
         "weights": weights, "games": clean(today.to_dict("records")),
+        "material_by_game": material_checks, "prediction_run_id": lines_at.isoformat(), "quote_snapshot_id": quote_snapshot_id,
     }, now=decision_at.isoformat())
     return SlateResult(date=d, projections=projections, props_fair=props_fair, picks=picks_df,
                        parlays=[p.as_dict() for p in parlays], sgps=[p.as_dict() for p in sgps], notes=notes, meta=meta)

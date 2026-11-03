@@ -35,6 +35,8 @@ class ForwardStore:
             return None
         response = self.ledger.write(path, blob)  # deliberately no SHA: cannot overwrite
         if response.status_code not in (200, 201):
+            if response.status_code in (409, 422) and self.ledger.read(path)[0] == blob:
+                return None
             raise RuntimeError(f"Forward append failed ({response.status_code})")
         return response.json()["commit"]["committer"]["date"]
 
@@ -66,9 +68,12 @@ class ForwardStore:
         return json.loads(gzip.decompress(blob) if path.endswith(".gz") else blob)
 
     def publish_capture(self, root: Path):
+        receipts = []
         policy = read_record(root / "forward" / "policy.json")
         self.append(f"{PREFIX}/policies/{digest(policy)}.json", encoded(policy))
         slate = read_record(root / "slate.json")
+        if (root / "publication_reference.json").exists():
+            slate.update(read_record(root / "publication_reference.json"))
         source_archive = slate.get("source_archive")
         if not source_archive:
             raise RuntimeError("Preserve the source/model archive before publishing forward records")
@@ -98,6 +103,14 @@ class ForwardStore:
                     committed = response.json()[0]["commit"]["committer"]["date"]
                     self.append(f"{base}/receipt.json", encoded({"capture_id": manifest["capture_id"], "stored_at": committed,
                                                                "manifest_sha256": digest(manifest)}))
+            receipt = self.read(f"{base}/receipt.json")
+            if receipt["manifest_sha256"] != digest(manifest):
+                raise RuntimeError("Immutable forward receipt does not match the decision manifest")
+            receipts.append({**receipt, "path": f"{base}/manifest.json", "source_archive": source_archive})
+        if not receipts:
+            raise RuntimeError("No immutable forward decision was recorded")
+        append_file(root / "publication_receipts.json", encoded(receipts))
+        return receipts
 
     def load(self):
         records, receipts, settlements, manifests = [], {}, [], {}

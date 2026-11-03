@@ -20,7 +20,7 @@ export default async function BoardPage() {
       <ModelRun slate={slate}/><RecommendationStatus/>
     </header>
     <section className={styles.games} aria-label="Today's game analysis">
-      {games.map(game => <GameCard key={game.game_id} game={game} notes={(slate.injury_notes ?? []).filter(n => n.game_id === game.game_id)} now={now}/>)}
+      {games.map(game => <GameCard key={game.game_id} game={game} notes={(slate.injury_notes ?? []).filter(n => n.game_id === game.game_id)} now={now} material={slate.meta?.material_by_game?.[game.game_id]}/>)}
     </section>
   </>;
 }

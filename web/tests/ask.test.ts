@@ -1,3 +1,4 @@
+import { verifiedMaterial } from "./fixtures/material";
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pick } from "@/lib/types";
@@ -44,7 +45,7 @@ beforeEach(() => {
   fx.pack = new Uint8Array(gzipSync(pack()));
   fx.games = [{ game_id: "g1", home_abbr: "NY", away_abbr: "CLE", start_utc: "2099-11-03T00:00:00Z" }];
   fx.picks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, game_id: "g1", slate_date: "2026-11-02", is_current: true,
-    source_run: RUN, quoted_at: new Date(Date.now() - 1000).toISOString(), market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
+    extra: { offers: [], material: verifiedMaterial(), source:"fixture", p_push:0, recommendation_eligible:false, uncertainty:"fixture", model_sampling_interval:[.09,.11] }, closing_price:null,is_pick:false,label:"fixture",p_close:null,result:null,settled_at:null,stake_frac:0, source_run: RUN, quoted_at: new Date(Date.now() - 1000).toISOString(), market: "player", athlete_id: String(i), player: `${i < 4 ? "Knicks" : "Opponent"} Player ${i}`, stat: "pts",
     selection: "over", line: 20.5, price: 200, book: "Fixture Book", p_model: 0.1, p_fair: 0.1, p_market: 0.1, ev: -0.7, fair_price: 900 } as Pick));
 });
 
@@ -77,6 +78,12 @@ describe("request interpretation", () => {
 });
 
 describe("team membership, market search and simulation provenance", () => {
+  it("rejects a different quote snapshot even when the prediction run is unchanged", async () => {
+    const st = new ToolState({ ...env(), quoteSnapshotId: "expected-snapshot" });
+    fx.picks = fx.picks.map(p => ({ ...p, quote_snapshot_id: "later-snapshot" }));
+    await expect(st.loadPicks(["g1"])).rejects.toThrow(/New prices/);
+    expect(st.picks.size).toBe(0);
+  });
   it("withholds individual EV when a quote expires during simulation loading", async () => {
     const st = new ToolState(env());
     const load = st.loadPacks.bind(st), now = Date.now();

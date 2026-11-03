@@ -148,6 +148,15 @@ def slate_payload(date: str, directory: Path | None = None) -> dict:
     if not (d / "slate.json").exists():
         raise FileNotFoundError(f"No slate at {d}; run `hoopsedge slate --date {date}` first")
     meta = json.loads((d / "slate.json").read_text())
+    reference = d / "publication_reference.json"
+    if reference.exists():
+        meta.update(json.loads(reference.read_text()))
+    receipts = d / "publication_receipts.json"
+    if receipts.exists():
+        stored = json.loads(receipts.read_text())
+        if len(stored) != 1:
+            raise ValueError("Exactly one recorded forward capture is required")
+        meta["forward_receipt"] = stored[0]
     proj = pd.read_csv(d / "projections.csv", dtype={"game_id": str})
     fair = pd.read_csv(d / "props_fair.csv", dtype={"game_id": str, "athlete_id": str})
     allp = pd.read_csv(d / "all_priced.csv", dtype={"game_id": str, "athlete_id": str}) \
@@ -228,7 +237,7 @@ def slate_payload(date: str, directory: Path | None = None) -> dict:
     slate["meta"]["market_details_gzip"] = base64.b64encode(gzip.compress(
         json.dumps(details, allow_nan=False, separators=(",", ":")).encode(), mtime=0)).decode()
     for key in ("recommendation_status", "quote_max_age_seconds", "n_source_quotes", "books", "source_archive",
-                "prediction_run_id", "quote_snapshot_id", "quote_fetched_at", "decision_at", "estimates_invalidated", "record_manifest", "analysis_status"):
+                "prediction_run_id", "quote_snapshot_id", "quote_fetched_at", "decision_at", "estimates_invalidated", "record_manifest", "analysis_status", "material_by_game", "forward_receipt"):
         slate["meta"][key] = meta.get(key)
     inputs = d / "run_inputs.json"
     if inputs.exists():
@@ -268,18 +277,27 @@ def pack_sims(blob: bytes) -> int:
 def publish(date: str, ingest: Ingest | None = None) -> dict:
     ingest = ingest or Ingest()
     payload = slate_payload(date)
+    if not payload["slate"]["meta"].get("forward_receipt"):
+        raise ValueError("Archive and publish the immutable forward record before publishing a slate")
+    from .records import verify_record
+    verified = verify_record(slate_dir(date))
+    if verified["manifest_sha256"] != payload["slate"]["meta"].get("record_manifest", {}).get("sha256"):
+        raise ValueError("Publication reference does not match the verified model archive")
     cand = candidates_file(date)
     # the ingest function publishes a run only with its candidate file (see candidates_file)
-    out = {"slate": ingest.call("slate", payload=payload, candidates_b64=base64.b64encode(cand).decode()),
-           "sim_packs": 0, "pack_bytes": 0}
+    out = {"sim_packs": 0, "pack_bytes": 0}
+    payload["simulation_packs"] = []
+    payload["slate"]["meta"]["model_pack_hashes"] = {}
     for f in sorted((slate_dir(date) / "sims").glob("*.bin.gz")):
         if f.name.split(".")[0] not in {g["game_id"] for g in payload["games"]}:
             continue
         blob = f.read_bytes()
-        ingest.call("sim_pack", slate_date=payload["slate"]["slate_date"], game_id=f.name.split(".")[0],
-                    n_sims=pack_sims(blob), pack_b64=base64.b64encode(blob).decode())
+        gid = f.name.split(".")[0]
+        payload["simulation_packs"].append({"game_id": gid, "n_sims": pack_sims(blob), "pack_b64": base64.b64encode(blob).decode()})
+        payload["slate"]["meta"]["model_pack_hashes"][gid] = verified["artifacts"][f"sims/{f.name}"]["sha256"]
         out["sim_packs"] += 1
         out["pack_bytes"] += len(blob)
+    out["slate"] = ingest.call("slate", payload=payload, candidates_b64=base64.b64encode(cand).decode())
     return out
 
 

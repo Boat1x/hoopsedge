@@ -85,6 +85,7 @@ class Quota:
     remaining: int | None = None
     used: int | None = None
     last_cost: int | None = None
+    observed_at: str | None = None
 
 
 class OddsAPI:
@@ -133,7 +134,7 @@ class OddsAPI:
             except (KeyError, ValueError):
                 return None
         self.quota = Quota(remaining=header_int("x-requests-remaining"), used=header_int("x-requests-used"),
-                           last_cost=header_int("x-requests-last"))
+                           last_cost=header_int("x-requests-last"), observed_at=pd.Timestamp.now(tz="UTC").isoformat())
         self.spent += self.quota.last_cost if self.quota.last_cost is not None else cost_bound
         if r.status_code != 200:
             raise RuntimeError(f"The Odds API request failed (HTTP {r.status_code}); no retry") from None

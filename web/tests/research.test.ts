@@ -1,3 +1,4 @@
+import { verifiedMaterial } from "./fixtures/material";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -25,7 +26,7 @@ describe("research and execution are separate", () => {
   });
   it("keeps a model estimate after expiry but never blends a stale market", async () => {
     const pack = await load(), now = Date.now();
-    const pick = { ...leg, price: 150, p_fair: .001, prediction_run_id: pack.run, quote_snapshot_id: "quote-2", quoted_at: new Date(now-21*60_000).toISOString() } as unknown as Pick;
+    const pick = { ...leg, extra: {offers: [], material: verifiedMaterial(now)}, price: 150, p_fair: .001, prediction_run_id: pack.run, quote_snapshot_id: "quote-2", quoted_at: new Date(now-21*60_000).toISOString() } as unknown as Pick;
     const value = priceSlip([leg], new Map([[gid,pack]]), new Map([[gid,[pick]]]), {}, now);
     expect(value.quoteEligible).toEqual([false]);
     expect(value.pHit).toBe(value.pModel);
@@ -34,7 +35,7 @@ describe("research and execution are separate", () => {
   });
   it("accepts a fresh single quote without a full-ticket quote and rejects input invalidation", async () => {
     const pack = await load(), now = Date.now();
-    const pick = { ...leg, price: 150, p_fair: .4, prediction_run_id: pack.run, quote_snapshot_id: "different-quote-id", quoted_at: new Date(now).toISOString() } as unknown as Pick;
+    const pick = { ...leg, extra: {offers: [], material: verifiedMaterial(now)}, price: 150, p_fair: .4, prediction_run_id: pack.run, quote_snapshot_id: "different-quote-id", quoted_at: new Date(now).toISOString() } as unknown as Pick;
     const value = priceSlip([leg], new Map([[gid,pack]]), new Map([[gid,[pick]]]), {}, now);
     expect(value.quoteEligible).toEqual([true]);
     expect(value.pHit).toBeCloseTo(.4);
@@ -49,7 +50,7 @@ describe("research and execution are separate", () => {
   });
   it("verifies a single from its exact market quote and never reuses it as a parlay quote", () => {
     const now = Date.now();
-    const p = { ...leg, price: 150, prediction_run_id: "prediction-1", quoted_at: new Date(now).toISOString() } as unknown as Pick;
+    const p = { ...leg, extra: {offers: [], material: verifiedMaterial(now)}, price: 150, prediction_run_id: "prediction-1", quoted_at: new Date(now).toISOString() } as unknown as Pick;
     expect(verifySingleMarket([leg], "DraftKings", "prediction-1", now, [p])?.execution.status).toBe("verified");
     expect(verifySingleMarket([leg, leg], "DraftKings", "prediction-1", now, [p])).toBeNull();
     for (const invalid of [{...p, book:"other"}, {...p, prediction_run_id:"old"}, {...p, estimate_status:"invalidated"}, {...p, quoted_at:new Date(now-20*60_000).toISOString()}])

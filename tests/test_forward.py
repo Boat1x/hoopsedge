@@ -138,10 +138,12 @@ def test_capture_uses_existing_responses_and_includes_non_selected_predictions(t
               quoted_at=NOW, source_event_id="e", source_market="player_points", source_outcome="Over")
     ctx = {"weights": {}, "ratings_configuration": {}, "simulation_configuration": {}, "n_sims": 1000,
            "seed": 7, "slate_date": "2026-11-03", "run": NOW, "training_data_cutoff": "2026-11-03", "training_inputs": {},
-           "games": [{"game_id": "g", "start_utc": "2026-11-04T00:00:00Z"}]}
+           "games": [{"game_id": "g", "start_utc": "2026-11-04T00:00:00Z"}], "material_by_game":{"g":{"status":"verified_unchanged", "valid_until":"2026-11-03T22:05:00Z", "material_input_version":"fixture"}}}
     manifest = f.capture(tmp_path, [(leg, .5), (replace(leg, selection="under", source_outcome="Under"), .5)], {"g": simulation()}, [], ctx, now=NOW)
     folder = tmp_path / "forward" / manifest["capture_id"]
     records = f.read_record(folder / "predictions-0000.json.gz")
+    assert sum(r["kind"] == "compatibility_observation" for r in records) == 1
+    records = [r for r in records if r["kind"] == "single"]
     assert len(records) == 2 and all(r["eligible"] for r in records)
     assert all(r["selected_candidate"] is False and "live_pricing_filter_abstained" in r["abstention_reasons"] for r in records)
     assert records[0]["quote"]["received_at"] == NOW

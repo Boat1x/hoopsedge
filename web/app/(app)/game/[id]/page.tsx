@@ -1,3 +1,4 @@
+import { MaterialStatus } from "@/components/MaterialStatus";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NoGroup } from "@/components/NoGroup";
@@ -44,7 +45,7 @@ export default async function GamePage({ params, searchParams }: Route) {
       <p className={styles.takeaway}>{gameTakeaway(game)} These are pregame model estimates, not a live score or validated recommendation.</p>
       <Availability notes={notes} compact/>
       {notes.length > 0 && <details><summary>All recorded availability notes ({notes.length})</summary><Availability notes={notes}/></details>}
-      <RecommendationStatus/>
+      <MaterialStatus check={slate.meta?.material_by_game?.[id]} serverNow={Date.now()}/><RecommendationStatus/>
     </section>
     <Workbench date={date} game={game} projections={projections} picks={picks} initial={initial}
       run={predictionRun(slate)} snapshot={quoteSnapshot(slate)} notes={notes}/>
