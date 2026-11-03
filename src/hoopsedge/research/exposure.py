@@ -9,6 +9,7 @@ import pandas as pd
 import lightgbm as lgb
 from hoopsedge.model.features import MINUTES_FEATURES
 from hoopsedge.model.minutes import _X
+from hoopsedge.model.exposure import allocate_minutes
 
 # Current-game roster/absence features are unsupported, not inferred healthy.
 UNSUPPORTED = ['miss_min','miss_min_same','miss_pts','budget_ratio','team_rank_min',
@@ -38,17 +39,10 @@ def crps(draws, y):
 
 def reconcile(draws, active=None, overtime=0):
     """Exact bounded team exposure; explicit scenario activity, not inferred DNPs."""
-    x = np.maximum(np.asarray(draws,float),0)
-    active = np.ones(x.shape[1],bool) if active is None else np.asarray(active,bool)
-    if active.sum()<5: raise ValueError('At least five scenario-active players required')
-    cap=48+5*overtime; budget=240+25*overtime
-    w=np.where(active[None,:],np.maximum(x,1e-6),0)
-    lo=np.zeros(len(x)); hi=np.full(len(x),budget/max(w[w>0].min(),1e-12))
-    for _ in range(60):
-        mid=(lo+hi)/2
-        total=np.minimum(w*mid[:,None],cap).sum(axis=1)
-        lo=np.where(total<budget,mid,lo); hi=np.where(total>=budget,mid,hi)
-    return np.minimum(w*((lo+hi)/2)[:,None],cap)
+    ot = np.asarray(overtime)
+    cap = 48 + 5 * ot
+    if cap.ndim: cap = cap[:, None]
+    return allocate_minutes(draws, 240 + 25 * ot, cap, active)
 
 
 @dataclass
