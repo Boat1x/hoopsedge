@@ -1,5 +1,9 @@
 # hoopsedge
 
+**NHL:** the `/nhl` board adds matchup modals, player projections and unconfirmed
+goalie-save scenarios using a separate, explicitly uncalibrated statistical
+baseline. See [NHL implementation and validation status](docs/NHL.md).
+
 NBA pricing engine: a correlated game simulator that prices every total,
 moneyline, team total and player prop from one set of draws, compares each to
 de-vigged market odds, and builds straight bets, cross-game parlays and
