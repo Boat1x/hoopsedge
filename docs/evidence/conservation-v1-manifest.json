@@ -1,0 +1,119 @@
+{
+  "artifacts": {
+    "manifest.initial.json": {
+      "bytes": 7546,
+      "sha256": "36ff98d0ed2694bb66d895623bcacc9a4ac83df4106dde343980344256e56658"
+    },
+    "original-project.py": {
+      "bytes": 6145,
+      "sha256": "746100f49f44414fb629e01236b73887e6df5a018584fd5d85e385550c8e113e"
+    },
+    "original-sim.py": {
+      "bytes": 10755,
+      "sha256": "24030c4cf012983948f56a3729c0eb9162cc2a1b18611e8bcd560a18881d1dd3"
+    },
+    "results.json": {
+      "bytes": 210322,
+      "sha256": "0d530ff062d88c101edb5bb1b18a0e610566f13e452bc84f1a03c315c1961de1"
+    },
+    "scenario-scores.parquet": {
+      "bytes": 298228,
+      "sha256": "83dbb942f63c271f6f9f835d1cf3f0b8aadf014c16ed68705de951688810b057"
+    }
+  },
+  "dirty": true,
+  "git_head": "376b9031e6f3c43c01d80d8f85af336ed157f19d",
+  "original_files": {
+    "conditional-stat-scores.parquet": "942eb00aad8e69b45040f4901d98adc04731a784f9ff3d0e7457f25343caebbf",
+    "deployed-reference.json": "ee2e4d88101a151f257cba77892003b344414a89c9366abbd797a048c63a5d30",
+    "diagnostic-addendum.json": "185e10d31b37b57cf4e601d856d08c535c276d3b7b3fcf5dc8568449f73b0454",
+    "fitted-models.pkl": "dde798acb784fbac22470aeff27d378062f26e28e504b092cafe38a53c6358df",
+    "manifest.initial.json": "655c427291afe7743d83fa39244334b550221c7b29e031531d4b5607a556246d",
+    "manifest.json": "496bc4117939eb84960eb2273dec76c020d3a75f52ca0df51cca5efa26350b39",
+    "minutes-scores.parquet": "546626878551b214950cff695061f50c3e6140ae12d48dc3ff34f7d614df1f02",
+    "results.json": "136864093f4b11d9a74c10ef44318091589a5f4743c05f176e5c95b9cb1dd497"
+  },
+  "original_files_unchanged": true,
+  "processed_inputs": {
+    "data\\processed\\closing.parquet": "eb83fd60f53f614f012a49201a9f922f41e07d8323d4fe9c0685285cea86eb3b",
+    "data\\processed\\games.parquet": "682dfe8d41d2400728e0243e74422e4f775e68dfe3bd770f9080cde2260c28a3",
+    "data\\processed\\lines.parquet": "2cb6e7b69bac0148d0c65c96a3ecd9cd856d956a0c67ecd7d8b67005489fb451",
+    "data\\processed\\player_features.parquet": "c121293bb0727fa083062c64c5d379f7422eb5480a875cd62c4a9fb72c4b8fe2",
+    "data\\processed\\player_games.parquet": "0c8e96b1af9cbe5b681209871d297611cfd62f8ddb3f01e3ece51733ab39e9ed",
+    "data\\processed\\sim_alpha.json": "0b100bf24e24183d3a45e153ac12a29fcc6c6704f249406f331c636aee4d5f36",
+    "data\\processed\\sim_cov.npy": "ea6c14a8c948867a09dae58e89b2a5da1bf882afcf4c92c0a0a115675026c349",
+    "data\\processed\\sim_params.json": "c8ea746c80c58b03397f4261442d36f6efbbe204628a07779d21e078380748fe",
+    "data\\processed\\team_absences.parquet": "e86059c10f2567ec393d7ae9dee7818dfd2ee1f717b779d73147da5084907eeb",
+    "data\\processed\\team_games.parquet": "d1898a029c060ffd3aedb7d6730d537a59d26b651c7fcabff3cfc17204a59086"
+  },
+  "protocol": {
+    "already_inspected_regression_window": {
+      "end_exclusive": "2025-12-15",
+      "selection": "First completed game by game_id per date, identical to exposure-v1 conditional integration",
+      "start_inclusive": "2025-11-15",
+      "status": "Previously inspected; cannot be relabeled untouched test data"
+    },
+    "comparisons": {
+      "A": "One original project.game_input, identical numeric parameters and starting simulation RNG state; original simulator versus conservation-only corrected simulator",
+      "B": "One corrected project.game_input; frozen production minutes distribution versus frozen quantile-role raw exposure, both using the corrected simulator and common reconciliation; separate exposure RNG preserves common game-state stream",
+      "projection": "Original versus corrected projected means reported separately from comparison A; no conflation of projection and simulated-draw fixes"
+    },
+    "declared_before_comparisons": "2026-11-03",
+    "draws": 512,
+    "frozen_inputs": "Existing exposure-v1 fitted-models.pkl and hashed processed files; no retraining, tuning, downloads or new providers",
+    "id": "conservation-diagnostic-v1",
+    "joint_policy": "Top two home players by original projected minutes (stable athlete order breaks ties), both points over their fixed synthetic lines; also nested first-player points line+5. No edge or outcome ranking.",
+    "line_policy": "For each scenario player and pts/reb/ast/fg3m, floor(original projected minutes * prior per-minute stat rate)+0.5; use identical fixed lines for all variants. Minutes line=floor(original projected minutes)+0.5. These are synthetic diagnostic thresholds, never bookmaker quotes.",
+    "metrics": [
+      "Team-minute signed deficit and absolute-error distribution with multiple tolerances",
+      "Individual caps and nonnegativity",
+      "Minutes/stat mean and 10/50/90 quantile changes",
+      "Exact synthetic-line probabilities, Brier and log loss on same conditional observations",
+      "Conditional CRPS with paired seven-date-block differences",
+      "Representative joint event, independence diagnostic, Frechet/nested bounds and correlation changes",
+      "Equality of shared possessions, overtime and team counts under controlled RNG"
+    ],
+    "paid_requests": 0,
+    "production_promotion": false,
+    "prospective_shadow_protocol": {
+      "activation": "Not scheduled or activated. Requires permitted inputs, separate authorization and a new research model/config artifact frozen before the first included decision; late starts do not permit backfill.",
+      "cohort": "Every supported eligible decision from already-authorized runs in this fixed window, archived before cutoff under unchanged forward-paper-v2 deduplication; compare corrected baseline and frozen challenger on identical observations",
+      "decision_window_end_exclusive_utc": "2026-12-05T00:00:00Z",
+      "decision_window_start_inclusive_utc": "2026-11-05T00:00:00Z",
+      "id": "exposure-shadow-v2-prospective",
+      "limitations": "A date window is not proof of adequate power. If no permitted prospective capture occurs, report zero observations; historical 2025 regression cannot substitute.",
+      "primary": "Paired minutes CRPS with date-block uncertainty; secondary stat and exact-line scores only where valid timed opposing quotes and supported settlements exist",
+      "selection": "No outcome-dependent exclusions, optional stopping, parameter changes or fixed-count automatic promotion; report missing/void/push and unresolved coverage"
+    },
+    "purpose": "Correctness and controlled distribution-change diagnostics; not model promotion or profitability evidence",
+    "reference_commit": "376b9031e6f3c43c01d80d8f85af336ed157f19d",
+    "scenario": "Recorded dressed-player universe is conditional, not verified pregame roster information; do not infer DNP betting results",
+    "seed": 7112026,
+    "uncertainty": "Paired circular seven-date bootstrap, 1000 replicates, seed7112026; numerical sampling intervals are not model confidence. Zero simulated hits are insufficient resolution, not impossible events."
+  },
+  "protocol_sha256": "66f61d891fc7f4320bbc74377be8fdb6927eabeefa115e3aa4332b0702105c3c",
+  "python": "3.12.10",
+  "request_counts": {
+    "historical_download": 0,
+    "provider": 0,
+    "retrain": 0
+  },
+  "rng": "per-game seeded input generation; identical independent simulation RNG states for all variants; independent challenger exposure stream",
+  "source_hashes": {
+    "scripts/conservation_diagnostics.py": "474c073cff45fafd96942a80f869d60d0a72d47622741d1fd01b6a61425cf3e3",
+    "src/hoopsedge/backtest/walkforward.py": "b6aac36cb78f1dac35124490dc6edf08a509512fa9c8f12093032d6f8f561099",
+    "src/hoopsedge/config.py": "666e0d8acdc2245ce4028c3c0c6a20f9022af77fc47e4b0a8ecc7b111eb3c7af",
+    "src/hoopsedge/model/exposure.py": "b57fb240ff636d1f99c304863571ac030129e090e1836d4f4e99b4e5485a549a",
+    "src/hoopsedge/model/project.py": "9398a2668ddb29d38c963b334f5cfda096e12690125e6e3cb6fab234c7541452",
+    "src/hoopsedge/model/sim.py": "58de63d25d353d25da163c80f589c315737bc1a417e1c12af2db520aec997d46",
+    "src/hoopsedge/research/exposure.py": "c9007e0540d8299c4c0bd3a2c64b17a9d7aa342503c1d7d6054e292f865b0fcf"
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "pyarrow": "26.0.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1"
+  }
+}

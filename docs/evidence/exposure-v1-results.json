@@ -1,0 +1,263 @@
+{
+  "decision": "inconclusive",
+  "minutes": [
+    {
+      "period": "test",
+      "model": "challenger",
+      "crps": 3.414674305837733,
+      "mae": 5.013649602380903,
+      "coverage50": 0.4820773930753564,
+      "coverage80": 0.7973523421588594,
+      "coverage90": 0.9156822810590631,
+      "width50": 7.952187629627371,
+      "width80": 15.52033835398468,
+      "width90": 21.585241166689872
+    },
+    {
+      "period": "test",
+      "model": "no_role",
+      "crps": 3.4303944923183733,
+      "mae": 5.03362172499235,
+      "coverage50": 0.479837067209776,
+      "coverage80": 0.7977596741344195,
+      "coverage90": 0.9164969450101833,
+      "width50": 7.980550271466158,
+      "width80": 15.551484001422832,
+      "width90": 21.700393730379783
+    },
+    {
+      "period": "test",
+      "model": "production",
+      "crps": 3.4059177293397087,
+      "mae": 4.890731440077163,
+      "coverage50": 0.48920570264765784,
+      "coverage80": 0.8228105906313645,
+      "coverage90": 0.9217922606924643,
+      "width50": 7.753738709765639,
+      "width80": 15.937442465638048,
+      "width90": 21.39245738710904
+    },
+    {
+      "period": "test",
+      "model": "recent",
+      "crps": 3.5979585118677577,
+      "mae": 5.159675070487514,
+      "coverage50": 0.5038696537678208,
+      "coverage80": 0.8073319755600815,
+      "coverage90": 0.9120162932790224,
+      "width50": 7.603352130817777,
+      "width80": 15.776687289629507,
+      "width90": 21.103106165874514
+    },
+    {
+      "period": "validation",
+      "model": "challenger",
+      "crps": 3.4532490929030226,
+      "mae": 5.018640044191011,
+      "coverage50": 0.48610253242742435,
+      "coverage80": 0.7897879349392629,
+      "coverage90": 0.9050854436895203,
+      "width50": 8.0412059011518,
+      "width80": 15.592702626808185,
+      "width90": 21.599741400105504
+    },
+    {
+      "period": "validation",
+      "model": "no_role",
+      "crps": 3.5586750706142887,
+      "mae": 5.162652127693797,
+      "coverage50": 0.47848466131356804,
+      "coverage80": 0.7811406217829936,
+      "coverage90": 0.901585340745316,
+      "width50": 8.030921129420806,
+      "width80": 15.502425162572653,
+      "width90": 21.61699470295279
+    },
+    {
+      "period": "validation",
+      "model": "production",
+      "crps": 3.4400098911491352,
+      "mae": 4.849754047843911,
+      "coverage50": 0.49536751080914143,
+      "coverage80": 0.8175828700844142,
+      "coverage90": 0.9188799670578547,
+      "width50": 7.600607412730698,
+      "width80": 15.781777415709213,
+      "width90": 21.304624154104804
+    },
+    {
+      "period": "validation",
+      "model": "recent",
+      "crps": 3.944457128012146,
+      "mae": 5.581885695145036,
+      "coverage50": 0.48548486720197653,
+      "coverage80": 0.782993617459337,
+      "coverage90": 0.8888202594193947,
+      "width50": 7.62005098556488,
+      "width80": 15.781303204168164,
+      "width90": 21.02542320679686
+    }
+  ],
+  "primary_delta": 0.008756576498024502,
+  "paired_uncertainty": {
+    "dates": 29,
+    "interval": [
+      -0.02139263493475743,
+      0.03751860970413589
+    ],
+    "method": "paired circular 7-date block bootstrap"
+  },
+  "test_units": {
+    "player_games": 4910,
+    "games": 196,
+    "dates": 29
+  },
+  "conditional_stats": [
+    {
+      "model": "challenger",
+      "stat": "ast",
+      "mean": 0.7586869058465501,
+      "count": 731
+    },
+    {
+      "model": "challenger",
+      "stat": "fg3m",
+      "mean": 0.4956422850143078,
+      "count": 731
+    },
+    {
+      "model": "challenger",
+      "stat": "min",
+      "mean": 3.334547290014904,
+      "count": 731
+    },
+    {
+      "model": "challenger",
+      "stat": "pts",
+      "mean": 2.799596496874265,
+      "count": 731
+    },
+    {
+      "model": "challenger",
+      "stat": "reb",
+      "mean": 1.1638762738897113,
+      "count": 731
+    },
+    {
+      "model": "no_role",
+      "stat": "ast",
+      "mean": 0.7586811237883144,
+      "count": 731
+    },
+    {
+      "model": "no_role",
+      "stat": "fg3m",
+      "mean": 0.4958523386317304,
+      "count": 731
+    },
+    {
+      "model": "no_role",
+      "stat": "min",
+      "mean": 3.368139663545895,
+      "count": 731
+    },
+    {
+      "model": "no_role",
+      "stat": "pts",
+      "mean": 2.7983862202405603,
+      "count": 731
+    },
+    {
+      "model": "no_role",
+      "stat": "reb",
+      "mean": 1.171093451503853,
+      "count": 731
+    },
+    {
+      "model": "production",
+      "stat": "ast",
+      "mean": 0.763847690274386,
+      "count": 731
+    },
+    {
+      "model": "production",
+      "stat": "fg3m",
+      "mean": 0.4961857463038245,
+      "count": 731
+    },
+    {
+      "model": "production",
+      "stat": "min",
+      "mean": 3.294078880198157,
+      "count": 731
+    },
+    {
+      "model": "production",
+      "stat": "pts",
+      "mean": 2.772069923202577,
+      "count": 731
+    },
+    {
+      "model": "production",
+      "stat": "reb",
+      "mean": 1.1612702250969882,
+      "count": 731
+    }
+  ],
+  "conditional_stat_scope": "First game per test date; observed dressed candidate universe is a scenario, not pregame information. Existing production count generator unchanged. No executable betting result.",
+  "market": {
+    "matched_rows": 0,
+    "reason": "No exact contemporaneous two-sided prop source/receipt records for this 2025 holdout; closing aggregates are not used as early quotes",
+    "market_model_blend": "not fitted: no eligible matched training/validation quotes"
+  },
+  "paper_returns": null,
+  "production_promoted": false,
+  "coherence_addendum": {
+    "baseline_team_draws": 29696,
+    "team_sum_error_minutes": {
+      "max": 4.925972975493039,
+      "median": 0.0,
+      "p95": 5.684341886080802e-14,
+      "count_gt_1e-06": 697,
+      "count_gt_0.001": 665,
+      "count_gt_0.01": 452,
+      "count_gt_0.1": 55
+    },
+    "individual_cap_error_max": 0.0,
+    "dtype": "float64",
+    "same_outcome_pre_post_crps": [
+      {
+        "model": "challenger",
+        "crps_pre": 3.330872333276466,
+        "crps_post": 3.334547290014904
+      },
+      {
+        "model": "no_role",
+        "crps_pre": 3.3664129858735645,
+        "crps_post": 3.368139663545895
+      },
+      {
+        "model": "production",
+        "crps_pre": 3.311649354516801,
+        "crps_post": 3.294078880198157
+      }
+    ],
+    "primary_scope": "Isolated minutes-component marginal: production mean plus cleaned residuals; full production blowout/shared rotation/game reconciliation are in the conditional integration diagnostic, not primary marginal.",
+    "versions": {
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "lightgbm": "4.7.0",
+      "scikit-learn": "1.9.1",
+      "pyarrow": "26.0.0"
+    }
+  },
+  "reproducibility": {
+    "initial_manifest_sha256": "655c427291afe7743d83fa39244334b550221c7b29e031531d4b5607a556246d",
+    "final_manifest_sha256": "496bc4117939eb84960eb2273dec76c020d3a75f52ca0df51cca5efa26350b39",
+    "fitted_model_sha256": "dde798acb784fbac22470aeff27d378062f26e28e504b092cafe38a53c6358df",
+    "original_results_sha256": "136864093f4b11d9a74c10ef44318091589a5f4743c05f176e5c95b9cb1dd497",
+    "market_helper_final_sha256": "7ee4cc3857c2538c1fdd8f6b1c99101a01b4fac94b9da5b83729d6a6dc8fb7ec",
+    "market_helper_note": "Helper was added and timestamp-hardened after minutes experiment; no real market rows/fit and no change to experimental model/metrics. Addendum dependency hashes were captured after main run, not proof of earlier config bytes; backtest code unchanged."
+  }
+}

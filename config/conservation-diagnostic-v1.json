@@ -1,0 +1,32 @@
+{
+  "id": "conservation-diagnostic-v1",
+  "declared_before_comparisons": "2026-11-03",
+  "reference_commit": "376b9031e6f3c43c01d80d8f85af336ed157f19d",
+  "purpose": "Correctness and controlled distribution-change diagnostics; not model promotion or profitability evidence",
+  "already_inspected_regression_window": {"start_inclusive": "2025-11-15", "end_exclusive": "2025-12-15", "selection": "First completed game by game_id per date, identical to exposure-v1 conditional integration", "status": "Previously inspected; cannot be relabeled untouched test data"},
+  "frozen_inputs": "Existing exposure-v1 fitted-models.pkl and hashed processed files; no retraining, tuning, downloads or new providers",
+  "scenario": "Recorded dressed-player universe is conditional, not verified pregame roster information; do not infer DNP betting results",
+  "draws": 512,
+  "seed": 7112026,
+  "comparisons": {
+    "A": "One original project.game_input, identical numeric parameters and starting simulation RNG state; original simulator versus conservation-only corrected simulator",
+    "B": "One corrected project.game_input; frozen production minutes distribution versus frozen quantile-role raw exposure, both using the corrected simulator and common reconciliation; separate exposure RNG preserves common game-state stream",
+    "projection": "Original versus corrected projected means reported separately from comparison A; no conflation of projection and simulated-draw fixes"
+  },
+  "line_policy": "For each scenario player and pts/reb/ast/fg3m, floor(original projected minutes * prior per-minute stat rate)+0.5; use identical fixed lines for all variants. Minutes line=floor(original projected minutes)+0.5. These are synthetic diagnostic thresholds, never bookmaker quotes.",
+  "joint_policy": "Top two home players by original projected minutes (stable athlete order breaks ties), both points over their fixed synthetic lines; also nested first-player points line+5. No edge or outcome ranking.",
+  "metrics": ["Team-minute signed deficit and absolute-error distribution with multiple tolerances", "Individual caps and nonnegativity", "Minutes/stat mean and 10/50/90 quantile changes", "Exact synthetic-line probabilities, Brier and log loss on same conditional observations", "Conditional CRPS with paired seven-date-block differences", "Representative joint event, independence diagnostic, Frechet/nested bounds and correlation changes", "Equality of shared possessions, overtime and team counts under controlled RNG"],
+  "uncertainty": "Paired circular seven-date bootstrap, 1000 replicates, seed7112026; numerical sampling intervals are not model confidence. Zero simulated hits are insufficient resolution, not impossible events.",
+  "prospective_shadow_protocol": {
+    "id": "exposure-shadow-v2-prospective",
+    "decision_window_start_inclusive_utc": "2026-11-05T00:00:00Z",
+    "decision_window_end_exclusive_utc": "2026-12-05T00:00:00Z",
+    "activation": "Not scheduled or activated. Requires permitted inputs, separate authorization and a new research model/config artifact frozen before the first included decision; late starts do not permit backfill.",
+    "cohort": "Every supported eligible decision from already-authorized runs in this fixed window, archived before cutoff under unchanged forward-paper-v2 deduplication; compare corrected baseline and frozen challenger on identical observations",
+    "primary": "Paired minutes CRPS with date-block uncertainty; secondary stat and exact-line scores only where valid timed opposing quotes and supported settlements exist",
+    "selection": "No outcome-dependent exclusions, optional stopping, parameter changes or fixed-count automatic promotion; report missing/void/push and unresolved coverage",
+    "limitations": "A date window is not proof of adequate power. If no permitted prospective capture occurs, report zero observations; historical 2025 regression cannot substitute."
+  },
+  "production_promotion": false,
+  "paid_requests": 0
+}

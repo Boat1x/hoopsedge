@@ -23,6 +23,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.goto('/nhl');
     await expect(page.getByRole('heading', { level: 1, name: 'NHL analysis' })).toBeVisible();
     await expect(page.getByText('Demo data', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Slide Picks home' })).toBeVisible();
     await expect(page.locator('.gslip')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: 'NHL Hockey' })).toHaveAttribute('aria-current', 'page');
     await noOverflow(page);
@@ -80,7 +81,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(open).toBeFocused();
 
     await page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: 'NBA Basketball' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: "Today's analysis" })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Today.s board/ })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

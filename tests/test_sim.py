@@ -51,8 +51,8 @@ def test_points_identity_and_no_ties(res):
 def test_minutes_budget(res):
     for t in (0, 1):
         tot = res.minutes[:, res.player_team == t].sum(axis=1)
-        assert np.allclose(tot, 240 + 25 * res.ot, atol=1.0)
-    assert res.minutes.max() <= 48 + 5 * res.ot.max() + 1e-6
+        np.testing.assert_allclose(tot, 240 + 25 * res.ot, rtol=0, atol=1e-8)
+    assert np.all(res.minutes <= (48 + 5 * res.ot)[:, None] + 1e-8)
 
 
 def test_plausible_scale(res):

@@ -86,7 +86,7 @@ export function VenueLinks({ legs, bookLinks }: { legs: SlipLeg[]; bookLinks: Re
           ))}
       </div>
       <p className="hint">
-        Adding a leg here saves it to your HoopsEdge slip. Links open the venue in a new tab, where you can
+        Adding a leg here saves it to your Slide slip. Links open the venue in a new tab, where you can
         sign in and review the exact markets, full-ticket price and settlement rules. Confirm any bet manually
         at the venue after checking its current price.
       </p>
