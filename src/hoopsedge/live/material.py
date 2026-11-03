@@ -231,3 +231,36 @@ def assess(base: dict, current: dict, now, max_age: int = MAX_AGE) -> dict:
                         "valid_until": (min(receipts)+pd.Timedelta(seconds=max_age)).isoformat() if len(receipts) == 2 else None,
                         "optional_inputs": OPTIONAL}
     return results
+
+
+def postcompute_recheck(base, initial, processed, root, execution_config, monitor_config, ledger_factory, *, clock=utcnow, collector=collect_shared):
+    """Optional new observations, using the existing scoped permission/cache path.
+
+    Off means no new network and no timestamp rewrite. Initial and recheck raw
+    evidence both enter the original manifest before capture, never a new ledger.
+    """
+    if not execution_config.get("postcompute_recheck"):
+        return initial
+    now = pd.Timestamp(clock())
+    approval = monitor_config.get("monitor_approval") or {}
+    start = pd.to_datetime(approval.get("start"), utc=True, errors="coerce")
+    end = pd.to_datetime(approval.get("end"), utc=True, errors="coerce")
+    if pd.notna(start) and pd.notna(end) and not start <= now < end:
+        return initial  # outside approved pilot: preserve old receipts/expiry, no new request
+    scoped = monitored_inputs(base, monitor_config, now)  # approval BEFORE ledger auth/network
+    current = collector(base, processed, monitor_config, ledger_factory(), clock=clock)
+    from .forward import write_record, digest
+    write_record(root / "material_recheck_observation.json", current)
+    for source in current["sources"]:
+        write_record(root / "raw_inputs" / f"recheck-{source['kind']}-{digest(source)}.json", source)
+    checks = assess(scoped, current, clock())
+    if (current.get("inputs", {}).get("model_inputs") != base.get("model_inputs") or
+            base.get("material_recipe") != recipe()):
+        # Shared training/configuration changes affect every game, not just the
+        # two games approved for additional source polling.
+        return {gid: {**check, "status": "material_changed", "reason": "shared model inputs or recipe changed; recomputation required"}
+                for gid, check in initial.items()}
+    for gid, check in checks.items():
+        if initial[gid]["status"] == "material_changed":
+            checks[gid] = initial[gid]
+    return {**initial, **checks}

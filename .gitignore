@@ -21,6 +21,8 @@ data/hoopsedge.sqlite
 
 # generated reports
 reports/backtest/
+reports/research/
+reports/executions/
 reports/dashboard_data/
 reports_calib.log
 

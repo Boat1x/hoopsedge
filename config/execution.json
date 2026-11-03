@@ -1,0 +1,7 @@
+{
+  "activation": null,
+  "publication_deadline_seconds": 300,
+  "dispatch_lag_target_p95_seconds": 60,
+  "publication_target_p95_seconds": 300,
+  "postcompute_recheck": false
+}
