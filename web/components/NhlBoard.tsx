@@ -3,6 +3,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { evaluateNhlLine } from "@/lib/nhl/model";
+import { likelyRegulationScores, predictionInterval } from "@/lib/nhl/scenarios";
+import { NhlScenarios } from "./NhlScenarios";
+import { NhlModelInsights } from "./NhlModelInsights";
+import { NhlAsk } from "./NhlAsk";
 import type { NhlGame, NhlGameAnalysis, NhlMarketProjection, NhlPlayerProjection, NhlProjection, NhlSlate, NhlStat } from "@/lib/nhl/types";
 import styles from "./NhlBoard.module.css";
 
@@ -105,7 +109,7 @@ export default function NhlBoard({ slate }: { slate: NhlSlate }) {
         <span>{demo ? "Demo snapshot" : "Generated"} <time dateTime={slate.generatedAt}>{easternTime(slate.generatedAt, true)}</time></span>
       </div>
       {demo && <div className={`${styles.notice} ${styles.demoNotice}`} role="status"><strong>Demo data</strong><p>These illustrative matchups and histories demonstrate the NHL model. They are not live NHL projections.</p></div>}
-      <p className={styles.notice}>These estimates come from an initial statistical baseline. NHL calibration and predictive performance have not been established. Starting goalies and lineups are unconfirmed.</p>
+      <p className={styles.notice}>These estimates come from an initial statistical baseline. Real retrospective results are available in Model insights; prospective calibration remains unestablished. Starting goalies and lineups are unconfirmed.</p>
       {slate.warnings.length > 0 && <div className={styles.notice} role="status"><ul className={styles.warnings}>{slate.warnings.map((warning, i) => <li key={`${i}-${warning}`}>{warning}</li>)}</ul></div>}
     </header>
 
@@ -160,8 +164,8 @@ export function NhlLoadingSkeleton() {
   </div>;
 }
 
-type Tab = "matchup" | "players" | "goalies";
-const TABS: { key: Tab; label: string }[] = [{ key: "matchup", label: "Matchup" }, { key: "players", label: "Players" }, { key: "goalies", label: "Goalies" }];
+type Tab = "matchup" | "players" | "goalies" | "scenarios" | "insights";
+const TABS: { key: Tab; label: string }[] = [{ key: "matchup", label: "Matchup" }, { key: "players", label: "Players" }, { key: "goalies", label: "Goalies" }, { key: "scenarios", label: "Scenarios" }, { key: "insights", label: "Model insights" }];
 
 function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; onClose: () => void; demo: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -196,7 +200,7 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
   function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
     if (event.key !== "Tab") return;
-    const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(item => !item.closest("[hidden]"));
     const first = items[0], last = items.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -230,6 +234,8 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
           {tab === item.key && item.key === "matchup" && <MatchupPanel game={game} projection={projection} warnings={analysis.warnings} />}
           {tab === item.key && item.key === "players" && <PlayerPanel game={game} projection={projection} />}
           {tab === item.key && item.key === "goalies" && <GoaliePanel game={game} projection={projection} />}
+          {tab === item.key && item.key === "scenarios" && <NhlScenarios game={game} projection={projection} />}
+          {item.key === "insights" && <><NhlModelInsights projection={projection} /><NhlAsk gameId={game.id} /></>}
         </section>)}
       </div>
     </div>
@@ -251,6 +257,11 @@ function MatchupPanel({ game, projection, warnings }: { game: NhlGame; projectio
       <p className={styles.muted}>Expected regulation goals: {game.away.abbrev} {number(projection.awayExpectedGoals)} · {game.home.abbrev} {number(projection.homeExpectedGoals)}. A tied game adds one deciding goal to the final total.</p>
     </div>
     <LineExplorer title="Explore the game total" markets={[{ stat: "total", mean: projection.expectedTotal, pmf: projection.totalPmf }]} />
+    <section className={styles.panel} aria-label="Team comparison"><h3>Team comparison</h3>
+      <p className={styles.muted}>Shrunk per-game history inputs, not shot-quality expected goals. Power play, penalty kill and verified lineup data are unavailable.</p>
+      {projection.teamInputs ? <dl className={styles.metaGrid}>{(["away", "home"] as const).map(side => <div key={side}><dt>{game[side].name}</dt><dd>Goals for {number(projection.teamInputs![side].goalsFor, 2)} · against {number(projection.teamInputs![side].goalsAgainst, 2)}</dd><dd>Shots for {number(projection.teamInputs![side].shotsFor)} · against {number(projection.teamInputs![side].shotsAgainst)}</dd></div>)}</dl> : <p>Team input details are unavailable in this snapshot.</p>}
+      <h3>Most likely regulation scores</h3><ol className={styles.warnings}>{likelyRegulationScores(projection.homeExpectedGoals, projection.awayExpectedGoals).map(score => <li key={`${score.away}-${score.home}`}>{game.away.abbrev} {score.away} – {game.home.abbrev} {score.home} · {percentage(score.probability)}</li>)}</ol>
+    </section>
     {allWarnings.length > 0 && <div className={styles.notice}><ul className={styles.warnings}>{allWarnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></div>}
     <details className={styles.sources}><summary>Inputs and assumptions</summary><div className={styles.sourcesContent}>
       <dl className={styles.metaGrid}><div><dt>Prediction cutoff</dt><dd>{easternTime(projection.asOf, true)}</dd></div><div><dt>Model</dt><dd>{projection.modelVersion}</dd></div><div><dt>{game.away.abbrev} prior games</dt><dd>{projection.sample.awayGames}</dd></div><div><dt>{game.home.abbrev} prior games</dt><dd>{projection.sample.homeGames}</dd></div></dl>
@@ -271,6 +282,8 @@ function LineExplorer({ title, markets, conditional = false }: { title: string; 
   const threshold = Number(line);
   const valid = line.trim() !== "" && Number.isFinite(threshold) && threshold >= 0 && threshold <= 100 && Number.isInteger(threshold * 2);
   let result: { over: number; under: number; push: number } | null = null;
+  let interval: [number, number] | null = null;
+  if (market) { try { interval = predictionInterval(market.pmf); } catch { /* unavailable distribution */ } }
   if (market && valid) {
     try { const evaluated = evaluateNhlLine(market.pmf, threshold, "over"); result = { over: evaluated.win, under: evaluated.loss, push: evaluated.push }; } catch { /* An invalid distribution must not display estimates. */ }
   }
@@ -286,6 +299,13 @@ function LineExplorer({ title, markets, conditional = false }: { title: string; 
     </div>
     {!valid && <p className={styles.formError} role="alert">Enter a threshold from 0 to 100 in steps of 0.5.</p>}
     {result ? <dl className={styles.resultGrid} aria-live="polite" aria-label="Threshold probabilities"><div><dt>Over {threshold}</dt><dd>{percentage(result.over)}</dd></div><div><dt>Under {threshold}</dt><dd>{percentage(result.under)}</dd></div><div><dt>Push</dt><dd>{percentage(result.push)}</dd></div></dl> : valid && <p className={styles.muted}>This distribution is unavailable.</p>}
+    {interval && market && <>
+      <p className={styles.muted}>Central 80% model outcome range: {interval[0]}–{interval[1]}. Discrete endpoints can contain more than 80%; this is not a parameter confidence interval.</p>
+      <details className={styles.sources}><summary>Outcome distribution</summary><div className={styles.distribution} aria-label={`${STAT_LABEL[market.stat]} distribution`}>
+        {market.pmf.map((p, outcome) => p >= .001 && <div className={styles.distributionRow} key={outcome}><span>{outcome}</span><meter min="0" max="1" value={p} aria-label={`Probability of ${outcome}`} /><span>{percentage(p)}</span></div>)}
+        <p className={styles.muted}>Rows below 0.1% are omitted visually; all outcomes remain included in threshold calculations.</p>
+      </div></details>
+    </>}
     <p id={`${id}-help`} className={styles.muted}>{conditional ? "Conditional on this goalie starting. " : ""}Your threshold is independent of any sportsbook line or price. {valid && Number.isInteger(threshold) ? "An exact match is a push." : "Half-unit thresholds have no push."}</p>
   </section>;
 }
@@ -320,6 +340,7 @@ function GoaliePanel({ game, projection }: { game: NhlGame; projection: NhlProje
     {goalie && <LineExplorer key={goalie.playerId} title={`${goalie.name} saves`} markets={goalie.markets} conditional />}
     <div className={styles.goalieGrid}>{[game.away, game.home].map(team => <section key={team.id} className={styles.goalieTeam} aria-label={`${team.abbrev} goalie scenarios`}><h3>{team.name}</h3>{goalies.filter(player => player.teamId === team.id).map(player => <article key={player.playerId} className={styles.goalieCard} data-selected={player.playerId === goalie?.playerId}>
       <button type="button" className={styles.playerButton} aria-label={`Explore ${player.name} saves`} onClick={() => setSelected(player.playerId)}>{player.name}</button><span className={styles.playerDetail}>Unconfirmed · If starting</span><div className={styles.goalieStat}><span className={styles.muted}>Expected saves</span><strong>{number(marketMean(player, "saves"))}</strong></div><p className={styles.playerDetail}>{player.sampleGames} prior appearances{player.lowSample ? " · Low sample" : ""} · {number(player.expectedToiMinutes)} projected minutes</p>
+      {player.goalie && <p className={styles.playerDetail}>Expected shots faced {number(player.goalie.expectedShotsAgainst)} · goals allowed {number(player.goalie.expectedGoalsAgainst, 2)} · shrunk save probability {percentage(player.goalie.saveProbability)}</p>}
     </article>)}{goalies.every(player => player.teamId !== team.id) && <p className={styles.emptyInline}>No goalie history available for this team.</p>}</section>)}</div>
     <p className={styles.muted}>Shootout attempts do not count as saves. These scenarios do not confirm who will start or account for every possible injury, substitution, or empty-net sequence.</p>
   </>;

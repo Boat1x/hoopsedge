@@ -623,6 +623,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                 row[f"{s}_p_over"] = round(float((x > line).mean()), 3)
             fair_rows.append(row)
 
+    prediction_completed_at = pd.Timestamp.now(tz="UTC").isoformat()
     # ---- odds -> legs
     legs: list[tuple[Leg, float | None]] = _legs_from_espn(lines) if len(lines) and source != "oddsapi" else []
     # simulating takes a minute or two: re-check which games are still open when props are fetched,
@@ -671,6 +672,13 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
     (out_dir / "run_inputs.json").write_text(json.dumps(run_inputs, default=str))
     material = from_archive(run_inputs, out_dir)
     material_checks = assess(run_inputs, material, decision_at)
+    from .material import postcompute_recheck
+    from ..data.credit_ledger import GitHubLedger
+    execution_config = json.loads((PATHS.root / "config/execution.json").read_text(encoding="utf-8-sig"))
+    monitor_config = json.loads((PATHS.root / "config/quote_refresh.json").read_text())
+    material_checks = postcompute_recheck(run_inputs, material_checks, P, out_dir, execution_config, monitor_config,
+        lambda: GitHubLedger(os.environ.get("GITHUB_REPOSITORY", "Boat1x/hoopsedge"), "data-odds-snapshots", 0, scope="quote-refresh-v1"))
+    decision_at = pd.Timestamp.now(tz="UTC")
     (out_dir / "material_observation.json").write_text(json.dumps(material, default=str))
     for p in picks:
         p.extra["material"] = material_checks[p.leg.game_id]
@@ -701,6 +709,10 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
             "prediction_run_id": lines_at.isoformat(), "quote_snapshot_id": quote_snapshot_id,
             "quote_fetched_at": max((leg.fetched_at for leg, _ in legs if leg.fetched_at), default=None),
             "decision_at": decision_at.isoformat(), "model_version": model_version(),
+            "prediction_completed_at": prediction_completed_at,
+            "material_verification_received_at": max((v["checked_at"] for v in material_checks.values() if v.get("checked_at")), default=None),
+            "material_recheck_observation_sha256": file_hash(out_dir / "material_recheck_observation.json") if (out_dir / "material_recheck_observation.json").exists() else None,
+            "inputs_received_at": max((v["received_at"] for v in material["sources"] if v.get("received_at")), default=None),
             "code_commit": os.environ.get("GITHUB_SHA"),
             "material_by_game": material_checks,
             "estimates_invalidated": {gid: c["reason"] for gid, c in material_checks.items() if c["status"] != "verified_unchanged"},

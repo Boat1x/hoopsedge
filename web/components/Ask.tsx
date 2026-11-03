@@ -55,8 +55,6 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
   const slip = useMaybeSlip();
   return (
     <div className="ask">
-      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
-      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
       <Chat
         enabled={true}
         slip={slip?.legs ?? []}
@@ -64,6 +62,8 @@ export default function Ask({ chatEnabled }: { chatEnabled: boolean }) {
         canLoad={slip != null}
         closed={(legs) => !!slip && legs.some((l) => slip.started(l.game_id))}
       />
+      {!chatEnabled && <p className="hint">Parlay requests are available. General conversation is not configured yet.</p>}
+      <Builder onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null} />
     </div>
   );
 }
@@ -141,9 +141,9 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
   }
 
   return (
-    <section className="section ask-builder" aria-labelledby="build-h" style={{ marginTop: 0 }}>
+    <section className="section ask-builder" aria-labelledby="build-h">
       <div className="section-head">
-        <h2 id="build-h">Build parlays</h2>
+        <h2 id="build-h">Build a parlay</h2>
         <p>
           Build a team-specific candidate and explore model estimates, evaluate a price you enter, or check an exact sportsbook quote. Model validation is unestablished in every mode.
         </p>
@@ -350,7 +350,8 @@ function Chat({
     } catch {
       /* not kept */
     }
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    // follow the conversation, but don't jump past the page heading before anyone has asked anything
+    if (turns.length > 0) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [turns]);
 
   async function send(q: string) {
@@ -380,12 +381,12 @@ function Chat({
   }
 
   return (
-    <section className="section ask-chat" aria-labelledby="chat-h">
+    <section className="section ask-chat" aria-labelledby="chat-h" style={{ marginTop: 0 }}>
       <div className="section-head">
-        <h2 id="chat-h">Ask the model</h2>
+        <h2 id="chat-h">Ask a question</h2>
         <p>
-          Answers come from the app&rsquo;s own numbers: tonight&rsquo;s priced lines and the games&rsquo; simulations.
-          It says so when something can&rsquo;t be priced.
+          Answers come from Slide&rsquo;s own numbers: tonight&rsquo;s priced lines and the games&rsquo; simulations.
+          When something can&rsquo;t be priced or a number is missing, it says so.
         </p>
       </div>
       {!enabled ? (
@@ -393,7 +394,7 @@ function Chat({
           <strong>Chat needs an Anthropic API key</strong>
           <p>
             Whoever runs the app adds it once: create a key in the Claude Console (platform.claude.com), then in Vercel
-            open the hoopsedge project, Settings, Environment Variables, add <code>ANTHROPIC_API_KEY</code>, and
+            open the project, Settings, Environment Variables, add <code>ANTHROPIC_API_KEY</code>, and
             redeploy. Each question costs a cent or two. The parlay builder above works without it.
           </p>
         </div>
@@ -426,7 +427,7 @@ function Chat({
                   )}
               </div>
             ))}
-            {busy && <div className="turn assistant"><div className="bubble hint">Pricing…</div></div>}
+            {busy && <div className="turn assistant"><div className="bubble hint" role="status">Checking the numbers…</div></div>}
             <div ref={endRef} />
           </div>
           <form

@@ -14,6 +14,22 @@ from hoopsedge.model.project import game_input
 from hoopsedge.model.sim import simulate
 
 
+def require_replay_version(params, manifest: dict):
+    """Do not silently regenerate historical predictions under a new allocator."""
+    from hoopsedge.model.exposure import EXPOSURE_VERSION
+    # An old unpickled dataclass can inherit the NEW class default despite never
+    # having recorded that version. Only its serialized instance field is proof.
+    recorded = vars(params).get("exposure_version")
+    if recorded != EXPOSURE_VERSION:
+        commit = manifest.get("code", {}).get("commit") or "the original manifest's code commit"
+        raise RuntimeError(
+            f"Archived exposure version {recorded!r} is incompatible with {EXPOSURE_VERSION!r}. "
+            f"Regenerate only in a separate checkout of archived code {commit}, with its captured dependencies. "
+            "Do not upgrade or overwrite the original model or predictions. "
+            "Stored full-draw ReplaySimulation remains readable without regenerating the simulation."
+        )
+
+
 def replay(root: Path, game_id: str, manifest: dict):
     # Verify all files before loading an executable Python artifact.
     for name, info in manifest["artifacts"].items():
@@ -22,6 +38,7 @@ def replay(root: Path, game_id: str, manifest: dict):
             raise RuntimeError(f"Archive checksum mismatch: {name}")
     with (root / "fitted_models.pkl").open("rb") as stream:
         models = pickle.load(stream)
+    require_replay_version(models["params"], manifest)
     features = pd.read_parquet(root / "decision_features.parquet")
     state = json.loads((root / "simulation_replay.json").read_text(encoding="utf-8"))[game_id]
     game = pd.Series(state["game"])

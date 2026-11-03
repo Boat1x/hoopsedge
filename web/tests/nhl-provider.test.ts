@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { easternDate, loadNhlSlate, NHL_API_ORIGIN, type NhlFeedReader } from "@/lib/nhl/provider";
+import { easternDate, loadNhlSlate, NHL_API_ORIGIN, NhlFeedPausedError, type NhlFeedReader } from "@/lib/nhl/provider";
 
 const DATE = "2026-11-03";
 const NOW = "2026-11-03T16:00:00.000Z";
@@ -37,8 +37,8 @@ function fixture() {
     [`/v1/schedule/${DATE}`, { gameWeek: [{ date: DATE, games: [scheduled()] }] }],
     ["/v1/club-schedule-season/NYR/20262027", { games: histories }],
     ["/v1/club-schedule-season/NJD/20262027", { games: histories }],
-    ["/v1/roster/NYR/current", roster(101, 102)],
-    ["/v1/roster/NJD/current", roster(201, 202)],
+    ["/v1/roster/NYR/20262027", roster(101, 102)],
+    ["/v1/roster/NJD/20262027", roster(201, 202)],
     ...histories.map(game => [`/v1/gamecenter/${game.id}/boxscore`, game] as [string, unknown]),
   ]);
   const failures = new Set<string>();
@@ -53,6 +53,34 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("NHL provider integration", () => {
+  it("serves archived completed games without fetching history while refreshing schedule and roster", async () => {
+    const f = fixture();
+    const { parseBoxscore } = await import('@/lib/nhl/normalize');
+    const archive = { schemaVersion: 'nhl-history-v1' as const, generatedAt: NOW, throughDate: '2026-11-02', season: '20262027',
+      games: f.histories.map(raw => ({ history: parseBoxscore(raw), source: { url: `${NHL_API_ORIGIN}/v1/gamecenter/${raw.id}/boxscore`, fetchedAt: '2026-11-02T15:00:00Z', sha256: HASH } })) };
+    const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read, archive });
+    expect(slate.status).toBe('ready'); expect(f.read).toHaveBeenCalledTimes(3);
+    expect(f.read.mock.calls.every(([p]) => !p.includes('boxscore') && !p.includes('club-schedule'))).toBe(true);
+    expect(slate.sources.some(s => s.fetchedAt === '2026-11-02T15:00:00Z')).toBe(true);
+    expect(slate.games[0].projection!.sample).toMatchObject({ homeGames: 3, awayGames: 3 });
+    f.read.mockClear();
+    const refreshed = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read, archive: { ...archive, throughDate: '2026-11-01' } });
+    expect(refreshed.status).toBe('ready'); expect(f.read).toHaveBeenCalledTimes(5);
+    expect(f.read.mock.calls.every(([p]) => !p.includes('boxscore'))).toBe(true);
+  });
+  it("stops queued collection after a provider rate-limit or access pause", async () => {
+    const f = fixture();
+    let requests = 0;
+    const read: NhlFeedReader = async (path, kind) => {
+      requests++;
+      if (path.includes("/schedule/")) return f.read(path, kind);
+      throw new NhlFeedPausedError();
+    };
+    const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read });
+    expect(slate.status).toBe("unavailable");
+    expect(requests).toBeLessThanOrEqual(7); // schedule plus at most six already-dispatched requests
+    expect(slate.games[0].projection).toBeNull();
+  });
   it("produces baseline game and player estimates only from verified earlier responses", async () => {
     const f = fixture();
     const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read });
@@ -93,7 +121,7 @@ describe("NHL provider integration", () => {
   });
 
   it("retains team analysis when one roster fails without fabricating that team's props", async () => {
-    const f = fixture(); f.failures.add("/v1/roster/NJD/current");
+    const f = fixture(); f.failures.add("/v1/roster/NJD/20262027");
     const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read });
     expect(slate.status).toBe("partial");
     expect(slate.games[0].projection).not.toBeNull();

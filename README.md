@@ -1,4 +1,8 @@
-# hoopsedge
+# Slide Picks
+
+The app is **Slide Picks** ("Slide" for short); see [docs/BRAND.md](docs/BRAND.md) for the identity system.
+The repository, the Python package (`hoopsedge`), environment variables (`HOOPSEDGE_*`), storage keys
+and the model version string keep the original name on purpose: they are technical identifiers, not branding.
 
 **NHL:** the `/nhl` board adds matchup modals, player projections and unconfirmed
 goalie-save scenarios using a separate, explicitly uncalibrated statistical

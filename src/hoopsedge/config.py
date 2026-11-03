@@ -37,7 +37,7 @@ class Paths:
 
     @property
     def reports(self) -> Path:
-        return self.root / "reports"
+        return Path(os.environ["HOOPSEDGE_REPORTS"]).resolve() if os.environ.get("HOOPSEDGE_REPORTS") else self.root / "reports"
 
     @property
     def db(self) -> Path:
