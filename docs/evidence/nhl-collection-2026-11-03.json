@@ -1,0 +1,13 @@
+{
+  "finishedAt": "2026-11-03T15:46:42.264Z",
+  "fetched": 1642,
+  "cached": 2,
+  "rateLimits": 0,
+  "entries": 1644,
+  "seasons": [
+    "20262027",
+    "20252026"
+  ],
+  "date": "2026-11-03",
+  "minimumRequestSpacingMs": 600
+}

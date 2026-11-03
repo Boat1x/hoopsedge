@@ -149,7 +149,9 @@ describe("NHL boxscore settlement normalization", () => {
     const missing = box(); delete (missing.homeTeam as Partial<typeof missing.homeTeam>).sog;
     expect(() => parseBoxscore(missing)).toThrow(/home shots/);
     const invalid = box(); invalid.playerByGameStats.homeTeam.forwards[0].goals = 5;
-    expect(() => parseBoxscore(invalid)).toThrow(/goals exceed shots/);
+    const flagged = parseBoxscore(invalid);
+    expect(flagged.qualityWarnings?.join(' ')).toContain('goals exceed shots');
+    expect(flagged.skaters[0].goals).toBeGreaterThan(flagged.skaters[0].shots);
     const goalie = box(); goalie.playerByGameStats.homeTeam.goalies[0].saveShotsAgainst = "26/25";
     expect(() => parseBoxscore(goalie)).toThrow(/saves exceed shots/);
     const contradictory = box(); Object.assign(contradictory.playerByGameStats.homeTeam.goalies[0], { saves: 22 });

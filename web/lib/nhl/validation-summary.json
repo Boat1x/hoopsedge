@@ -1,0 +1,82 @@
+{
+  "mode": "retrospective_reconstruction",
+  "modelVersion": "nhl-poisson-baseline-v1",
+  "reports": [
+    {
+      "season": "20252026",
+      "games": 1259,
+      "reconstructedAt": "2026-11-03T15:46:49.087Z",
+      "period": {
+        "from": "2025-10-14",
+        "through": "2026-04-16"
+      },
+      "winLogLoss": 0.6920341985596473,
+      "benchmarkLogLoss": 0.6931471805599453,
+      "rollingHomeLogLoss": 0.6935978697626266,
+      "rollingHomeBrier": 0.2502235702133024,
+      "rollingHomeDifference95": [
+        -0.009262149659550134,
+        0.0059463091124811835
+      ],
+      "winBrier": 0.2494424788120302,
+      "benchmarkBrier": 0.25,
+      "winnerAccuracy": 0.5210484511517077,
+      "pairedLogLossDifference95": [
+        -0.00817532320551981,
+        0.006110554657143433
+      ],
+      "totalMae": 1.8387826919507313,
+      "totalCrps": 1.2812111005444662,
+      "benchmarkTotalCrps": 1.2788707526726566,
+      "shotsMae": 1.048015408522029,
+      "savesMae": 5.688253674345053,
+      "goalie80Coverage": 0.6896551724137931,
+      "coverage": {
+        "observedSkaters": 45313,
+        "coveredSkaters": 44510,
+        "observedStarters": 2518,
+        "coveredStarters": 2436,
+        "invalidSkaterOutcomes": 9
+      },
+      "inputManifestSha256": "8e213394a2b0ba87240c5948f2cb8366cf28dd9e95209efd69badd58e141a15d"
+    },
+    {
+      "season": "20262027",
+      "games": 180,
+      "reconstructedAt": "2026-11-03T15:46:49.488Z",
+      "period": {
+        "from": "2026-10-06",
+        "through": "2026-11-02"
+      },
+      "winLogLoss": 0.6837478401348335,
+      "benchmarkLogLoss": 0.6931471805599453,
+      "rollingHomeLogLoss": 0.6882224422684106,
+      "rollingHomeBrier": 0.24752640402760548,
+      "rollingHomeDifference95": [
+        -0.028213713794164395,
+        0.023113729635629784
+      ],
+      "winBrier": 0.24534610225349565,
+      "benchmarkBrier": 0.25,
+      "winnerAccuracy": 0.5611111111111111,
+      "pairedLogLossDifference95": [
+        -0.02560436405080896,
+        0.00789221613729492
+      ],
+      "totalMae": 1.784235634133791,
+      "totalCrps": 1.2300378636661873,
+      "benchmarkTotalCrps": 1.235134060256411,
+      "shotsMae": 1.0443146367461233,
+      "savesMae": 5.5144782660885365,
+      "goalie80Coverage": 0.7038123167155426,
+      "coverage": {
+        "observedSkaters": 6478,
+        "coveredSkaters": 6352,
+        "observedStarters": 360,
+        "coveredStarters": 341,
+        "invalidSkaterOutcomes": 1
+      },
+      "inputManifestSha256": "ed76e83ff1fae300e884d86b871757d4b5f262d5266c87a2f91e0957f4df32fb"
+    }
+  ]
+}

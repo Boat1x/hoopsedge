@@ -1,6 +1,7 @@
 import { buildNhlProjection, NHL_MODEL_VERSION } from "./model";
 import { parseBoxscore, parseRoster, parseSchedule, parseTeamSchedule } from "./normalize";
 import type { NhlGameAnalysis, NhlHistoryGame, NhlRosterPlayer, NhlSlate, NhlSource } from "./types";
+import { archiveCoversDate, type NhlHistoryArchive } from "./archive";
 
 export const NHL_API_ORIGIN = "https://api-web.nhle.com";
 const HISTORY_GAMES = 8;
@@ -61,8 +62,8 @@ function limitedReader(read: NhlFeedReader, deadline: number) {
 }
 
 /** Today's roster is not historical lineup evidence; this loader deliberately has no backdate mode. */
-export async function loadNhlSlate({ date, asOf, read, deadline = Date.now() + 24_000 }: {
-  date: string; asOf: string; read: NhlFeedReader; deadline?: number;
+export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.now() + 45_000 }: {
+  date: string; asOf: string; read: NhlFeedReader; archive?: NhlHistoryArchive; deadline?: number;
 }): Promise<NhlSlate> {
   const now = new Date(asOf);
   const wallClock = Date.now();
@@ -77,7 +78,9 @@ export async function loadNhlSlate({ date, asOf, read, deadline = Date.now() + 2
     const received = Date.parse(response.source.fetchedAt);
     // A cached response retains its original receipt. It must not be relabeled fresh.
     if (!Number.isFinite(received) || received > Date.now() + 30_000) throw new Error("Invalid NHL source timestamp.");
-    const maxAge = kind === "final" ? 86_400_000 : 600_000;
+    // Completed games are reusable historical evidence. Background weekly
+    // revalidation can update corrections without forcing a cold-slate burst.
+    const maxAge = kind === "final" ? 90 * 86_400_000 : 600_000;
     if (Date.now() - received >= maxAge) throw new Error("NHL source cache expired.");
     sources.set(path, response.source);
     return response;
@@ -101,13 +104,19 @@ export async function loadNhlSlate({ date, asOf, read, deadline = Date.now() + 2
   const teamRosters = new Map<string, NhlRosterPlayer[]>();
   const teamWarnings = new Map<string, string[]>();
   const season = nhlSeason(date);
+  const archived = new Map((archive?.schemaVersion === "nhl-history-v1" && archive.season === season ? archive.games : [])
+    .filter(row => row.history.gameDate < date && /^[a-f0-9]{64}$/.test(row.source.sha256)
+      && row.source.url === `${NHL_API_ORIGIN}/v1/gamecenter/${row.history.id}/boxscore`
+      && Number.isFinite(Date.parse(row.source.fetchedAt)) && Date.parse(row.source.fetchedAt) <= wallClock)
+    .map(row => [row.history.id, row]));
+  const completeArchive = archive?.season === season && archiveCoversDate(archive, date, wallClock);
 
   await Promise.all(teams.map(async (team) => {
     const warnings: string[] = [];
     teamWarnings.set(team.id, warnings);
     const [scheduleResult, rosterResult] = await Promise.allSettled([
-      feed(`/v1/club-schedule-season/${team.abbrev}/${season}`, "current"),
-      feed(`/v1/roster/${team.abbrev}/current`, "current"),
+      completeArchive ? Promise.resolve(null) : feed(`/v1/club-schedule-season/${team.abbrev}/${season}`, "current"),
+      feed(`/v1/roster/${team.abbrev}/${season}`, "current"),
     ]);
     if (rosterResult.status === "fulfilled") {
       try { teamRosters.set(team.id, parseRoster(rosterResult.value.data, team.id)); }
@@ -118,10 +127,13 @@ export async function loadNhlSlate({ date, asOf, read, deadline = Date.now() + 2
       return;
     }
     let previous;
-    try { previous = parseTeamSchedule(scheduleResult.value.data, team.id, date).sort((a, b) => b.startTimeUTC.localeCompare(a.startTimeUTC)).slice(0, HISTORY_GAMES); }
+    try { previous = (completeArchive ? [...archived.values()].map(row => row.history).filter(g => [g.homeTeamId, g.awayTeamId].includes(team.id))
+      : parseTeamSchedule(scheduleResult.value!.data, team.id, date)).sort((a, b) => b.startTimeUTC.localeCompare(a.startTimeUTC)).slice(0, HISTORY_GAMES); }
     catch { warnings.push(`${team.abbrev}: completed-game history could not be verified.`); return; }
     const rows = await Promise.allSettled(previous.map(async (g) => {
-      const history = parseBoxscore((await feed(`/v1/gamecenter/${g.id}/boxscore`, "final")).data);
+      const saved = archived.get(g.id);
+      const history = saved ? saved.history : parseBoxscore((await feed(`/v1/gamecenter/${g.id}/boxscore`, "final")).data);
+      if (saved) sources.set(`/v1/gamecenter/${g.id}/boxscore`, saved.source);
       if (history.id !== g.id || history.gameDate !== g.gameDate || history.startTimeUTC !== g.startTimeUTC || ![history.homeTeamId, history.awayTeamId].includes(team.id)) {
         throw new Error("NHL boxscore does not match its scheduled game.");
       }

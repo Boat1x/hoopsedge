@@ -1,5 +1,6 @@
 import { evaluateNhlLine } from "./model";
 import type { NhlGameAnalysis, NhlPlayerProjection, NhlSlate } from "./types";
+import historicalEvidence from "./validation-summary.json";
 
 export interface NhlAgentContext { gameId?: string; playerId?: string }
 export interface NhlAgentReply {
@@ -60,8 +61,9 @@ export class NhlAgent {
     if (/injur|confirmed|lineup|power.?play|penalty.?kill|travel|rest\b|xg\b/.test(q)) {
       return reply(prefix + "Verified injuries, starters, lineup roles, special teams, rest effects and shot-quality xG are unavailable in this model. A recent appearance does not confirm participation.", next);
     }
-    if (/why|factor|explain|favor/.test(q)) return reply(prefix + `Team scoring combines shrunk goals scored and opponent goals conceded, with ${p.assumptions.teamPriorGames} prior-equivalent games at ${p.assumptions.teamGoalsPrior} goals. Home multiplier: ${p.assumptions.homeAdvantage}. The tie-break winner share follows regulation scoring-rate share. These are disclosed assumptions, not validated causal effects.`, next);
-    if (/accuracy|calibrat|performance|backtest/.test(q)) return reply(prefix + "No real historical evaluation has been published. Accuracy and calibration remain unestablished.", next);
+    if (/accuracy|calibrat|performance|backtest/.test(q) && historicalEvidence.modelVersion !== p.modelVersion) return reply(prefix + "No historical report is available for this model version.", next);
+    if (/why|factor|explain|favor/.test(q) && !/accuracy|calibrat|performance|backtest/.test(q)) return reply(prefix + `Team scoring combines shrunk goals scored and opponent goals conceded, with ${p.assumptions.teamPriorGames} prior-equivalent games at ${p.assumptions.teamGoalsPrior} goals. Home multiplier: ${p.assumptions.homeAdvantage}. The tie-break winner share follows regulation scoring-rate share. These are disclosed assumptions, not validated causal effects.`, next);
+    if (/accuracy|calibrat|performance|backtest/.test(q)) return reply(prefix + historicalEvidence.reports.map(r => `${r.season}: ${r.games} real games replayed retrospectively; win log loss ${r.winLogLoss?.toFixed(4)} versus ${r.benchmarkLogLoss.toFixed(4)} benchmark; Brier ${r.winBrier?.toFixed(4)}; total-goal MAE ${r.totalMae?.toFixed(2)}.`).join(" ") + " These are retrospective reconstructions, not archived pregame forecasts. Prospective calibration remains unestablished; no model was promoted.", next);
     if (player) {
       const stat = /save/.test(q) ? "saves" : /shot/.test(q) ? "shots_on_goal" : /assist/.test(q) ? "assists" : /point/.test(q) ? "points" : /goal/.test(q) ? "goals" : undefined;
       const market = player.markets.find(m => m.stat === stat);

@@ -63,7 +63,8 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await dialog.getByRole('button', { name: 'Reset scenario' }).click();
     await expect(dialog.getByRole('heading', { name: 'Baseline comparison' })).toBeVisible();
     await dialog.getByRole('tab', { name: 'Model insights', exact: true }).click();
-    await expect(dialog.getByText(/Historical performance has not been established/)).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Historical validation results' })).toBeVisible();
+    await expect(dialog.getByText(/Real NHL results, replayed retrospectively/)).toBeVisible();
     await dialog.getByLabel('NHL question', { exact: true }).fill('Project NYR Sample center');
     await dialog.getByRole('button', { name: 'Ask NHL', exact: true }).click();
     await expect(dialog.getByText(/expected ice time .* prior appearances/)).toBeVisible();

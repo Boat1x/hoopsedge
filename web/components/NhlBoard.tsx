@@ -109,7 +109,7 @@ export default function NhlBoard({ slate }: { slate: NhlSlate }) {
         <span>{demo ? "Demo snapshot" : "Generated"} <time dateTime={slate.generatedAt}>{easternTime(slate.generatedAt, true)}</time></span>
       </div>
       {demo && <div className={`${styles.notice} ${styles.demoNotice}`} role="status"><strong>Demo data</strong><p>These illustrative matchups and histories demonstrate the NHL model. They are not live NHL projections.</p></div>}
-      <p className={styles.notice}>These estimates come from an initial statistical baseline. NHL calibration and predictive performance have not been established. Starting goalies and lineups are unconfirmed.</p>
+      <p className={styles.notice}>These estimates come from an initial statistical baseline. Real retrospective results are available in Model insights; prospective calibration remains unestablished. Starting goalies and lineups are unconfirmed.</p>
       {slate.warnings.length > 0 && <div className={styles.notice} role="status"><ul className={styles.warnings}>{slate.warnings.map((warning, i) => <li key={`${i}-${warning}`}>{warning}</li>)}</ul></div>}
     </header>
 

@@ -2,6 +2,8 @@
 
 Status: architecture contract only. The existing `nhl-poisson-baseline-v1` remains the sole executable predictor until each stage passes its release gate. No synthetic input may be presented as a live forecast.
 
+Implementation update: the NHL baseline now has paced persistent retrieval, a completed-game archive, and a real retrospective replay/evaluation path. See [NHL validation](NHL_VALIDATION.md) for measured results and scope. This is not completion of the joint simulator or the prospective promotion gates below.
+
 ## Non-negotiable thesis
 
 Forecast a **joint distribution of NHL game events and player outcomes** conditional on information available at prediction time, not unrelated point estimates. Each prediction must answer: what is expected; which inputs drive it; how uncertain is it; which scenarios change it; and how well did this model perform prospectively. Model sophistication is not evidence of predictive skill.

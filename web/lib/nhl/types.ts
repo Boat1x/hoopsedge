@@ -36,6 +36,7 @@ export interface NhlHistoryGame {
   homeShots: number; awayShots: number;
   skaters: NhlSkaterGame[];
   goalies: NhlGoalieGame[];
+  qualityWarnings?: string[];
 }
 
 export interface NhlRosterPlayer {

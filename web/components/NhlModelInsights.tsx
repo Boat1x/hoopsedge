@@ -1,10 +1,12 @@
 import type { NhlProjection } from "@/lib/nhl/types";
 import styles from "./NhlBoard.module.css";
+import { NhlHistoricalPerformance } from "./NhlHistoricalPerformance";
 
 export function NhlModelInsights({ projection }: { projection: NhlProjection }) {
   return <>
     <h3>Model insights</h3>
-    <p className={styles.notice}>Historical performance has not been established. No accuracy percentage or calibration claim is available. Scenario results are experimental and do not replace this baseline.</p>
+    <p className={styles.notice}>Retrospective validation results are available below. Prospective calibration remains unestablished. Scenario results are experimental and do not replace this baseline.</p>
+    <NhlHistoricalPerformance modelVersion={projection.modelVersion} />
     <dl className={styles.metaGrid}>
       <div><dt>Model version</dt><dd>{projection.modelVersion}</dd></div>
       <div><dt>Prediction cutoff</dt><dd><time dateTime={projection.asOf}>{projection.asOf}</time></dd></div>

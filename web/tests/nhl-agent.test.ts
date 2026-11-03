@@ -23,6 +23,7 @@ describe("NHL snapshot agent", () => {
       expect((await agent.explainAnalysis(question, { gameId: game.game.id })).reply).toContain("unavailable");
     }
     expect((await agent.explainAnalysis("What is your accuracy?", { gameId: game.game.id })).reply).toContain("unestablished");
+    expect((await agent.explainAnalysis("What is your accuracy?", { gameId: game.game.id })).reply).toContain("real games replayed retrospectively");
     expect((await agent.explainAnalysis("How many shots for missing player?", { gameId: game.game.id })).reply).toContain("Name a player");
     expect((await agent.explainAnalysis("Tell me a joke", { gameId: game.game.id })).reply).toContain("not supported");
     expect((await agent.explainAnalysis("Compare Rangers and Bruins")).reply).toContain("multiple games");
@@ -33,5 +34,13 @@ describe("NHL snapshot agent", () => {
     const response = await live.explainAnalysis("Analyze game", { gameId: game.game.id });
     expect(response.reply).toContain("closed");
     expect(response.reply).not.toContain("Demo");
+  });
+  it("answers performance explanations from the matching report only", async () => {
+    const response = await agent.explainAnalysis("Explain model performance", { gameId: game.game.id });
+    expect(response.reply).toContain("real games replayed retrospectively");
+    const changed = structuredClone(slate);
+    changed.games[0].projection!.modelVersion = "unvalidated-new-version";
+    const other = new NhlAgent(async () => changed);
+    expect((await other.explainAnalysis("Explain model performance", { gameId: game.game.id })).reply).toContain("No historical report is available for this model version");
   });
 });

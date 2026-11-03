@@ -2,6 +2,8 @@
 
 This increment builds on draft PRs #15 and #17. Scope is NHL only: no NBA model, basketball interface, shared chat, authentication, database migration or deployment changes. The executable production forecast remains `nhl-poisson-baseline-v1`. Nothing here establishes improved predictive performance.
 
+The subsequent rate-limit fix and completed real retrospective validation are documented in [NHL validation](NHL_VALIDATION.md). They supersede the initial live-feed and historical-data blockers recorded below. Prospective validation and model promotion remain separate gates.
+
 ## Implemented
 
 The existing NHL modal now has Matchup, Players, Goalies, Scenarios and Model insights sections. Matchup adds shrunk goals/shots inputs and likely regulation scores. Player, goalie and total explorers show discrete central 80% outcome ranges and accessible probability meters. These describe the assumed outcome distribution, not parameter confidence intervals; numerical tails remain in all calculations.
@@ -43,7 +45,7 @@ node scripts/evaluate-nhl.mjs tests/fixtures/nhl-evaluation.synthetic.json test-
 node scripts/evaluate-nhl.mjs /path/to/real-archived-forecasts.json /path/to/report.json
 ```
 
-The first command is a deliberately synthetic scoring smoke test, not NHL performance evidence. Its input hash is a placeholder. The CLI adds the SHA-256 of the exact input file and produces deterministic report bytes. No real historical report is available; the interface displays that limitation. Forward rolling training, proper historical feature snapshots, multi-season validation, starter mixtures, separate fitted OT/SO models, learned special-team/rest effects, and full joint simulation remain unimplemented.
+The first command is a deliberately synthetic scoring smoke test, not NHL performance evidence. Its input hash is a placeholder. The CLI adds the SHA-256 of the exact input file and produces deterministic report bytes. A separate retrospective replay now produces real historical reports and displays them in Model insights; see [NHL validation](NHL_VALIDATION.md). It does not manufacture past archive timestamps for this strict snapshot evaluator. Forward rolling training, original historical feature snapshots, starter mixtures, separate fitted OT/SO models, learned special-team/rest effects, and full joint simulation remain unimplemented.
 
 ## Validation and deployment
 
