@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 24" width="440" height="240">
+  <title>Slide mark (for dark backgrounds)</title>
+  <rect x="2" y="9" width="40" height="6" rx="3" fill="#2c3342"/>
+  <rect x="2" y="9" width="28" height="6" rx="3" fill="#4c8dff"/>
+  <circle cx="30" cy="12" r="8.5" fill="#4c8dff" stroke="#0b0d12" stroke-width="2.5"/>
+</svg>

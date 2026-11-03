@@ -2,7 +2,7 @@ import { MaterialStatus } from "@/components/MaterialStatus";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NoGroup } from "@/components/NoGroup";
-import { Availability, GameFacts, ModelRun, ProjectedScore, RecommendationStatus } from "@/components/AnalysisOverview";
+import { Availability, GameFacts, ModelRun, ProjectedScore, RecommendationStatus, WinSlider } from "@/components/AnalysisOverview";
 import { GameStatus } from "@/components/GameStatus";
 import Workbench from "@/components/Workbench";
 import styles from "@/components/Analysis.module.css";
@@ -32,16 +32,16 @@ export default async function GamePage({ params, searchParams }: Route) {
   const initial = Number.isInteger(addId) ? picks.filter(p => p.id === addId).map(p => legFromPick(p, { home: game.home_abbr, away: game.away_abbr })) : [];
   const notes = (slate.injury_notes ?? []).filter(n => n.game_id === id);
   return <div className="game-page">
-    <Link href="/" className="back">Today's analysis</Link>
+    <Link href="/" className="back">Today&rsquo;s board</Link>
     <header className={styles.intro}>
-      <span className={styles.eyebrow}>Game analysis</span>
+      <span className={styles.eyebrow}>NBA · Game analysis</span>
       <h1>{game.away_abbr} at {game.home_abbr}</h1>
       <div className={styles.status}><span>{game.away_name} at {game.home_name}</span><time dateTime={game.start_utc ?? undefined}>{tipTime(game.start_utc)} ET</time><GameStatus start={game.start_utc} now={Date.now()}/></div>
       <ModelRun slate={slate}/>
     </header>
     <section className={styles.overview} aria-labelledby="overview-heading">
       <h2 id="overview-heading">Game overview</h2>
-      <ProjectedScore game={game}/><GameFacts game={game}/>
+      <ProjectedScore game={game}/><WinSlider game={game}/><GameFacts game={game} projected={false}/>
       <p className={styles.takeaway}>{gameTakeaway(game)} These are pregame model estimates, not a live score or validated recommendation.</p>
       <Availability notes={notes} compact/>
       {notes.length > 0 && <details><summary>All recorded availability notes ({notes.length})</summary><Availability notes={notes}/></details>}

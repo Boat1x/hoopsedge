@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITEMS = [
+const ITEMS: { href: string; label: string; wide?: string; icon: () => React.JSX.Element }[] = [
   { href: "/", label: "Board", icon: BoardIcon },
   { href: "/picks", label: "Picks", icon: PicksIcon },
-  { href: "/ask", label: "Ask", icon: AskIcon },
+  { href: "/ask", label: "Ask", wide: "Ask Slide", icon: AskIcon },
   { href: "/bets", label: "Bets", icon: BetsIcon },
   { href: "/you", label: "You", icon: YouIcon },
 ];
@@ -21,7 +21,7 @@ export function TopNav() {
     <nav className="nav" aria-label="Main">
       {ITEMS.map((it) => (
         <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined}>
-          {it.label}
+          {it.wide ?? it.label}
         </Link>
       ))}
     </nav>

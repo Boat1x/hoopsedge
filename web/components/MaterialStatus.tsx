@@ -11,9 +11,10 @@ export function MaterialStatus({ check, serverNow, compact = false }: { check?: 
     const timer = setInterval(() => setNow(Date.now() + offset), 10_000);
     return () => clearInterval(timer);
   }, [serverNow]);
-  return <div className={styles.notice} aria-label="Input compatibility">
+  const ok = materialVerified(check, now);
+  return <div className={`${styles.notice}${compact ? ` ${styles.compact}` : ""}${ok ? ` ${styles.ok}` : ""}`} aria-label="Input compatibility">
     <strong>{materialReason(check, now)}.</strong>
-    {!materialVerified(check, now) && <span> Recorded model analysis remains visible.</span>}
+    {!ok && !compact && <span> Recorded model analysis remains visible.</span>}
     {!compact && <><p>{check?.checked_at ? `Source check received: ${quoteTime(check.checked_at)}.` : "No current verified source check."}</p>
       <p>Confirmed lineups, structured minutes restrictions and live transactions are not supplied to this model. Projected rosters use recorded box-score history.</p></>}
   </div>;

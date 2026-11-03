@@ -3,7 +3,7 @@ import { NoGroup } from "@/components/NoGroup";
 import { getLatestSlate, requireViewer } from "@/lib/data";
 import { slateDay } from "@/lib/format";
 
-export const metadata = { title: "Ask" };
+export const metadata = { title: "Ask Slide" };
 
 export default async function AskPage() {
   const viewer = await requireViewer();
@@ -20,10 +20,10 @@ export default async function AskPage() {
   return (
     <>
       <div className="page-head">
-        <h1>Ask</h1>
+        <h1>Ask Slide</h1>
         <p className="sub">
-          {slateDay(slate.slate_date)}. Search current markets or ask about a ticket. Probabilities are model estimates;
-          executable payouts require a verified sportsbook quote for the whole ticket.
+          {slateDay(slate.slate_date)}. Build a parlay or ask about a ticket. Probabilities are model estimates;
+          a payout is only shown as executable with a verified sportsbook quote for the whole ticket.
         </p>
       </div>
       <Ask chatEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
