@@ -106,6 +106,7 @@ class OddsAPI:
         self.quota = Quota()
         self.client = httpx.Client(timeout=30)
         self._events: list[dict] | None = None
+        self.last_received_at: str | None = None
 
     def _get(self, path: str, params: dict, cache_key: str | None = None, ttl: int | None = None) -> object:
         ttl = self.ttl if ttl is None else ttl
@@ -137,9 +138,10 @@ class OddsAPI:
         if r.status_code != 200:
             raise RuntimeError(f"The Odds API request failed (HTTP {r.status_code}); no retry") from None
         data = r.json()
+        self.last_received_at = pd.Timestamp.now(tz="UTC").isoformat()
         if self.archive:
             self.archive.mkdir(parents=True, exist_ok=True)
-            record = {"source": "the-odds-api", "requested_at": requested_at, "received_at": pd.Timestamp.now(tz="UTC").isoformat(),
+            record = {"source": "the-odds-api", "requested_at": requested_at, "received_at": self.last_received_at,
                       "path": path, "params": params, "quota": self.quota.__dict__, "response": data}
             blob = json.dumps(record, allow_nan=False).encode()
             (self.archive / (hashlib.sha256(blob).hexdigest() + ".json")).write_bytes(blob)

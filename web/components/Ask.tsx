@@ -128,7 +128,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
       setOut({
         parlays: j.parlays ?? [],
         near_misses: j.near_misses ?? [],
-        candidates: verified ? [] : j.candidates ?? [],
+        candidates: j.candidates ?? [],
         note: j.note ?? "",
         targetSummary: j.target ? targetSummary(j.target) : null,
         mode: sameGame,
@@ -199,7 +199,7 @@ function Builder({ onLoad, canLoad }: { onLoad: (legs: SlipLeg[]) => void; canLo
           )}
           {out.candidates.length > 0 && (
             <>
-              <h3 className="built-sub">Model-estimated candidates</h3>
+              <h3 className="built-sub">Research candidates · payout unverified</h3>
               <p className="hint">
                 All-win probabilities and fair odds come from the model. They do not establish a sportsbook payout or a validated recommendation. Pushes and voids require explicit settlement rules.
               </p>
@@ -280,7 +280,7 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
       </div>
       {canLoad && (
         <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
-          Analyze candidate
+          Explore in slip
         </button>
       )}
     </article>

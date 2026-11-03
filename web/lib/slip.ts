@@ -97,27 +97,31 @@ export interface SlipPrice {
   pPay: number;
   /** the model alone, no market */
   pModel: number;
-  /** product of the leg prices when every leg is priced at the same book and the legs are
-   * from different games: what that book pays for the parlay. Null otherwise. */
+  /** No product of single-leg prices establishes a complete-ticket quote. */
   bookParlay: number | null;
   sameGameGroups: number;
   fairDecimal: number | null;
   settlementKnown: boolean;
   dependenceBounds: [number, number];
+  /** Per-leg executable comparison eligibility, independent of model exploration. */
+  quoteEligible: boolean[];
+  quoteWarnings: string[];
 }
 
 /**
  * Price a slip with legs from any number of games. Legs in the same game come
  * off that game's simulated games together, so their correlation is kept;
- * different games are independent, so their chances multiply.
+ * different games use an explicitly limited conditional-independence estimate.
  */
 export function priceSlip(
   legs: SlipLeg[],
   packs: Map<string, SimPack>,
   picks: Map<string, Pick[]>,
   weights: Record<string, number> | null | undefined,
-  options: { modelOnly?: boolean } = {},
+  options: { modelOnly?: boolean; now?: number } | number = {},
 ): SlipPrice {
+  const now = typeof options === "number" ? options : options.now ?? Date.now();
+  const modelOnly = typeof options === "object" && options.modelOnly === true;
   if (legs.some((l) => l.market === "spread")) throw new Error("The app does not price spreads.");
   if (!legs.length) throw new Error("An empty ticket cannot be priced.");
   if (legs.some((l, i) => legs.slice(0, i).some((p) => conflicts(p, l)))) throw new Error("Conflicting or duplicate legs cannot be priced together.");
@@ -129,6 +133,8 @@ export function priceSlip(
   const legFair = new Array<number>(legs.length).fill(NaN);
   const legModel = new Array<number>(legs.length).fill(NaN);
   const legPush = new Array<number>(legs.length).fill(0);
+  const quoteEligible = new Array<boolean>(legs.length).fill(false);
+  const quoteWarnings: string[] = [];
   let pHit = 1;
   let pNoLoss = 1;
   let pModel = 1;
@@ -138,18 +144,20 @@ export function priceSlip(
     const pack = packs.get(gid);
     if (!pack) throw new Error("Still loading the simulations for one of the games.");
     const gl = idx.map((i) => legs[i]);
-    const hints: MarketHint[] = gl.map((l) => {
+    const hints: MarketHint[] = gl.map((l, k) => {
       const pick = matchPick(picks.get(gid), l);
-      if (options.modelOnly) return { slateFair: null, price: null };
-      if (l.book && !pick) throw new Error("The selected venue no longer has this exact quote. Confirm a new price.");
-      if (pick?.source_run && pick.source_run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
-      if ((pick?.extra || pick?.source_run) && !freshQuote(pick.quoted_at)) throw new Error("A source quote is stale or has no timestamp. Refresh prices before pricing this ticket.");
+      const run = pick?.prediction_run_id ?? pick?.source_run;
+      if (run && run !== pack.run) throw new Error("Prices and simulations come from different model runs. Refresh the ticket.");
+      if (pick?.estimate_status && pick.estimate_status !== "compatible") throw new Error("Material model inputs changed or could not be verified. Recompute this game's predictions before analysis.");
       const own = parseOdds(l.priceText);
-      if (l.book && pick && own !== pick.price) throw new Error("The selected venue's price moved. Refresh before comparing this ticket.");
-      return { slateFair: pick && (own == null || own === pick.price) ? pick.p_fair : null, price: own };
+      const eligible = !!l.book && !!pick && own === pick.price && freshQuote(pick.quoted_at, now);
+      quoteEligible[idx[k]] = eligible;
+      if (!eligible) quoteWarnings.push(`${l.player ?? l.game_id}: ${!pick ? "no exact market quote" : !freshQuote(pick.quoted_at, now) ? "quote stale or timestamp unavailable" : "price unverified or moved"}. Model analysis only; no executable EV.`);
+      // Old/missing/typed prices never influence a probability or executable EV.
+      return { slateFair: eligible && !modelOnly ? pick.p_fair : null, price: eligible && !modelOnly ? own : null };
     });
     const decs = gl.map((l) => {
-      const a = options.modelOnly ? null : parseOdds(l.priceText);
+      const a = !modelOnly && quoteEligible[legs.indexOf(l)] ? parseOdds(l.priceText) : null;
       return a == null ? null : americanToDecimal(a);
     });
     const v = priceParlay(pack, gl, hints, weights, decs);
@@ -188,6 +196,7 @@ export function priceSlip(
     pModel,
     bookParlay: null, // Single-leg quotes never establish an executable ticket quote.
     fairDecimal, settlementKnown, dependenceBounds,
+    quoteEligible, quoteWarnings,
     sameGameGroups,
   };
 }

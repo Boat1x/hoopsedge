@@ -10,6 +10,9 @@ import { american, money, pct, signedPct, slateDay, tipTime } from "@/lib/format
 import { legLabel, type Leg } from "@/lib/legs";
 import { STAKE_CAPS } from "@/lib/odds";
 import type { Game, Pick } from "@/lib/types";
+import { ANALYSIS_STATUS, recommendationsEnabled } from "@/lib/analysis";
+import { ResearchCandidates } from "@/components/ResearchCandidates";
+import { RefreshQuotes } from "@/components/RefreshQuotes";
 
 export const metadata = { title: "Picks" };
 
@@ -45,15 +48,15 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
   const SHOWN = 150;
-  const [allStraight, allShown, gamesList, allParlays] = await Promise.all([
+  const gamesList = await getGames(slate.slate_date);
+  const open = openGameIds(gamesList);
+  const [allStraight, allShown, allParlays] = await Promise.all([
     getStraightPicks(slate.slate_date),
-    getTopPicks(slate.slate_date, filter.markets, SHOWN),
-    getGames(slate.slate_date),
+    getTopPicks(slate.slate_date, filter.markets, SHOWN, [...open]),
     getParlays(slate.slate_date),
   ]);
   const games = new Map(gamesList.map((g) => [g.game_id, g]));
   // the model prices games before tip only: a started game's picks come off
-  const open = openGameIds(gamesList);
   const straight = allStraight.filter((p) => open.has(p.game_id));
   const shown = allShown.filter((p) => open.has(p.game_id));
   const parlays = allParlays.filter((x) => x.legs.every((l) => open.has(l.game_id)));
@@ -65,7 +68,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="page-head">
-        <h1>Picks</h1>
+        <h1>Research &amp; picks</h1>
         <p className="sub">
           {slateDay(slate.slate_date)}. Recommendations require a fresh executable price and validated evidence of positive expected value.
           {nStarted > 0 &&
@@ -73,7 +76,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         </p>
       </div>
 
-      {straight.length === 0 ? (
+      {!recommendationsEnabled(slate) ? <div className="analysis-banner"><strong>{ANALYSIS_STATUS}</strong><p>Browse estimates below or add candidate legs to the slip. Validation is a separate requirement; this status does not mean every market was tested and found unprofitable. No stakes are suggested.</p><RefreshQuotes /></div> : straight.length === 0 ? (
         <div className="empty">
           <strong>No qualifying bets</strong>
           <p>
@@ -183,10 +186,10 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
 
       <section className="section" aria-labelledby="all-h">
         <div className="section-head">
-          <h2 id="all-h">Every priced line</h2>
+          <h2 id="all-h">Research candidates</h2>
           <p>
             {nPriced.toLocaleString()} lines priced from {slate.meta?.odds_sources?.join(" and ") ?? "the books"}; the{" "}
-            {Math.min(SHOWN, shown.length)} highest estimated EVs are below. Every player line is on its game&rsquo;s page.
+            {Math.min(SHOWN, shown.length)} pregame market sides are below, ordered by snapshot estimated EV. This is an exploration order, not a recommendation. Every player line is on its game&rsquo;s page.
           </p>
         </div>
         <nav className="chip-row" aria-label="Filter by market">
@@ -202,52 +205,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
             {filter.key === "player" && " DraftKings posts props on game days; fair prop lines are on each game page meanwhile."}
           </p>
         ) : (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Bet</th>
-                  <th className="hide-sm">Game</th>
-                  <th className="hide-sm">Book</th>
-                  <th className="num">Price</th>
-                  <th className="num hide-sm">Model</th>
-                  <th className="num hide-sm">Market</th>
-                  <th className="num">Blended</th>
-                  <th className="num">EV</th>
-                  <th className="num"><span className="visually-hidden">Add to slip</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((p) => (
-                  <HideIfStarted key={p.id} gameId={p.game_id}>
-                  <tr className={p.ev < 0 ? "muted" : undefined}>
-                    <td>
-                      <div className="who">
-                        <span>{label(p)}</span>
-                        <span className="team only-sm">
-                          {teamsOf(games, p.game_id).label}, {p.book}
-                        </span>
-                        <span className="hint">{p.quoted_at ? `Quoted ${tipTime(p.quoted_at)} ET` : "Quote time unavailable"}</span>
-                      </div>
-                    </td>
-                    <td className="hide-sm">
-                      <Link href={`/game/${p.game_id}?d=${p.slate_date}`}>{teamsOf(games, p.game_id).label}</Link>
-                    </td>
-                    <td className="hide-sm">{p.book}</td>
-                    <td className="num">{american(p.price)}</td>
-                    <td className="num hide-sm">{pct(p.p_model, 1)}</td>
-                    <td className="num hide-sm">{pct(p.p_market, 1)}</td>
-                    <td className="num">{pct(p.p_fair, 1)}</td>
-                    <td className={`num ${p.ev > 0 ? "pos" : "neg"}`}>{signedPct(p.ev)}</td>
-                    <td className="num">
-                      <AddPick pick={p} teams={teamPair(games, p.game_id)} />
-                    </td>
-                  </tr>
-                  </HideIfStarted>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResearchCandidates picks={shown} games={gamesList} serverNow={Date.now()} />
         )}
         <p className="note">
           Model is the simulator alone. Market uses paired prices with the vig removed. Blended combines them

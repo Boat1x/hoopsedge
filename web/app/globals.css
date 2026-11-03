@@ -1686,3 +1686,9 @@ main.with-slip {
   .app-content > main { padding-top: 20px; padding-bottom: max(var(--slip-clearance, 0px), calc(var(--tabbar-h) + 116px + env(safe-area-inset-bottom, 0px))); }
 
 }
+
+.analysis-banner { border-left: 3px solid var(--edge); background: var(--edge-wash); padding: 1rem; display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+.analysis-banner p { color: var(--ink-2); font-size: .875rem; }
+.refresh-quotes { display: grid; gap: .5rem; justify-items: start; margin: 1rem 0; }
+.refresh-quotes p { max-width: 60ch; }
+.quote-meta { display: block; color: var(--ink-2); font-size: .75rem; margin-top: .25rem; }

@@ -5,6 +5,7 @@ import { MarketComparison } from "@/components/MarketComparison";
 import { bestOffer, eligibleOffer, pickAtOffer, quoteStatus, quoteTime, type Offer } from "@/lib/market";
 import { legFromPick, matchPick, refreshLegQuote } from "@/lib/slip";
 import type { Pick, Projection } from "@/lib/types";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 const now = Date.parse("2026-11-02T22:05:00Z");
@@ -77,7 +78,7 @@ describe("MarketComparison", () => {
   it("keeps probability definitions, EV basis and sampling limitations visible", () => {
     mount();
     expect(screen.getByText("Raw model probability")).toBeTruthy();
-    expect(screen.getByText("Market-blended probability")).toBeTruthy();
+    expect(screen.getByText("Snapshot market-blended probability")).toBeTruthy();
     expect(screen.getByText(/not overall model confidence/)).toBeTruthy();
     expect(screen.getByText(/market-blended probability × offered decimal odds/)).toBeTruthy();
   });
@@ -94,13 +95,17 @@ describe("MarketComparison", () => {
     const { onAdd } = mount();
     fireEvent.click(screen.getByRole("button", { name: /Add to slip:.*at FanDuel/ }));
     expect(onAdd).toHaveBeenCalledWith(pickAtOffer(pick, other));
-    expect(screen.getByText(/FanDuel quote added to slip. No wager placed/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: /at Old book/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/FanDuel candidate added for analysis.*No wager placed/)).toBeTruthy();
+    const staleButton = screen.getByRole("button", { name: /Analyze line:.*at Old book/ }) as HTMLButtonElement;
+    expect(staleButton.disabled).toBe(false);
+    fireEvent.click(staleButton);
+    expect(screen.getByText(/Stale quote excluded from EV/)).toBeTruthy();
+    expect(staleButton.closest("tr")?.textContent).toContain("Unavailable");
   });
   it("keeps closed games blocked and hides their best-price headline", () => {
     const { container } = mount([pick], now, true);
     expect(container.querySelector("summary")?.textContent).toContain("Pricing closed");
-    for (const button of screen.getAllByRole("button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+    for (const button of container.querySelectorAll("table button")) expect((button as HTMLButtonElement).disabled).toBe(true);
   });
   it.each([["points", "pts"], ["rebounds", "reb"], ["assists", "ast"]])("finds %s without needing an abbreviation", (word, stat) => {
     mount([{ ...pick, stat }]);

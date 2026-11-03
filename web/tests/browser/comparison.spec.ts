@@ -4,13 +4,6 @@ import { resolve } from "node:path";
 const URL = "http://127.0.0.1:3100/game/401909910?d=2026-11-02";
 const NOW = "2026-11-02T22:05:00Z";
 const RUN = "2026-11-02T22:00:00Z";
-async function freezeFixtureClock(page: Page) {
-  // install() starts a running clock. Leave headroom for slow CI IPC before
-  // pauseAt(); asking it to pause at the install time can already be in the past.
-  // No application page has loaded yet, so advancing this blank page is harmless.
-  await page.clock.install({ time: new Date(Date.parse(NOW) - 60 * 60_000) });
-  await page.clock.pauseAt(new Date(NOW));
-}
 const test = base.extend({
   context: async ({ viewport, colorScheme }, use) => {
     const extension = resolve("tests/browser/zoom-extension");
@@ -81,7 +74,11 @@ async function nativeZoom(page: Page, zoom: number, width: number) {
     return api.tabs.getZoom(tab.id);
   }, zoom);
   expect(factor).toBe(zoom);
-  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(Math.round(width / zoom));
+  // Hosted Windows can take >8 seconds to deliver the resize after native zoom.
+  // Still require the exact CSS viewport before any layout or pixel assertions.
+  await expect.poll(() => page.evaluate(() => innerWidth), {
+    timeout: process.env.CI ? 30_000 : 8_000,
+  }).toBe(Math.round(width / zoom));
 }
 
 for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["light", "dark"] as const) {
@@ -91,7 +88,10 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
-      await freezeFixtureClock(page);
+      // Installation takes measurable time on hosted runners. Start earlier so
+      // pauseAt never attempts to move an already-running clock into the past.
+      await page.clock.install({ time: new Date(Date.parse(NOW) - 3_600_000) });
+      await page.clock.pauseAt(new Date(NOW));
       // No test may contact a paid provider or production backend.
       await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
       await page.goto(URL);
@@ -119,7 +119,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await reachable(add);
       await visual(page, "offers.png");
       await add.click();
-      await expect(comparison.getByText(/DraftKings quote added to slip. No wager placed/)).toBeVisible();
+      await expect(comparison.getByText(/DraftKings candidate added for analysis.*No wager placed/)).toBeVisible();
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("hoopsedge:slip:v2")!));
       await expect.poll(async () => (await saved()).legs[0]?.book).toBe("DraftKings");
       const old = (await saved()).legs[0];
@@ -177,7 +177,11 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await reachable(page.locator('main button').last());
       await reachable(rows.nth(1).getByRole("link"));
       await visual(page, "slip-closed.png");
-      for (const index of [2, 3, 4]) await expect(rows.nth(index).getByRole("button")).toBeDisabled();
+      for (const index of [2, 3, 4]) {
+        await expect(rows.nth(index).getByRole("button")).toBeEnabled();
+        await expect(rows.nth(index).getByRole("button")).toContainText("Analyze line");
+        await expect(rows.nth(index)).toContainText("Unavailable");
+      }
       await expect(rows.nth(2)).toContainText("Stale");
       await expect(rows.nth(3)).toContainText("Time unavailable");
       await expect(rows.nth(4)).toContainText("Invalid timestamp");
@@ -204,14 +208,17 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
 }
 
 test("quote expiry and the production time gate stay active in the fixed-clock fixture", async ({ page }) => {
-  await freezeFixtureClock(page);
+  await page.clock.install({ time: new Date(Date.parse(NOW) - 3_600_000) });
+  await page.clock.pauseAt(new Date(NOW));
   await page.goto(URL);
   const first = page.locator('details').first();
   await first.locator('summary').click();
   await page.clock.fastForward(21 * 60_000);
   await expect(first.locator('summary')).toContainText('No fresh eligible offers');
-  for (const button of await first.getByRole('button').all()) await expect(button).toBeDisabled();
+  for (const button of await first.getByRole('button').all()) await expect(button).toBeEnabled();
+  await expect(first).toContainText('Analyze line');
   await page.clock.fastForward(4 * 60 * 60_000);
   await expect(first.locator('summary')).toContainText('Pricing closed');
+  for (const button of await first.getByRole('button').all()) await expect(button).toBeDisabled();
   await expect(page.getByText(/This game has started or tips off within two minutes/)).toBeVisible();
 });

@@ -9,6 +9,7 @@ import { STATS, statShort, type Leg } from "@/lib/legs";
 import type { SimPack } from "@/lib/simpack";
 import { matchPick, type SlipLeg } from "@/lib/slip";
 import type { Pick, Projection } from "@/lib/types";
+import { freshQuote } from "@/lib/market";
 
 export interface WorkbenchGame {
   game_id: string;
@@ -35,6 +36,7 @@ export default function Workbench(props: Props) {
   const slip = useMaybeSlip();
   const live = slip != null && slip.date === date;
   const tipped = live && slip.started(game.game_id);
+  const invalidated = !!slip?.invalidated?.[game.game_id];
   const seeded = useRef(false);
 
   // "Open" on the picks page lands here with that pick: put it in the slip once
@@ -50,6 +52,7 @@ export default function Workbench(props: Props) {
 
   return (
     <div className="workbench">
+      {invalidated && <p className="analysis-banner">Material model inputs changed or could not be verified. This game needs recomputation before estimates can be used.</p>}
       {!live && (
         <p className="note">This is an earlier slate, so its lines can&rsquo;t go in today&rsquo;s slip.</p>
       )}
@@ -59,7 +62,7 @@ export default function Workbench(props: Props) {
           can&rsquo;t go in the slip and its edges are hidden.
         </p>
       )}
-      <QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />
+      {!invalidated && <><QuickLines game={game} onAdd={add} inSlip={inSlip} disabled={!live || tipped} />
       <MarketComparison picks={picks} now={slip?.now ?? 0} disabled={!live || tipped}
         projections={projections} selected={slip?.legs}
         onAdd={(p) => slip?.addQuote(p, teams) ?? false} />
@@ -73,7 +76,9 @@ export default function Workbench(props: Props) {
         disabled={!live || tipped}
         tipped={tipped || !live}
         gameId={game.game_id}
+        now={slip?.now ?? 0}
       />
+      </>}
     </div>
   );
 }
@@ -191,6 +196,7 @@ function PropsTable({
   disabled,
   tipped,
   gameId,
+  now,
 }: {
   projections: Projection[];
   picks: Pick[];
@@ -202,6 +208,7 @@ function PropsTable({
   /** the game has started: its pregame edges no longer mean anything, so none are shown */
   tipped: boolean;
   gameId: string;
+  now: number;
 }) {
   const [stat, setStat] = useState("pts");
   const [showAll, setShowAll] = useState(false);
@@ -253,7 +260,7 @@ function PropsTable({
             Most minutes first
           </button>
           <button type="button" className="chip" aria-pressed={byEdge} onClick={() => setByEdge(true)}>
-            Biggest edge first
+            Snapshot EV first
           </button>
         </div>
       )}
@@ -279,7 +286,7 @@ function PropsTable({
               const at = b ? b.line : fair;
               const pOver = b ? (b.over?.p_fair ?? null) : pOverFair;
               const side = b && !tipped ? bestSide(b) : undefined;
-              const edge = side?.ev ?? null;
+              const edge = side && freshQuote(side.quoted_at, now) ? side.ev : null;
               const strong = side?.is_pick === true;
               const simulated = !pack || inPack.has(p.athlete_id);
               const leg = (selection: "over" | "under"): Leg => ({

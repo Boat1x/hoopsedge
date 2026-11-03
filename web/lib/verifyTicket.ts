@@ -1,5 +1,23 @@
 import { conflicts, type Leg } from "./legs";
 import { validTicketQuote, type TicketQuote } from "./ticketQuote";
+import { freshQuote } from "./market";
+import { matchPick, type SlipLeg } from "./slip";
+import type { Pick } from "./types";
+
+/** An individual bet needs its exact market quote, never a full-parlay quote. */
+export function verifySingleMarket(legs: Leg[], book: string, run: string | null, now: number, picks: Pick[]) {
+  if (legs.length !== 1) return null;
+  const leg: SlipLeg = { ...legs[0], book, priceText: "", pickId: null };
+  const p = matchPick(picks, leg);
+  const valid = p && p.book === book && (p.prediction_run_id ?? p.source_run) === run && !!run
+    && (!p.estimate_status || p.estimate_status === "compatible") && p.is_current !== false
+    && Number.isFinite(p.price) && Math.abs(p.price) >= 100 && freshQuote(p.quoted_at, now);
+  return valid ? {
+    execution: { status: "verified", reason: "Exact current individual-market quote matched. A full-parlay quote is not required for a single bet.",
+      price: p.price, book: p.book, quotedAt: p.quoted_at, expiresAt: new Date(Date.parse(p.quoted_at!) + 20 * 60_000).toISOString() },
+    model: { status: "unvalidated" }, recommendation: false, suggestedStake: null,
+  } : null;
+}
 
 export function validAnalysisLegs(legs: unknown): legs is Leg[] {
   if (!Array.isArray(legs) || !legs.length || legs.length > 10) return false;

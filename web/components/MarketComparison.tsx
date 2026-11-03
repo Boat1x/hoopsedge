@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RefreshQuotes } from "./RefreshQuotes";
 import { american, pct, signedPct } from "@/lib/format";
 import { sameLeg, statName, statShort, type Leg } from "@/lib/legs";
 import { bestOffer, bookHome, eligibleOffer, pickAtOffer, quoteStatus, quoteTime, safeBookLink } from "@/lib/market";
@@ -30,7 +31,8 @@ export function MarketComparison({ picks, now, disabled, onAdd, projections = []
     }).sort((a, b) => b.ev - a.ev || a.id - b.id);
   return <section className={`section ${styles.comparison}`} aria-labelledby="compare-heading">
     <h2 id="compare-heading">Compare sportsbooks</h2>
-    <p className={styles.note}>Compare the same player, market, side and line. Positive estimated EV is not a validated recommendation. Live calibration is unvalidated; no qualifying bets or recommended stakes until that evidence is available.</p>
+    <p className={styles.note}>Compare the same player, market, side and line. Positive estimated EV is not a validated recommendation. Model estimates are available; validated recommendations are not enabled. No suggested stakes.</p>
+    <RefreshQuotes />
     <label className={`field ${styles.search}`}>Find a player or market
       <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} placeholder="Player, team, points, rebounds, assists…" aria-describedby="comparison-count" />
     </label>
@@ -58,8 +60,8 @@ export function MarketComparison({ picks, now, disabled, onAdd, projections = []
             <h3>Model estimates</h3>
             <dl className={styles.metrics}>
               <div><dt>Raw model probability</dt><dd>{pct(p.p_model, 1)}</dd></div>
-              <div><dt>Market-blended probability</dt><dd>{pct(p.p_fair, 1)}</dd></div>
-              <div><dt>Model-estimated fair odds</dt><dd>{american(p.fair_price)}</dd></div>
+              <div><dt>Snapshot market-blended probability</dt><dd>{pct(p.p_fair, 1)}</dd></div>
+              <div><dt>Snapshot estimated fair odds</dt><dd>{american(p.fair_price)}</dd></div>
             </dl>
             <p className={styles.secondary}>Raw probability is conditional on no push. Fair odds use the market-blended probability and modeled push probability.</p>
             <p className={styles.secondary}>95% Monte Carlo sampling interval for the raw model probability: {interval?.length === 2 && interval.every(Number.isFinite) ? interval.map((v) => pct(v, 1)).join(" to ") : "unavailable"}. This measures simulation sampling only, not overall model confidence or model error.</p>
@@ -80,12 +82,13 @@ export function MarketComparison({ picks, now, disabled, onAdd, projections = []
                   <td role="cell" className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Offered odds</span><strong>{Number.isFinite(o.price) && Math.abs(o.price) >= 100 ? american(o.price) : "Unavailable"}</strong></td>
                   <td role="cell" className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Est. EV / $1</span>{eligible && !disabled && Number.isFinite(o.estimated_ev) ? signedPct(o.estimated_ev) : "Unavailable"}</td>
                   <td role="cell"><div className={styles.quote}>
-                    {o.quoted_at && Number.isFinite(Date.parse(o.quoted_at)) ? <time dateTime={o.quoted_at}>{quoteTime(o.quoted_at)}</time> : <span>Quote time unavailable</span>}
+                    {o.quoted_at && Number.isFinite(Date.parse(o.quoted_at)) ? <time dateTime={o.quoted_at}>Quoted {quoteTime(o.quoted_at)}</time> : <span>Quote time unavailable</span>}
+                    <span className={styles.secondary}>Fetched {quoteTime(o.fetched_at)}</span>
                     <span className={styles.secondary}>{p.extra!.source === "the-odds-api" ? "The Odds API" : p.extra!.source || "Source unavailable"}</span>
                     <span className={`${styles.freshness} ${eligible ? styles.fresh : styles.stale}`}>{eligible ? "Fresh" : status === "Fresh" ? "Invalid offer" : status}</span>
                   </div></td>
                   <td role="cell"><div className={styles.actions}>
-                    <button type="button" className="add" disabled={disabled || !eligible || chosen} aria-label={`${chosen ? "In slip" : inSlip ? "Use this book" : "Add to slip"}: ${label} at ${o.book} ${american(o.price)}`} onClick={() => setMessage(onAdd(pickAtOffer(p, o)) ? `${o.book} quote added to slip. No wager placed.` : "Quote could not be added. Check the slip limit and refresh current prices.")}>{chosen ? "In slip" : inSlip ? "Use this book" : "Add to slip"}</button>
+                    <button type="button" className="add" disabled={disabled || chosen || !Number.isFinite(o.price) || Math.abs(o.price) < 100} aria-label={`${chosen ? "In slip" : !eligible ? "Analyze line" : inSlip ? "Use this book" : "Add to slip"}: ${label} at ${o.book} ${american(o.price)}`} onClick={() => setMessage(onAdd(pickAtOffer(p, o)) ? `${o.book} candidate added for analysis. ${eligible ? "Exact quote available." : "Stale quote excluded from EV."} No wager placed.` : "Quote could not be added. Check the slip limit and refresh current prices.")}>{chosen ? "In slip" : !eligible ? "Analyze line" : inSlip ? "Use this book" : "Add to slip"}</button>
                     {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open sportsbook: ${o.book} (new tab)`}>Open sportsbook <span aria-hidden="true">↗</span></a>}
                   </div></td>
                 </tr>;

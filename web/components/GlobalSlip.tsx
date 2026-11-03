@@ -52,7 +52,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
   return (
     <div className="provenance">
       <p className={age >= 20 ? "warn" : "hint"}>
-        Book prices from {etTime(s.pricesAt)} ({ageText}).{" "}
+        Saved quote snapshot fetched {etTime(s.pricesAt)} ({ageText}). Source quote times are listed per bookmaker.{" "}
         {age >= 20
           ? "Prices move: confirm the full ticket at your sportsbook. Typed prices remain unverified."
           : "Check the price at the book before you bet."}
@@ -125,6 +125,7 @@ export default function GlobalSlip() {
 
   const priced = useMemo((): { ok: true; v: SlipPrice } | { ok: false; error: string } | null => {
     if (legs.length === 0) return null;
+    if (legs.some((l) => s.invalidated?.[l.game_id])) return { ok: false, error: "Material model inputs changed or could not be verified. Recompute the affected predictions before analysis." };
     // A started game's book prices are in-game; the simulation is pregame. Pricing closes two minutes before tip.
     const tipped = legs.find((l) => s.started(l.game_id));
     if (tipped) {
@@ -145,11 +146,11 @@ export default function GlobalSlip() {
       };
     }
     try {
-      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, { modelOnly: true }) };
+      return { ok: true, v: priceSlip(legs, s.packs, s.picks, s.weights, { modelOnly: legs.length > 1, now: s.now }) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
-  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started]);
+  }, [legs, s.packs, s.picks, s.errors, s.weights, s.started, s.now, s.invalidated]);
 
   const v = priced?.ok ? priced.v : null;
   const fair = v && v.pModel > 0 && v.pModel < 1 ? decimalToAmerican(1 / v.pModel) : NaN;

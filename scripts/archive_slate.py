@@ -9,10 +9,13 @@ import tarfile
 
 from hoopsedge.config import PATHS
 from hoopsedge.data.credit_ledger import GitHubLedger
+from hoopsedge.live.records import verify_record
 
 date = sys.argv[1]
 root = PATHS.reports / "slates" / date
 meta = json.loads((root / "slate.json").read_text())
+manifest = verify_record(root)
+meta["record_manifest"] = {"path": manifest["manifest_path"], "sha256": manifest["manifest_sha256"], "schema": "hoopsedge-forward-v1"}
 run_id = os.environ["GITHUB_RUN_ID"]
 repo = os.environ["GITHUB_REPOSITORY"]
 buffer = io.BytesIO()

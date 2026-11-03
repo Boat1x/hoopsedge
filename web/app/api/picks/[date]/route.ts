@@ -1,6 +1,7 @@
 import { secondsUntilClose } from "@/lib/board";
 import { getGames, getLatestSlate, getPicksForGames, getViewer } from "@/lib/data";
 import { DEMO } from "@/lib/env";
+import { predictionRun, quoteSnapshot } from "@/lib/analysis";
 
 // The slate's priced legs (every side the model priced, with the book's price
 // and the blended chance) for the games in a slip. RLS limits picks to members.
@@ -30,10 +31,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ date: string }>
       );
     }
     const rows = await getPicksForGames(date, ids);
-    const headers: Record<string, string> = { "cache-control": `private, max-age=${Math.min(300, open)}` };
+    if (secondsUntilClose(starts) <= 0) return Response.json({ error: "Pregame analysis closed while loading." }, { status: 409, headers: noStore });
+    if (ids.some((id) => slate?.meta?.estimates_invalidated?.[id])) return Response.json({ error: "Model inputs changed or could not be checked. Predictions need recomputation." }, { status: 409, headers: noStore });
+    const requested = new URL(req.url).searchParams.get("v");
+    if (requested && requested !== quoteSnapshot(slate)) return Response.json({ error: "A newer quote snapshot is available. Reload the page." }, { status: 409, headers: noStore });
+    const headers: Record<string, string> = { "cache-control": "private, no-store" };
     // the run these prices are from, so the slip can tell them from a newer run's
-    const run = slate?.slate_date === date ? slate.meta?.prices_at : null;
+    const run = slate?.slate_date === date ? predictionRun(slate) : null;
     if (run) headers["x-prices-at"] = run;
+    if (run) headers["x-prediction-run-id"] = run;
+    const snapshot = quoteSnapshot(slate);
+    if (snapshot) headers["x-quote-snapshot-id"] = snapshot;
     // the URL carries the run's price time, so a cached answer always belongs to that run
     return Response.json(rows, { headers });
   } catch (e) {

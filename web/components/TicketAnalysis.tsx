@@ -6,7 +6,7 @@ import { useSlip } from "./SlipProvider";
 import { american, money, pct, signedPct } from "@/lib/format";
 import { legLabel } from "@/lib/legs";
 import { decimalToAmerican, parseOdds } from "@/lib/odds";
-import type { SlipPrice } from "@/lib/slip";
+import { ticketEV, type SlipPrice } from "@/lib/slip";
 import { evaluateHypothetical, TICKET_MODES, type SettlementAssumption, type TicketMode } from "@/lib/ticketAnalysis";
 
 export function TicketModes({ value, onChange }: { value: TicketMode; onChange: (m: TicketMode) => void }) {
@@ -28,6 +28,8 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
   const identity = JSON.stringify([s.legs.map(({ game_id, market, athlete_id, stat, selection, line }) => ({ game_id, market, athlete_id, stat, selection, line })), book, s.packRun]);
   useEffect(() => { setVerification(null); setMessage(""); }, [identity]);
   const enteredPrice = parseOdds(odds);
+  const singlePrice = s.legs.length === 1 ? parseOdds(s.legs[0].priceText) : null;
+  const singleEV = singlePrice != null && price.quoteEligible[0] ? ticketEV(price, singlePrice, 1) : null;
   let hypothetical: ReturnType<typeof evaluateHypothetical> | null = null;
   let error = "";
   if (odds && stake && book) {
@@ -55,6 +57,8 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
         <div><dt>Model fair odds for the all-win event</dt><dd>{american(price.pModel > 0 && price.pModel < 1 ? decimalToAmerican(1 / price.pModel) : null)}</dd></div>
         <div><dt>Any push or void in the simulation</dt><dd>{pct(price.pAnyPush, 2)}</dd></div></dl>
       <p className="hint">These fair odds describe the all-win event, not an available payout. A ticket&rsquo;s fair value also depends on how pushes and voids settle.</p>
+      {s.legs.length === 1 && <p className="hint">Individual-market comparison: {singleEV == null ? "EV withheld; a fresh exact market quote is required." : `${s.legs[0].book} ${american(singlePrice)} · estimated EV ${signedPct(singleEV)} per $1. Unvalidated estimate, no suggested stake.`} A full-parlay quote is not required for a single bet.</p>}
+      {!!price.quoteWarnings.length && <p className="hint">{price.quoteWarnings.join(" ")}</p>}
     </>}
     {s.mode !== "explore" && <label className="field">Bookmaker<input type="text" value={book} onChange={e => setBook(e.target.value)} placeholder="Bookmaker name" maxLength={100} /></label>}
     {s.mode === "hypothetical" && <>
@@ -91,7 +95,7 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
       <p className="hint">Checks the bookmaker, every market, line and side, the source run, and quote expiry. Entered prices cannot verify execution.</p>
       <button type="button" className="btn" disabled={busy || !book.trim()} onClick={verify}>{busy ? "Checking…" : "Check verified quote"}</button>
       <p className="price-source" aria-live="polite">Execution status: {currentVerification?.status === "verified" ? "verified current quote" : "unverified"}</p>
-      <p className="hint">{currentVerification?.reason ?? "No current whole-ticket quote has been verified for this candidate."}</p>
+      <p className="hint">{currentVerification?.reason ?? (s.legs.length === 1 ? "No current exact individual-market quote has been verified." : "No current whole-ticket quote has been verified for this candidate.")}</p>
       {currentVerification?.price != null && <p>Verified full-ticket price: <b>{american(currentVerification.price)}</b></p>}
       <p className="hint">A verified price does not validate the model or authorize a recommendation.</p>
     </>}

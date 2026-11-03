@@ -74,12 +74,12 @@ describe("slip pricing", () => {
     const dk = slate("DraftKings", 150);
     const same = priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, dk, {});
     expect(same.bookParlay).toBeNull(); // one venue still does not supply a ticket quote
-    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {})).toThrow(/no longer/);
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "FanDuel")], pk, dk, {}).quoteEligible[1]).toBe(false);
     expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], null)], pk, dk, {}).bookParlay).toBeNull();
     // a price from an earlier run (the slate now says +130) is never multiplied
-    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, slate("DraftKings", 130), {})).toThrow(/moved/);
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, slate("DraftKings", 130), {}).quoteEligible).toEqual([false, false]);
     // and nothing is multiplied before the slate's prices have loaded
-    expect(() => priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {})).toThrow(/no longer/);
+    expect(priceSlip([ml(ids[0], "DraftKings"), ml(ids[1], "DraftKings")], pk, new Map(), {}).quoteEligible).toEqual([false, false]);
   });
 
   it("won't price a prop or total without its line", async () => {

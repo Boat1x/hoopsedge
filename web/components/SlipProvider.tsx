@@ -8,7 +8,6 @@ import { sameLeg, type Leg } from "@/lib/legs";
 import { parseOdds } from "@/lib/odds";
 import { decodePack, type SimPack } from "@/lib/simpack";
 import { legFromPick, matchPick, refreshLegQuote, thingKey, type SlipLeg, type Teams } from "@/lib/slip";
-import { eligibleOffer } from "@/lib/market";
 import { clockSkew, emptyRun, forRun, packFitsRun, withError, withLoaded, type RunData } from "@/lib/slipData";
 import type { BookLinks, Pick } from "@/lib/types";
 import type { TicketMode } from "@/lib/ticketAnalysis";
@@ -26,6 +25,8 @@ export interface SlipSettings {
   groups: { id: string; name: string }[];
   /** when the slate's book prices were captured (ISO); everything the slip loads is tied to it */
   pricesAt: string | null;
+  quoteSnapshotId?: string | null;
+  invalidated?: Record<string, string>;
   /** the run stamp every sim pack must carry: the slate's prices_at (null only in the demo) */
   packRun: string | null;
   /** each game's tip time (ISO); a game that has tipped can't be priced */
@@ -105,12 +106,13 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
   // Simulations, prices and errors belong to the run they were loaded for. When a newer run
   // appears (a server action re-renders the layout with a new prices_at), everything loaded
   // under the old one is dropped and reloaded, and fetches still running for it are ignored.
-  const [data, setData] = useState<RunData>(() => emptyRun(settings.pricesAt));
-  const cur = useMemo(() => forRun(data, settings.pricesAt), [data, settings.pricesAt]);
+  const snapshot = settings.quoteSnapshotId ?? settings.pricesAt;
+  const [data, setData] = useState<RunData>(() => emptyRun(snapshot));
+  const cur = useMemo(() => forRun(data, snapshot), [data, snapshot]);
   const { packs, picks, errors } = cur;
   useEffect(() => {
-    if (data.run !== settings.pricesAt) setData(emptyRun(settings.pricesAt));
-  }, [data.run, settings.pricesAt]);
+    if (data.run !== snapshot) setData(emptyRun(snapshot));
+  }, [data.run, snapshot]);
   // the slate date whose saved slip has been read back; nothing is saved before that, so a
   // first render's empty slip never overwrites the saved one (React runs effects twice in dev)
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
@@ -149,8 +151,8 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
 
   // every game in the slip needs its simulations and the slate's prices, from this run
   useEffect(() => {
-    if (data.run !== settings.pricesAt) return; // the reset above runs first
-    const at = settings.pricesAt;
+    if (data.run !== snapshot) return; // the reset above runs first
+    const at = snapshot;
     const v = encodeURIComponent(at ?? "");
     for (const gid of new Set(legs.map((l) => l.game_id))) {
       const key = `${at}|${gid}`;
@@ -170,8 +172,8 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         fetch(`/api/picks/${settings.date}?g=${gid}&v=${v}`).then(async (r) => {
           // without the slate's prices the ticket can't be valued: an error, not an empty list
           if (!r.ok) throw new Error(await loadError(r, "tonight's prices"));
-          const served = r.headers.get("x-prices-at");
-          if (served && settings.packRun && served !== settings.packRun) {
+          const served = r.headers.get("x-quote-snapshot-id");
+          if (served && snapshot && served !== snapshot) {
             throw new Error("New prices were published after this page loaded. Reload to price with them.");
           }
           return (await r.json()) as Pick[];
@@ -181,7 +183,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
         .catch((e: Error) => setData((d) => withError(d, at, gid, e.message)))
         .finally(() => inflight.current.delete(key));
     }
-  }, [legs, packs, errors, data.run, settings.date, settings.pricesAt, settings.packRun]);
+  }, [legs, packs, errors, data.run, settings.date, snapshot, settings.packRun]);
 
   // Legs follow the current run's prices. A leg added before its game's prices arrived takes
   // them; a leg whose price came from the slate takes a newer run's price and says it moved;
@@ -242,7 +244,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
     const offer = pick.extra?.offers.find((o) => o.book_key === pick.book_key && o.book === pick.book
       && o.price === pick.price && o.quoted_at === pick.quoted_at);
     const at = Date.now() + skew.current;
-    if (pick.market !== "player" || pricingClosed(settings.starts[pick.game_id], at) || !offer || !eligibleOffer(offer, at)
+    if (settings.invalidated?.[pick.game_id] || pick.estimate_status === "invalidated" || pick.market !== "player" || pricingClosed(settings.starts[pick.game_id], at) || !offer || !Number.isFinite(offer.price) || Math.abs(offer.price) < 100
       || !pick.source_run || pick.source_run !== settings.packRun) return false;
     const next = legFromPick(pick, teams);
     const key = thingKey(next);
@@ -252,7 +254,7 @@ export function SlipProvider({ settings, children }: { settings: SlipSettings; c
       return cur.length < MAX_LEGS ? [...cur, next] : cur;
     });
     return true;
-  }, [legs, settings.packRun, settings.starts]);
+  }, [legs, settings.packRun, settings.starts, settings.invalidated]);
 
   const update = useCallback((i: number, patch: Partial<SlipLeg>) => {
     setLegs((cur) =>
