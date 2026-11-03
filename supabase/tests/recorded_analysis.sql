@@ -25,6 +25,8 @@ begin
   p := jsonb_build_object('slate',jsonb_build_object('slate_date',d,'model_version','fixture','n_sims',1,'min_edge',0,
     'meta',jsonb_build_object('prediction_run_id',prediction,'quote_snapshot_id','fixture-first','prices_at',at,
       'forward_receipt',receipt,'recommendation_status','disabled_unvalidated',
+      'decision_inputs',jsonb_build_object('games',jsonb_build_array(jsonb_build_object('game_id','fixture-game','status','STATUS_SCHEDULED','start_utc',clock_timestamp()+interval '1 hour'))),
+      'material_by_game',jsonb_build_object('fixture-game',jsonb_build_object('status','verified_unchanged','valid_until',clock_timestamp()+interval '5 minutes')),
       'model_pack_hashes',jsonb_build_object('fixture-game',encode(extensions.digest(decode('AA==','base64'),'sha256'),'hex')))),
     'games',jsonb_build_array(jsonb_build_object('game_id','fixture-game','start_utc',clock_timestamp()+interval '1 hour','home_abbr','H','away_abbr','A')),
     'projections','[]'::jsonb,'picks','[]'::jsonb,'parlays','[]'::jsonb,
@@ -34,6 +36,14 @@ begin
   perform pg_temp.expect_analysis_rejected(p #- '{slate,meta,forward_receipt}','receipt required');
   perform pg_temp.expect_analysis_rejected(p-'simulation_packs','Every game requires');
   perform pg_temp.expect_analysis_rejected(jsonb_set(p,'{slate,meta,model_pack_hashes,fixture-game}','"bad"'),'differs from recorded artifact');
+  perform pg_temp.expect_analysis_rejected(jsonb_set(p,'{slate,meta,decision_inputs,games,0,status}','"STATUS_IN_PROGRESS"'),'No eligible pregame games');
+  q:=jsonb_build_object('game_id','fixture-game','market','moneyline','selection','home','line',null,'stat',null,'athlete_id',null,'price',-110,'quoted_at',at,
+    'book','Fixture','p_model',0.5,'p_market',0.5,'p_fair',0.5,'ev',0,'is_pick',false,'stake_frac',0,'label','Fixture home');
+  changed:=jsonb_set(p,'{picks}',jsonb_build_array(q));
+  perform pg_temp.expect_analysis_rejected(jsonb_set(changed,'{slate,meta,material_by_game,fixture-game,valid_until}',to_jsonb(clock_timestamp())),'verification expired');
+  perform pg_temp.expect_analysis_rejected(jsonb_set(changed,'{picks,0,quoted_at}',to_jsonb(clock_timestamp()-interval '20 minutes')),'Quote expired');
+  perform pg_temp.expect_analysis_rejected(jsonb_set(changed,'{games,0,start_utc}',to_jsonb(clock_timestamp()+interval '119 seconds')),'pre-tip cutoff');
+  perform pg_temp.expect_analysis_rejected(jsonb_set(changed,'{picks,0,quoted_at}',to_jsonb(clock_timestamp()+interval '1 second')),'Quote expired');
   result:=public.publish_recorded_analysis(p);
   if (select count(*) from public.sim_packs where slate_date=d)<>1 then raise exception 'Atomic full pack missing'; end if;
   result:=public.publish_recorded_analysis(p);

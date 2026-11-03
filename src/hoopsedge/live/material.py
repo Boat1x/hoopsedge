@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import pandas as pd
 
-from .forward import clean, digest, file_hash, read_record, utcnow
+from .forward import clean, digest, encoded, file_hash, read_record, utcnow
 
 VERSION = "material-inputs-v1"
 MAX_AGE = 300
@@ -94,16 +94,91 @@ def observation(base: dict, sources: list[dict], model_inputs: dict) -> dict:
     return {"schema": VERSION, "inputs": current, "sources": sources, "errors": errors, "optional_inputs": OPTIONAL}
 
 
-def collect(base: dict, processed: Path, *, scoreboard=None, injuries=None, clock=utcnow) -> dict:
+def collect(base: dict, processed: Path, *, scoreboard=None, injuries=None, clock=utcnow, before_request=None) -> dict:
     from ..data import espn
     date = pd.Timestamp(base["games"][0]["date"]).strftime("%Y%m%d")
-    sources = [envelope("scoreboard", scoreboard or (lambda: espn.scoreboard(date)), clock),
-               envelope("injuries", injuries or espn.injuries, clock)]
+    def guarded(request):
+        def call():
+            if before_request:
+                before_request()
+            return request()
+        return call
+    sources = [envelope("scoreboard", guarded(scoreboard or (lambda: espn.scoreboard(date))), clock),
+               envelope("injuries", guarded(injuries or espn.injuries), clock)]
     versions = {name: file_hash(processed / name) if (processed / name).is_file() else None
                 for name in base.get("model_inputs", {})}
     # Existing projected rows are reproducible only with the same processed input
     # versions. A change requires a full run; do not invent a new roster here.
     return observation(base, sources, versions)
+
+
+def checked_monitor(config: dict, now) -> dict:
+    """Permission to poll public sources is separate from paid-credit approval."""
+    import re
+    approval = config.get("monitor_approval") or {}
+    at = pd.Timestamp(now)
+    start, end, approved = [pd.to_datetime(approval.get(k), utc=True, errors="coerce")
+                            for k in ("start", "end", "approved_at")]
+    if (not re.fullmatch(r"[a-z0-9-]{1,64}", approval.get("id", "")) or
+        not all(approval.get(k) for k in ("approved_by", "reference", "source_permission_reference")) or
+        any(pd.isna(t) for t in (start, end, approved)) or approved > start or not start <= at < end):
+        raise ValueError("Material monitoring disabled: dated, scoped source-access approval required")
+    games = approval.get("game_ids", [])
+    if (not 0 < (end-start).total_seconds() <= 5400 or approval.get("interval_seconds") != 180 or
+        not 1 <= len(games) <= 2 or len(set(games)) != len(games) or any(not isinstance(g, str) or not g for g in games)):
+        raise ValueError("Monitor approval exceeds the reviewed two-game, 90-minute, three-minute pilot")
+    return approval
+
+
+def monitored_inputs(base: dict, config: dict, now) -> dict:
+    approval = checked_monitor(config, now)
+    games = [g for g in base.get("games", []) if str(g["game_id"]) in approval["game_ids"]]
+    if {str(g["game_id"]) for g in games} != set(approval["game_ids"]):
+        raise ValueError("Approved monitoring games are missing from this prediction record")
+    return {**base, "games": games}
+
+
+def collect_shared(base: dict, processed: Path, config: dict, ledger, *, clock=utcnow, collector=collect) -> dict:
+    """Reuse the existing immutable archive as a bounded source cache/claim store.
+
+    A unique create-only claim precedes both source calls. Competing workers or
+    an ambiguous crash cannot retry that batch. Original receipts survive cache
+    hits. No scheduler, new ledger, paid client, or automatic retry is introduced.
+    """
+    from uuid import uuid4
+    from .slate import pregame_games
+    at = pd.Timestamp(clock())
+    approval = checked_monitor(config, at)
+    scoped = monitored_inputs(base, config, at)
+    games = pregame_games(pd.DataFrame(scoped["games"]), at)
+    if games.empty or not (pd.to_datetime(games["start_utc"], utc=True) <= at+pd.Timedelta(minutes=90)).any():
+        raise ValueError("No approved pregame game is in the monitoring window; no source requests")
+    prefix = f"material-monitor/{approval['id']}"
+    ledger.archive(f"{prefix}/approval.json", encoded(approval))
+    slot = int((at-pd.Timestamp(approval["start"])).total_seconds() // 180)
+    key = f"{prefix}/{slot:02d}"
+    cached = ledger.cached(key+".json")
+    if cached is None:
+        previous = ledger.cached(f"{prefix}/{slot-1:02d}.claim.json") if slot else None
+        if previous and (at-pd.Timestamp(json.loads(previous)["requested_at"])).total_seconds() < 180:
+            cached = ledger.cached(f"{prefix}/{slot-1:02d}.json")
+            if cached is None:
+                raise ValueError("Previous source batch has an uncertain disposition; no retry")
+        if cached is None:
+            # Different tokens make a losing concurrent create fail, even when
+            # the request clocks match. The claim is never deleted on failure.
+            ledger.archive(key+".claim.json", encoded({"token": uuid4().hex, "requested_at": at.isoformat()}))
+            def guard():
+                current_at = pd.Timestamp(clock())
+                checked_monitor(config, current_at)
+                if pregame_games(pd.DataFrame(scoped["games"]), current_at).empty:
+                    raise ValueError("Approved games crossed the pre-tip cutoff; no source request")
+            current = collector(scoped, processed, clock=clock, before_request=guard)
+            cached = encoded(current["sources"])
+            ledger.archive(key+".json", cached)
+    versions = {name: file_hash(processed/name) if (processed/name).is_file() else None
+                for name in scoped.get("model_inputs", {})}
+    return observation(scoped, json.loads(cached), versions)
 
 
 def from_archive(base: dict, root: Path) -> dict:
@@ -130,7 +205,7 @@ def assess(base: dict, current: dict, now, max_age: int = MAX_AGE) -> dict:
             t = pd.to_datetime(s.get("received_at"), utc=True, errors="coerce")
             requested = pd.to_datetime(s.get("requested_at"), utc=True, errors="coerce")
             if (kind in current.get("errors", {}) or s.get("status", "received") != "received" or
-                pd.isna(t) or pd.isna(requested) or requested > t or not 0 <= (at-t).total_seconds() <= max_age):
+                pd.isna(t) or pd.isna(requested) or requested > t or not 0 <= (at-t).total_seconds() < max_age):
                 state, reason = "required_unavailable", f"{kind} verification unavailable or older than {max_age} seconds"
             else:
                 receipts.append(t)

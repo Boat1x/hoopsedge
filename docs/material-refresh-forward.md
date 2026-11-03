@@ -1,5 +1,9 @@
 # Material monitoring and reproducible refreshes
 
+Operational commissioning evidence and remaining acceptance gates are in
+[commissioning-2026-11-03.md](commissioning-2026-11-03.md). Infrastructure readiness
+does not establish a real pregame forecast or completed settlement cycle.
+
 Audited against main `0266f8e844bcf0d9d6cfa317f06107731e3df79e`.
 No historical downloads, paid probes, worker dispatches, schedule/subscription
 changes or recommendation activation are part of this release.
@@ -76,7 +80,9 @@ python scripts/refresh_quotes.py --prediction-record TRUSTED_EXTRACTED_ARCHIVE \
 
 It exits before network activity while the committed paid budget is disabled.
 `--monitor-only` runs the same record/capture/publication path using existing
-free sources and never constructs a paid client. Neither mode is scheduled.
+free sources and never constructs a paid client. It now requires a separate,
+bounded `monitor_approval` with documented source-access permission; the committed
+value is null. Neither mode is scheduled.
 Browser reload only rereads saved data; repeated clicks cannot spend credits.
 
 1. Verify frozen artifact hashes and prediction identity; obtain a coherent

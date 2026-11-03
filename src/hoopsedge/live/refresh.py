@@ -19,7 +19,7 @@ from ..data.credit_ledger import BudgetExceeded
 from ..pricing.bankroll import StakePolicy
 from ..pricing.market import price_quotes
 from .records import canonical, digest, ReplaySimulation, verify_record
-from .material import assess
+from .material import assess, monitored_inputs
 
 
 def checked_budget(config: dict, now=None):
@@ -126,7 +126,7 @@ class SharedQuoteClient:
         return record["response"]
 
 
-def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, ledger, now=None, *, clock=None, monitor_only=False) -> dict:
+def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, ledger, now=None, *, clock=None, monitor_only=False, previous_checks=None) -> dict:
     """Pure quote evaluation against verified full draws. Caller archives before publishing.
 
     Invalidations are returned even with no fetch. The worker must publish those
@@ -138,6 +138,8 @@ def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, le
         checked_budget(config, now)
     manifest = verify_record(root)
     base = json.loads((root / "run_inputs.json").read_text())
+    if monitor_only:
+        base = monitored_inputs(base, config, now)
     meta = json.loads((root / "slate.json").read_text())
     initial = material() if callable(material) else material
     now = clock()  # Source receipts occur after the worker's start time.
@@ -158,6 +160,12 @@ def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, le
     legs = [(l, p) for l, p in legs if l.game_id in open_ids and l.game_id not in invalid]
     prices, _ = price_quotes(legs, sims, base["weights"], StakePolicy(), now=ended)
     checks = assess(base, final, ended, config["material_check_max_age_seconds"])
+    for gid, prior in (previous_checks or {}).items():
+        if gid in checks and prior.get("status") == "material_changed":
+            checks[gid].update(status="material_changed", reason="Previously observed material change; compatible recomputation required")
+            invalid[gid] = checks[gid]["reason"]
+    legs = [(l, pm) for l, pm in legs if l.game_id not in invalid]
+    prices = [p for p in prices if p.leg.game_id not in invalid]
     records = client.records if client else []
     snapshot_id = digest(canonical({"prediction": manifest["manifest_sha256"], "records": records, "material": final, "invalid": invalid}))
     for p in prices:
@@ -169,6 +177,7 @@ def refresh_snapshot(root: Path, material, config: dict, api: OddsAPI | None, le
         "model_version": meta["model_version"], "quote_fetched_at": max((r["received_at"] for r in records), default=None),
         "material_checked_at": max((v["checked_at"] for v in checks.values() if v["checked_at"]), default=None), "estimates_invalidated": invalid,
         "material_by_game": checks, "material_check": final, "initial_material_check": initial,
+        "monitored_games": [str(g["game_id"]) for g in base["games"]] if monitor_only else [],
         "refreshed_games": [str(g["game_id"]) for g in games] if not monitor_only else [], "refreshed_markets": config["markets"] if not monitor_only else [],
         "record_manifest_sha256": manifest["manifest_sha256"],
         "quotes": [p.as_dict() for p in prices], "raw_records": records,
@@ -220,20 +229,23 @@ def publication_payload(base_payload: dict, snapshot: dict, *, require_record=Tr
         if detail is None:
             raise ValueError("Exact market detail missing from decision snapshot")
         detail["analysis_snapshot_id"] = snapshot["quote_snapshot_id"]
-        detail["material"] = snapshot["material_by_game"].get(p["game_id"])
+        detail["material"] = snapshot["material_by_game"].get(p["game_id"], detail.get("material"))
         for offer in detail["offers"]:
             offer["material"] = detail["material"]
     payload["parlays"] = []
     # Empty or invalidated refreshes still publish the invalidation observation.
-    meta.update({k: snapshot[k] for k in ("prediction_run_id", "quote_snapshot_id", "estimates_invalidated", "recommendation_status")})
+    meta.update({k: snapshot[k] for k in ("prediction_run_id", "quote_snapshot_id", "recommendation_status")})
+    invalid = {gid: reason for gid, reason in meta.get("estimates_invalidated", {}).items() if gid not in snapshot["material_by_game"]}
+    meta["estimates_invalidated"] = {**invalid, **snapshot["estimates_invalidated"]}
     meta["quote_fetched_at"] = snapshot["quote_fetched_at"] or meta.get("quote_fetched_at")
     meta["prices_at"] = snapshot["quote_fetched_at"] or meta["prices_at"]
     meta["material_checked_at"] = snapshot["material_checked_at"]
-    meta["material_by_game"] = snapshot["material_by_game"]
+    meta["material_by_game"] = {**meta.get("material_by_game", {}), **snapshot["material_by_game"]}
     meta["decision_at"] = snapshot["decision_at"]
     meta["previous_analysis"] = previous_analysis  # provenance of carried-forward offers
     meta["forward_receipt"] = snapshot.get("forward_receipt")
     meta["refresh_guard"] = {"prediction_run_id": run, "quote_snapshot_id": expected_snapshot,
+                             "monitored_games": snapshot.get("monitored_games", []),
                              "refreshed_games": snapshot["refreshed_games"],
                              "refreshed_quotes": [{k: p.get(k) for k in ("game_id", "market", "selection", "line", "stat", "athlete_id", "price", "quoted_at")} for p in snapshot["quotes"]]}
     meta["refresh_archive"] = snapshot.get("archive")
@@ -241,6 +253,81 @@ def publication_payload(base_payload: dict, snapshot: dict, *, require_record=Tr
     meta["market_details_gzip"] = base64.b64encode(gzip.compress(canonical(details), mtime=0)).decode()
     payload["ledger"].update(prices_at=meta["prices_at"], n_candidates=len(payload["picks"]))
     return payload
+
+
+def capture_monitored_quotes(root: Path, snapshot: dict, payload: dict, verified: dict):
+    """Record carried offers when input verification makes them usable again.
+
+    No provider access or new price. Require the exact original raw response;
+    unsupported provenance blocks publication, never a fabricated receipt.
+    """
+    from dataclasses import asdict
+    from .forward import source_index, leg_signature, source_signature, read_record
+    from ..parlay.legs import Leg
+    from ..pricing.market import market_key, fresh_quote
+    from ..pricing.odds import american_to_prob, devig_two_way
+    from ..parlay.builder import price_leg
+    from .slate import model_weight
+    gids = set(snapshot.get("monitored_games", []))
+    if not gids:
+        return
+    at = pd.Timestamp(snapshot["decision_at"])
+    meta = payload["slate"]["meta"]
+    details = json.loads(gzip.decompress(base64.b64decode(meta["market_details_gzip"])))
+    index, raw = source_index(root)
+    inputs = read_record(root/"run_inputs.json")
+    games = {str(g["game_id"]): g for g in inputs["games"]}
+    simulations = {}
+    files, normalized, current_quotes = set(), [], []
+    for row in payload["picks"]:
+        gid = row["game_id"]
+        if gid not in gids or snapshot["material_by_game"][gid]["status"] != "verified_unchanged":
+            continue
+        game = games[gid]
+        if game.get("status") not in ("STATUS_PRE", "STATUS_SCHEDULED") or pd.Timestamp(game["start_utc"]) <= at+pd.Timedelta(minutes=2):
+            continue
+        for offer in details[market_key(row)]["offers"]:
+            if not fresh_quote(offer.get("quoted_at"), at):
+                continue
+            if offer.get("line") != row.get("line"):
+                raise ValueError("Carried quote line does not match its recorded market")
+            leg = Leg(gid, row["market"], row["selection"], row.get("line"), offer["price"],
+                      stat=row.get("stat"), player_id=row.get("athlete_id"), player_name=offer.get("source_player"),
+                      book=offer["book"], book_key=offer.get("book_key"), quoted_at=offer["quoted_at"],
+                      fetched_at=offer.get("fetched_at"), source_event_id=offer.get("event_id"),
+                      source_market=offer.get("source_market"), source_outcome=offer.get("source_outcome"),
+                      source_id=offer.get("source_id"), link=offer.get("link"))
+            sources = [r for r in index.get(leg_signature(leg), []) if r["received_at"] == leg.fetched_at]
+            if len(sources) != 1:
+                raise ValueError("Carried quote needs its exact immutable raw source and receipt before monitoring publication")
+            source = sources[0]
+            if source["response_file"] not in verified["artifacts"]:
+                raise ValueError("Carried quote source is outside the immutable prediction manifest")
+            pair = [r for r in raw if r["response_file"] == source["response_file"] and
+                    all(r[k] == source[k] for k in ("event_id", "book", "market", "player", "point"))]
+            pm = None
+            if len(pair) == 2 and pair[0]["outcome"] != pair[1]["outcome"] and all(fresh_quote(r["last_update"], at) for r in pair):
+                a, b = devig_two_way(american_to_prob(pair[0]["price"]), american_to_prob(pair[1]["price"]))
+                pm = float(a[0] if source_signature(pair[0]) == leg_signature(leg) else b[0])
+            recorded = offer.get("p_market")
+            if (pm is None) != (recorded is None) or pm is not None and abs(pm-recorded) > 1e-10:
+                raise ValueError("Carried quote probability does not match its exact two-sided source")
+            if gid not in simulations:
+                simulations[gid] = ReplaySimulation((root/"decision_sims"/f"{gid}.bin.gz").read_bytes())
+            if simulations[gid].run != snapshot["prediction_run_id"]:
+                raise ValueError("Carried quote simulation identity mismatch")
+            computed = price_leg(leg, simulations[gid], pm, model_weight(inputs["weights"], leg), StakePolicy())
+            if abs(computed.p_model-offer["p_model"]) > 1e-10 or abs(computed.ev-offer["estimated_ev"]) > 1e-10:
+                raise ValueError("Carried estimate differs from the original simulation and exact price")
+            normalized.append({"leg": asdict(leg), "venue_market": pm})
+            files.add(source["response_file"])
+        # SQL verifies the exact displayed row at its current clock too. Stale
+        # rows stay recorded research and never enter this current-price list.
+        if fresh_quote(row.get("quoted_at"), at):
+            current_quotes.append({k: row.get(k) for k in ("game_id", "market", "selection", "line", "stat", "athlete_id", "price", "quoted_at")})
+    snapshot["normalized_legs"] = normalized
+    snapshot["raw_records"] = [read_record(root/path) for path in sorted(files)]
+    meta["refresh_guard"]["refreshed_quotes"] = current_quotes
 
 
 def capture_refresh(root: Path, output: Path, snapshot: dict, payload: dict, parent_archive: dict):
@@ -252,6 +339,7 @@ def capture_refresh(root: Path, output: Path, snapshot: dict, payload: dict, par
     from .forward import capture, write_record, read_record
     from ..parlay.legs import Leg
     verified = verify_record(root, snapshot["record_manifest_sha256"])
+    capture_monitored_quotes(root, snapshot, payload, verified)
     parent = read_record(root / verified["manifest_path"])
     parent.update(source_archive=parent_archive, manifest_sha256=verified["manifest_sha256"])
     base = read_record(root / "run_inputs.json")
@@ -270,6 +358,13 @@ def capture_refresh(root: Path, output: Path, snapshot: dict, payload: dict, par
     gids = {l.game_id for l, _ in legs}
     sims = {gid: ReplaySimulation((root / "decision_sims" / f"{gid}.bin.gz").read_bytes()) for gid in gids}
     prices, _ = price_quotes(legs, sims, base["weights"], StakePolicy(), now=pd.Timestamp(snapshot["decision_at"]))
+    if snapshot.get("monitored_games"):
+        from types import SimpleNamespace
+        # Record the actual carried display, even if its best-book row has aged
+        # while another offer is fresh. Never silently rewrite a displayed value.
+        prices = [SimpleNamespace(leg=Leg(p["game_id"], p["market"], p["selection"], p.get("line"), p["price"],
+                        stat=p.get("stat"), player_id=p.get("athlete_id")), as_dict=lambda p=p: p)
+                  for p in payload["picks"] if p["game_id"] in snapshot["monitored_games"]]
     return capture(output, legs, sims, prices, {
         "parent_prediction": parent, "prediction_run_id": snapshot["prediction_run_id"], "quote_snapshot_id": snapshot["quote_snapshot_id"],
         "run": snapshot["prediction_run_id"], "slate_date": payload["slate"]["slate_date"],

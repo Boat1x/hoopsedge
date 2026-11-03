@@ -158,12 +158,21 @@ jobs:
         run: hoopsedge settle-remote --before "$SLATE_DATE"
 
       - name: Price tonight
-        run: hoopsedge slate --date "$SLATE_DATE" --no-log
+        id: price
+        run: |
+          hoopsedge slate --date "$SLATE_DATE" --no-log
+          if test -f "reports/slates/$SLATE_DATE/no_games.json"; then
+            echo "has_slate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_slate=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Verify published prices against archived source responses
+        if: steps.price.outputs.has_slate == 'true'
         run: python scripts/verify_slate.py "$SLATE_DATE"
 
       - name: Replay a frozen prediction without provider requests
+        if: steps.price.outputs.has_slate == 'true'
         run: python scripts/replay_forward.py "reports/slates/$SLATE_DATE" --trust-local-model
 
       - name: Preserve raw quotes and decision artifacts
@@ -173,13 +182,13 @@ jobs:
         run: python scripts/archive_slate.py "$SLATE_DATE"
 
       - name: Append forward predictions before publication
-        if: inputs.mode != 'dry-run'
+        if: inputs.mode != 'dry-run' && steps.price.outputs.has_slate == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/forward_paper.py publish --date "$SLATE_DATE"
 
       - name: Publish to the app
-        if: inputs.mode != 'dry-run'
+        if: inputs.mode != 'dry-run' && steps.price.outputs.has_slate == 'true'
         run: hoopsedge publish --date "$SLATE_DATE"
 
       - name: Evaluate frozen forward records using already updated box scores
