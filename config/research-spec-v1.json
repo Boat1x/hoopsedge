@@ -1,0 +1,83 @@
+{
+  "id": "exposure-role-v1",
+  "declared_on": "2026-11-03",
+  "declaration_status": "Defined before this iteration's challenger held-out results; not a claim of independent external preregistration",
+  "production_reference_commit": "83ce64bbc9e66f987a60bda6bd3affc22ebaa2a2",
+  "thesis": "Test whether exposure, role redistribution, opportunities and dependence add probabilistic information beyond the production model and contemporaneous market prices, and whether that information survives execution and settlement.",
+  "experiment_class": "Historical distribution experiment and conditional scenario study; not an executable betting backtest or prospective validation",
+  "data_policy": {
+    "scope": "Already available local processed box scores and archived quotes only; no new collection",
+    "authorization": "Owner requested this offline experiment; possession of files is not proof of provider training, storage, redistribution or commercial-use rights",
+    "publication": "Publish code, manifests and aggregate metrics; do not redistribute raw source data or imply a data license",
+    "point_in_time_limits": "Historical receipt/correction times, confirmed pregame rosters and injuries are unavailable. Use prior game outcomes only as predictors; any observed candidate-universe conditioning must be labeled. No observed same-game status, starter flag, minutes, absence load or final margin may serve as a pregame predictor."
+  },
+  "split": {
+    "train_before_exclusive": "2025-10-01",
+    "validation_start_inclusive": "2025-10-21",
+    "validation_end_exclusive": "2025-11-15",
+    "test_start_inclusive": "2025-11-15",
+    "test_end_exclusive": "2025-12-15",
+    "unit": "Unique game/player outcome; complete game dates remain in a single split",
+    "tuning": "Training/validation only; no test ROI or test score feature/weight selection. Corrections require a new explicit experiment version and disclose reuse of a viewed test window."
+  },
+  "baselines": {
+    "A": "Simple recent-history and prior-role distribution",
+    "B": "Frozen production MinutesModel recipe refitted only on pre-cutoff data, with training snapshot/hash; never apply Nov 2026 fitted weights to 2025 outcomes",
+    "C": "Exact same-book same-line opposing pre-decision quotes with power de-vig; report missing/excluded coverage without invented probabilities",
+    "challenger": "Quantile minutes distribution with prior-history role features and sparse-history shrinkage; existing stat generation retained",
+    "market_plus_model": "Train blend only on earlier eligible matched observations; withhold fitted blend/result if such rows are unavailable"
+  },
+  "primary": {
+    "score": "Empirical CRPS for minutes, averaged over unique player-game observations",
+    "contrast": "Challenger minus production reference on identical held-out rows",
+    "uncertainty": "Paired slate-date block bootstrap, all related players/games retained within dates; report dates, games and player outcomes separately",
+    "decision": "Retain for further offline study only if the upper paired 95% CRPS-difference bound is below zero and interval coverage and simulation coherence do not materially deteriorate. Reject if the lower bound exceeds zero or coherence fails; otherwise inconclusive. Never automatically promote or enable recommendations.",
+    "coherence": "Nonnegative/inactive-zero minutes, 240 regulation team minutes, 25 additional team minutes per overtime, individual cap at elapsed game length; report reconciliation effects and conditional-roster assumptions"
+  },
+  "secondary": [
+    "Minutes quantile/interval coverage and widths, by prior role and sparse-history tier",
+    "Ablation without role features and comparison before/after team-minute reconciliation",
+    "Points, rebounds, assists and threes distribution scores using the existing stat model where support permits",
+    "Exact-line Brier/log loss and calibration on matched eligible market rows; exclusions and zero sample explicitly reported",
+    "Joint-event/coherence diagnostics from shared draws; no executable parlay returns"
+  ],
+  "hypotheses": {
+    "H1": {
+      "mechanism": "Prior exposure and role transitions may explain heteroskedastic minutes beyond a mean-plus-pooled-residual model",
+      "data": "Prior box-score minutes/starting history; permitted offline use requires source-rights review before broader reuse",
+      "available_at_decision": "Strictly earlier games; no inferred current injury, restriction or confirmed lineup",
+      "experiment": "Quantile role challenger vs A/B with role ablation on fixed chronological split",
+      "metric": "Paired minutes CRPS and interval coverage",
+      "failure": "Future leakage, material coverage deterioration, coherence failure or no reliable score gain",
+      "retain": "Primary predeclared contrast passes; still offline"
+    },
+    "H2": {
+      "mechanism": "Conditional distributions may need different spread, skew or tail mass even when means agree",
+      "data": "Same prior box scores; no fitted participation probabilities without timestamped labels",
+      "available_at_decision": "Prior rates and exposure history only",
+      "experiment": "Quantile coverage and stat-distribution diagnostics, with the existing stat generator fixed",
+      "metric": "CRPS, 50/80/90 percent coverage, interval width and tail diagnostics",
+      "failure": "Apparent mean improvement coupled to worse distribution scores or unjustified zero mass",
+      "retain": "Consistent held-out distribution improvement, with adjustments selected before test outcomes"
+    },
+    "H3": {
+      "mechanism": "Shared pace, game competitiveness, teammate exposure and allocation generate joint dependence",
+      "data": "Existing box-score team/player history; not possession-level or timestamped rotation data",
+      "available_at_decision": "Prior rates/roles and explicit conditional roster scenarios",
+      "experiment": "Preserve shared game draws; audit team reconciliation and selected nested/joint events. New factor architecture is deferred until exposure experiment works",
+      "metric": "Structural violations, joint-event bounds and out-of-sample covariance diagnostics",
+      "failure": "Impossible minutes/stats, independent same-game leg multiplication or unvalidated correlation uplift",
+      "retain": "Coherence passes and paired joint diagnostics improve; no parlay profitability inference"
+    },
+    "H4": {
+      "mechanism": "Different obtainable prices for the identical event may affect returns without better probabilities",
+      "data": "Exact archived book/line/side/source-time/receipt-time quotes and supported settlement; source/execution rights required",
+      "available_at_decision": "Only contemporaneous eligible quotes, never later closing data presented as earlier",
+      "experiment": "Matched model/market/blend probability comparison and separately supported paper execution; zero matched rows means not estimable",
+      "metric": "Paired Brier/log loss first; price availability and returns only with supported settlement",
+      "failure": "One-sided invented no-vig, mixed-book ticket price, duplicate outcomes, missing timestamps or unsupported settlement",
+      "retain": "Evidence of incremental information or obtainable price improvement with explicit execution limits; no activation from offline result"
+    }
+  },
+  "production_promotion": "Forbidden by this experiment; independent prospective validation and explicit review required"
+}
