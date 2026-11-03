@@ -51,6 +51,17 @@ beforeEach(() => {
 });
 
 describe('conversation workflows and provider boundaries',()=>{
+  it('explains the actual closed-game exclusion instead of suggesting easier filters',async()=>{
+    fx.games=[{game_id:'g1',home_abbr:'NY',away_abbr:'CLE',start_utc:'2020-01-01T00:00:00Z'}];
+    const out=await runChat(env(),[{role:'user',content:'Build a three-leg Knicks-player parlay'}]);
+    expect(out.proposals).toEqual([]);expect(out.reply).toContain('two-minute pre-tip cutoff');
+    expect(out.reply).not.toContain('Try fewer legs');expect(out.reply).toContain('Recorded game and player analysis remains available');
+  });
+  it('explains known material changes without claiming that absent quotes are the cause',async()=>{
+    const out=await runChat({...env(),invalidated:{g1:'Fixture roster change'}},[{role:'user',content:'Build a three-leg Knicks-player parlay'}]);
+    expect(out.proposals).toEqual([]);expect(out.reply).toContain('Fixture roster change');
+    expect(out.reply).not.toContain('Try fewer legs');
+  });
   it('renders pinned model provenance independently of application code and preserves exact-line simulation checks',async()=>{
     const oldEnv={...env(),modelVersion:'689a4ce49f8e88930c2c90695bf96ba8f5b150de',materialByGame:{g1:verifiedMaterial()}};
     vi.stubEnv('VERCEL_GIT_COMMIT_SHA','e354219848fba944fba506af1fa643dd9845712a');

@@ -47,6 +47,9 @@ It is read from `slate.model_version`, never inferred from the application SHA.
 - Recorded analysis cards retain the model version, prediction run, quote
   snapshot and material-verification explanation/timestamps at calculation.
   Historical cards are not relabeled current after a later refresh.
+- Closed-game candidate searches explain the cutoff instead of suggesting
+  fewer legs or a new bookmaker. Known material changes and unavailable
+  compatible simulations also receive their specific explanations.
 
 ## Evidence
 
@@ -54,7 +57,7 @@ Local commands from `web/`:
 
 | Command | Result |
 | --- | --- |
-| `npm test -- --reporter=dot` | 277 passed across 31 files |
+| `npm test -- --reporter=dot` | 279 passed across 31 files |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed |
 | `npm run test:ask` | 7 passed, including desktop, 390px and 320px |
