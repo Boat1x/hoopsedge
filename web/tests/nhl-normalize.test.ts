@@ -33,6 +33,12 @@ function box() {
 }
 
 describe("NHL schedule normalization", () => {
+  it("uses the enclosing daily-feed date when a game omits gameDate, without overriding contradictions", () => {
+    const raw = scheduled(); delete (raw as Partial<typeof raw>).gameDate;
+    expect(parseSchedule(schedule([raw]), "2026-11-03")[0].gameDate).toBe("2026-11-03");
+    expect(() => parseSchedule(schedule([{ ...raw, gameDate: null }]), "2026-11-03")).toThrow();
+    expect(() => parseSchedule(schedule([{ ...raw, gameDate: "2026-11-02" }]), "2026-11-03")).toThrow();
+  });
   it("retains league identities and a late UTC start on the correct requested date", () => {
     const [game] = parseSchedule(schedule([scheduled()]), "2026-11-03");
     expect(game.id).toBe("2026020101");

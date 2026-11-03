@@ -1,5 +1,9 @@
 # NHL analysis: first implementation
 
+For the subsequent NHL-only scenario lab, assistant, evaluation tooling and live
+feed findings, see [NHL scenarios](NHL_SCENARIOS.md). The older connectivity and
+browser-testing observations below describe the original baseline implementation.
+
 HoopsEdge now has a separate NHL board at `/nhl`, reachable through the NBA / NHL
 switcher on either board. Each available game opens an accessible matchup modal
 with game, skater and goalie views. This is an **uncalibrated statistical baseline**,

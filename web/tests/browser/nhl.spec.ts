@@ -11,7 +11,7 @@ async function noOverflow(page: Page) {
   if (await dialog.count()) expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 1024, 768, 390, 320]) {
   test(`${width}px NHL demo board, native matchup modal and sport navigation`, async ({ page }) => {
     page.setDefaultTimeout(12_000);
     const errors: string[] = [];
@@ -52,6 +52,26 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByText(/Extra overtime workload is not modeled/)).toBeVisible();
     await noOverflow(page);
     await page.screenshot({ path: resolve(shots, `nhl-demo-goalies-${width}.png`), animations: 'disabled' });
+    await dialog.getByRole('tab', { name: 'Scenarios', exact: true }).click();
+    await dialog.getByLabel('NYR starting goalie').selectOption('demo-nyr-g1');
+    await expect(dialog.getByRole('heading', { name: 'Experimental scenario versus baseline' })).toBeVisible();
+    await dialog.getByLabel('Skater ice-time scenario').selectOption('demo-nyr-p0');
+    await dialog.getByLabel('Expected ice time (minutes)').fill('0');
+    await expect(dialog.getByRole('heading', { name: /NYR Sample center · 0.0 minutes/ })).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: resolve(shots, `nhl-demo-scenarios-${width}.png`), animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Reset scenario' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Baseline comparison' })).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Model insights', exact: true }).click();
+    await expect(dialog.getByText(/Historical performance has not been established/)).toBeVisible();
+    await dialog.getByLabel('NHL question', { exact: true }).fill('Project NYR Sample center');
+    await dialog.getByRole('button', { name: 'Ask NHL', exact: true }).click();
+    await expect(dialog.getByText(/expected ice time .* prior appearances/)).toBeVisible();
+    await dialog.getByLabel('NHL question', { exact: true }).fill('What about over 2.5 shots?');
+    await dialog.getByRole('button', { name: 'Ask NHL', exact: true }).click();
+    await expect(dialog.getByText(/shots on goal: .*push/)).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: resolve(shots, `nhl-demo-insights-${width}.png`), animations: 'disabled' });
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true);
     await page.keyboard.press('Escape');

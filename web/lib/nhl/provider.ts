@@ -14,6 +14,11 @@ export interface NhlFeedResponse {
 }
 export type NhlFeedReader = (path: string, kind: "current" | "final") => Promise<NhlFeedResponse>;
 
+/** A provider denial stops queued requests for the whole collection. */
+export class NhlFeedPausedError extends Error {
+  constructor() { super("The NHL provider has paused requests. Try again after the cooldown."); }
+}
+
 export function easternDate(now: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
@@ -28,15 +33,20 @@ export function nhlSeason(date: string): string {
 function limitedReader(read: NhlFeedReader, deadline: number) {
   let active = 0;
   let dispatched = 0;
+  let paused = false;
   const queue: Array<() => void> = [];
   const memo = new Map<string, Promise<NhlFeedResponse>>();
   const run = async (path: string, kind: "current" | "final") => {
     if (active >= MAX_CONCURRENT_REQUESTS) await new Promise<void>((resolve) => queue.push(resolve));
     else active++;
     try {
+      if (paused) throw new NhlFeedPausedError();
       if (Date.now() >= deadline || dispatched >= MAX_REQUESTS) throw new Error("NHL data request limit reached.");
       dispatched++;
       return await read(path, kind);
+    } catch (error) {
+      if (error instanceof NhlFeedPausedError) paused = true;
+      throw error;
     } finally {
       const next = queue.shift();
       if (next) next();

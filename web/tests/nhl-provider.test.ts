@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { easternDate, loadNhlSlate, NHL_API_ORIGIN, type NhlFeedReader } from "@/lib/nhl/provider";
+import { easternDate, loadNhlSlate, NHL_API_ORIGIN, NhlFeedPausedError, type NhlFeedReader } from "@/lib/nhl/provider";
 
 const DATE = "2026-11-03";
 const NOW = "2026-11-03T16:00:00.000Z";
@@ -53,6 +53,19 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("NHL provider integration", () => {
+  it("stops queued collection after a provider rate-limit or access pause", async () => {
+    const f = fixture();
+    let requests = 0;
+    const read: NhlFeedReader = async (path, kind) => {
+      requests++;
+      if (path.includes("/schedule/")) return f.read(path, kind);
+      throw new NhlFeedPausedError();
+    };
+    const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read });
+    expect(slate.status).toBe("unavailable");
+    expect(requests).toBeLessThanOrEqual(7); // schedule plus at most six already-dispatched requests
+    expect(slate.games[0].projection).toBeNull();
+  });
   it("produces baseline game and player estimates only from verified earlier responses", async () => {
     const f = fixture();
     const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read });

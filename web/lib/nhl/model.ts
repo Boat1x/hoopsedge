@@ -292,7 +292,8 @@ export function buildNhlProjection(input: NhlModelInput): NhlProjection {
       const expectedSaves = opponentShots * saveProbability;
       players.push({ ...common, kind: "goalie", sampleGames: rows.length,
         lowSample: rows.length < options.lowSampleGames, expectedToiMinutes: 60,
-        conditionalOnStarting: true, markets: [market("saves", expectedSaves)] });
+        conditionalOnStarting: true, markets: [market("saves", expectedSaves)],
+        goalie: { saveProbability, expectedShotsAgainst: opponentShots, expectedGoalsAgainst: opponentShots - expectedSaves } });
       continue;
     }
     const rows = skaters.filter(row => row.playerId === player.id).slice(0, options.maxPlayerGames);
@@ -321,7 +322,7 @@ export function buildNhlProjection(input: NhlModelInput): NhlProjection {
   return {
     modelVersion: NHL_MODEL_VERSION, asOf, status: "baseline",
     homeExpectedGoals, awayExpectedGoals, ...nhlScoreDistribution(homeExpectedGoals, awayExpectedGoals),
-    players, sample: { homeGames: home.games, awayGames: away.games, excludedGames },
+    players, teamInputs: { home, away }, sample: { homeGames: home.games, awayGames: away.games, excludedGames },
     assumptions: options, warnings,
     limits: [
       "Uncalibrated count baseline; no learned betting edge, validated recommendations or ROI claim.",

@@ -103,7 +103,12 @@ export function parseSchedule(payload: unknown, requestedDate: string): NhlGame[
   const root = record(payload, "schedule"), week = array(root.gameWeek, "gameWeek");
   const days = week.map(value => record(value, "schedule day")).filter(day => date(day.date, "schedule day date") === requestedDate);
   if (days.length !== 1) invalid(days.length ? "duplicate schedule date" : "requested schedule date absent");
-  const games = array(days[0].games, "schedule games").map(scheduledGame).filter((game): game is NhlGame => game !== null);
+  // The daily feed puts the date on the enclosing day; season schedules put it
+  // on each game. Preserve an explicit game date so contradictory data fails.
+  const games = array(days[0].games, "schedule games").map(value => {
+    const row = record(value, "scheduled game");
+    return scheduledGame({ ...row, gameDate: row.gameDate === undefined ? requestedDate : row.gameDate });
+  }).filter((game): game is NhlGame => game !== null);
   if (games.some(game => game.gameDate !== requestedDate)) invalid("game belongs to a different schedule date");
   return unique(games, game => game.id, "game id").sort((a, b) => a.startTimeUTC.localeCompare(b.startTimeUTC) || a.id.localeCompare(b.id));
 }
