@@ -165,8 +165,20 @@ registered with label `JACOB Nov4`, expiring November 5 at 05:00 UTC. No token
 value was printed. Authenticated read-only `pending` returned HTTP 200 after
 normalizing whitespace around DPAPI ciphertext; the initial parse/authentication
 failure was corrected without publishing a slate or making a provider request.
-Secure entry of the existing odds key and repository-specific GitHub token is
-still required. No secret values are included in evidence.
+The existing odds key and a newly approved repository-specific GitHub token are
+now stored with Windows user encryption. The GitHub token selects only
+`Boat1x/hoopsedge`, Contents read/write and required Metadata read, no account
+permissions, and expires November 5. The one-day execution authorization still
+ends at November 5 05:00 UTC. No secret values are included in evidence.
+
+Actual credential setup exposed a Windows PowerShell 5.1 defect: `Set-Acl`
+requested `SeSecurityPrivilege` while persisting the directory security object.
+The corrected helper preserves existing security metadata and persists only
+modified access rules through `Directory.SetAccessControl`. Its Windows fixture
+starts with extra Users access and an existing DPAPI ciphertext, verifies that
+only the operator and SYSTEM retain full control, checks inheritance and file
+access, runs twice, and verifies the ciphertext and decryption remain unchanged.
+It uses no live credential and requires no elevation or security-policy change.
 
 The Windows time-service gate was replaced by a fresh read-only three-sample NTP
 check against `time.windows.com` on every launch. All samples must have absolute

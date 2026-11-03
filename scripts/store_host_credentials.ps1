@@ -2,16 +2,8 @@ param([ValidateSet('ODDS_API_KEY','HOOPSEDGE_INGEST_TOKEN','GH_TOKEN')][string]$
 $ErrorActionPreference = 'Stop'
 if ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'JACOB\Novas') { throw 'Run as the approved pilot user JACOB\Novas' }
 $privateRoot = Join-Path $env:LOCALAPPDATA 'HoopsEdge\pilot-2026-11-04'
-New-Item -ItemType Directory -Path $privateRoot -Force | Out-Null
-$acl = New-Object System.Security.AccessControl.DirectorySecurity
-$acl.SetAccessRuleProtection($true,$false)
-$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-$acl.SetOwner($identity)
-foreach ($sid in @($identity,[System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'))) {
-    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
-    $acl.AddAccessRule($rule)
-}
-Set-Acl -LiteralPath $privateRoot -AclObject $acl
+. (Join-Path $PSScriptRoot 'pilot_credentials.ps1')
+Protect-PilotCredentialDirectory $privateRoot
 Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'HoopsEdge local pilot credential'
