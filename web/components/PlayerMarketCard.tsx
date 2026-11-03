@@ -59,7 +59,7 @@ export function PlayerMarketCard({ player, stat, picks, note, now, run, disabled
     <div className={styles.actions}><button className={styles.secondary} type="button" aria-expanded={details} aria-controls={`${id}-details`} onClick={() => setDetails(v => !v)}>{details ? "Hide details" : "View details"}</button>
       <button className={styles.secondary} type="button" aria-expanded={compare} aria-controls={`${id}-odds`} onClick={() => setCompare(v => !v)}>{compare ? "Hide odds" : "Compare odds"}</button></div>
     {message && <p className={styles.feedback} role="status">{message}</p>}
-    {details && <div id={`${id}-details`}><PlayerDetails player={player} stat={stat} source={probabilities.source} note={note} run={run}/></div>}
+    {details && <div id={`${id}-details`}><PlayerDetails player={player} stat={stat} source={option?.over ?? option?.under ?? probabilities.source} note={note} run={run}/></div>}
     {compare && <div id={`${id}-odds`}><MarketComparison picks={picks} market={leg} bothSides now={now} disabled={disabled} run={run} onSelect={onQuote}/></div>}
   </article>;
 }

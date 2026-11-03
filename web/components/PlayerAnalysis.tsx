@@ -31,7 +31,7 @@ export function PlayerAnalysis({ game, projections, picks, notes, now, run, disa
       <label>Team<select aria-label="Team" value={team} onChange={e => setTeam(e.target.value)}><option value="">Both teams</option><option value={game.away_abbr}>{game.away_name ?? game.away_abbr}</option><option value={game.home_abbr}>{game.home_name ?? game.home_abbr}</option></select></label>
     </div>
     <div className={styles.tabs} role="group" aria-label="Prop statistic">{supported.map(s => <button key={s.key} type="button" className="chip" aria-pressed={stat === s.key} onClick={() => setStat(s.key)}>{s.name}</button>)}</div>
-    <p className={styles.muted} role="status">{rows.length} players · ordered by projected minutes · model analysis, not validated recommendations</p>
+    <p className={styles.muted} role="status">{rows.length} {rows.length === 1 ? "player" : "players"} · ordered by projected minutes · model analysis, not validated recommendations</p>
     <div className={styles.players}>{rows.map(player => <PlayerMarketCard key={`${player.athlete_id}-${stat}`} player={player} stat={stat} picks={currentRows}
       note={notes.find(n => n.athlete_id === player.athlete_id)} now={now} run={run} disabled={disabled} onCandidate={onCandidate} onQuote={onQuote} selected={selected}/>)}</div>
     {!rows.length && <p className={styles.notice}>No published player projections match these filters. Try another player, team or supported statistic.</p>}
