@@ -48,9 +48,18 @@ def authorize(config, scheduled_for, origin, host, now):
         if getpass.getuser().casefold() != a['user'].casefold():
             raise ValueError('Replacement execution principal differs from approval')
     if (not a.get('approved_by') or not a.get('reference') or a.get('host', '').casefold() != host.casefold() or
-        scheduled_for not in a.get('scheduled_slots', []) or not a.get('source_permission_reference') or
+        not a.get('source_permission_reference') or not a.get('start') or not a.get('end') or
         not timestamp(a['start']) <= at < timestamp(a['end'])):
         raise ValueError('Replacement execution disabled: exact host, slots and source permission approval required')
+    # Either an exact list of approved slots (the Nov 4 pilot form), or every
+    # existing Eastern slot whose due time falls inside the dated approval.
+    # slot() above already refused anything that is not 10:41/17:17/18:41 ET.
+    recurring = a.get('slot_policy') == 'daily-existing-slots' and timestamp(a['start']) <= due < timestamp(a['end'])
+    if scheduled_for not in a.get('scheduled_slots', []) and not recurring:
+        raise ValueError('Replacement execution disabled: slot outside the approved schedule')
+    limit = a.get('max_start_delay_seconds')
+    if limit is not None and (at - due).total_seconds() > float(limit):
+        raise ValueError('Slot started too long after it was due; wait for the next approved slot')
     return identity
 
 

@@ -1,10 +1,20 @@
 name: ci
+# Free-tier budget (private repo, 2,000 Actions minutes/month, Windows billed 2x):
+# unit tests, typecheck and build run on changes; the browser suites and the
+# Windows script checks run only on request (Actions tab -> ci -> Run workflow,
+# or `gh workflow run ci`). Run them locally first: see docs/host-schedule.md.
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**/*.md", "reports/**", "outputs/**"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md", "reports/**", "outputs/**"]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -40,6 +50,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mEmgvfln47Rz5BcYXvoFog_fRjyTIKH
 
   browser:
+    if: github.event_name == 'workflow_dispatch'
     # Exercise native browser zoom, dark/light themes and control reachability.
     runs-on: windows-latest
     timeout-minutes: 15
@@ -67,6 +78,9 @@ jobs:
       - name: Verify bounded host clock fixtures without network access
         if: matrix.shard == 1
         run: powershell.exe -NoProfile -File ../scripts/test_pilot_clock.ps1
+      - name: Verify host schedule helpers offline
+        if: matrix.shard == 1
+        run: powershell.exe -NoProfile -File ../scripts/test_host_common.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,9 +88,10 @@ jobs:
           path: |
             web/playwright-report
             web/test-results
-          retention-days: 30
+          retention-days: 7
 
   analysis-browser:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -99,9 +114,10 @@ jobs:
           path: |
             web/playwright-report
             web/test-results
-          retention-days: 30
+          retention-days: 7
 
   ask-browser:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -126,9 +142,10 @@ jobs:
             web/test-results
             outputs/ask
             outputs/ask-compat
-          retention-days: 30
+          retention-days: 7
 
   date-browser:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -151,4 +168,4 @@ jobs:
           path: |
             web/date-report
             web/test-results
-          retention-days: 30
+          retention-days: 7

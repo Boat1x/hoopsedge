@@ -1,7 +1,8 @@
 name: daily
-# Grades yesterday, prices tonight, publishes to the app. Runs three times a
-# day, US Eastern all year: 10:41 AM (the morning slate), 5:17 PM (a re-run
-# after injury news) and 6:41 PM (when most 7 PM inactives are posted).
+# Grades yesterday, prices tonight, publishes to the app. Slot times, US
+# Eastern all year: 10:41 AM (the morning slate), 5:17 PM (a re-run after
+# injury news) and 6:41 PM (when most 7 PM inactives are posted). They now
+# run on the host schedule (see `on:` below), not GitHub cron.
 # Publishing needs no stored secret: the job mints a GitHub OIDC token
 # (audience hoopsedge-ingest) and the app's ingest function accepts tokens only
 # from this workflow on main.
@@ -12,13 +13,10 @@ name: daily
 # (github.event.schedule), not the clock, so a late start can't confuse it.
 
 on:
-  schedule:
-    - cron: "41 14 * * *"   # 10:41 AM EDT
-    - cron: "41 15 * * *"   # 10:41 AM EST
-    - cron: "17 21 * * *"   #  5:17 PM EDT
-    - cron: "17 22 * * *"   #  5:17 PM EST
-    - cron: "41 22 * * *"   #  6:41 PM EDT
-    - cron: "41 23 * * *"   #  6:41 PM EST
+  # The cron lines were removed on 2026-11-06: the three slots now run on the
+  # JACOB host (scripts/host_schedule.ps1, docs/host-schedule.md), which is on
+  # time and uses no Actions minutes. GitHub cron started these 3.5-6 hours
+  # late, after tip-off. Manual dispatch (probe and approved slots) remains.
   workflow_dispatch:
     inputs:
       scheduled_for:
@@ -124,7 +122,7 @@ jobs:
           name: odds-probe-${{ github.run_id }}
           path: odds_probe_out
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 7
 
   slate:
     needs: when
@@ -205,7 +203,7 @@ jobs:
             reports/slates/
             reports/executions/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 7
 
       - name: Save raw data
         if: success() || failure()

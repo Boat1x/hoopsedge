@@ -55,6 +55,27 @@ def test_replacement_requires_named_host_permission_and_existing_slot():
     with pytest.raises(ValueError,match='principal'): authorize(a,DUE,'host','JACOB',DUE)
 
 
+def test_recurring_host_schedule_accepts_only_existing_slots_inside_dated_approval():
+    a={'activation':{'approved_by':'fixture','reference':'fixture','host':'JACOB',
+       'source_permission_reference':'fixture mock','slot_policy':'daily-existing-slots',
+       'max_start_delay_seconds':14400,
+       'start':'2026-11-07T00:00:00-05:00','end':'2026-12-07T00:00:00-05:00'}}
+    morning='2026-11-07T15:41:00+00:00'   # 10:41 EST
+    assert authorize(a,morning,'host','JACOB',morning)['slate']=='2026-11-07'
+    assert authorize(a,'2026-12-06T23:41:00+00:00','host','JACOB','2026-12-06T23:45:00Z')['slate']=='2026-12-06'
+    # a catch-up start (PC was asleep or off) is fine within the bound
+    assert authorize(a,morning,'host','JACOB','2026-11-07T19:41:00Z')['slate']=='2026-11-07'
+    with pytest.raises(ValueError,match='too long'): authorize(a,morning,'host','JACOB','2026-11-07T19:41:01Z')
+    # not an existing Eastern slot, before the approval, or after it
+    with pytest.raises(ValueError): authorize(a,'2026-11-07T15:42:00+00:00','host','JACOB','2026-11-07T15:42:00Z')
+    with pytest.raises(ValueError): authorize(a,'2026-11-06T15:41:00+00:00','host','JACOB','2026-11-07T05:00:00Z')
+    with pytest.raises(ValueError): authorize(a,'2026-12-07T15:41:00+00:00','host','JACOB','2026-12-07T15:41:00Z')
+    with pytest.raises(ValueError): authorize(a,morning,'host','OTHER',morning)
+    # without the recurring policy only the exact list counts
+    del a['activation']['slot_policy']
+    with pytest.raises(ValueError,match='outside'): authorize(a,morning,'host','JACOB',morning)
+
+
 def runner(tmp_path, monkeypatch):
     spec=importlib.util.spec_from_file_location('slot_runner',Path(__file__).parents[1]/'scripts/run_decision_slot.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

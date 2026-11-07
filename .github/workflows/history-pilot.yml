@@ -48,4 +48,4 @@ jobs:
           path: |
             reports/odds_history_pilot*
             data/raw/oddsapi_history
-          retention-days: 90
+          retention-days: 7

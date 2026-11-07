@@ -1,13 +1,15 @@
 {
   "activation": {
     "approved_by": "Novas",
-    "reference": "User approval 2026-11-03: bounded Nov4 JACOB host pilot, existing three slots only",
+    "reference": "User approval 2026-11-06 22:30 EST: run the existing three daily slots on the JACOB host instead of GitHub Actions (no GitHub spending); no added cadence, slots or paid budget",
     "host": "JACOB",
     "user": "Novas",
     "source_permission_reference": "Existing authorized daily pipeline only; no extra monitoring or postcompute source collection",
-    "start": "2026-11-04T00:00:00-05:00",
-    "end": "2026-11-05T00:00:00-05:00",
-    "scheduled_slots": ["2026-11-04T15:41:00+00:00", "2026-11-04T22:17:00+00:00", "2026-11-04T23:41:00+00:00"]
+    "slot_policy": "daily-existing-slots",
+    "max_start_delay_seconds": 14400,
+    "start": "2026-11-07T00:00:00-05:00",
+    "end": "2026-12-07T00:00:00-05:00",
+    "scheduled_slots": []
   },
   "publication_deadline_seconds": 300,
   "dispatch_lag_target_p95_seconds": 60,
