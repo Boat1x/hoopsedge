@@ -2,7 +2,7 @@ import "server-only";
 import { getProjections } from "../data";
 import { gameTakeaway } from "../analysis";
 import { isPriceable } from "../board";
-import { materialReason } from "../material";
+import { materialReason, materialRunTiming } from "../material";
 import { american, pct } from "../format";
 import { legLabel, STATS, type Leg } from "../legs";
 import { eligibleOffer, pickAtOffer } from "../market";
@@ -58,7 +58,7 @@ function artifact(
     modelVersion: st.env.modelVersion ?? null,
     inputVerification: gameIds.map((id) => {
       const check = st.env.materialByGame?.[id];
-      return `${id}: ${st.env.invalidated?.[id] ?? materialReason(check, st.now)}. Checked ${check?.checked_at ?? "unavailable"}; valid until ${check?.valid_until ?? "unavailable"}.`;
+      return `${id}: ${st.env.invalidated?.[id] ?? materialReason(check, st.now)}. Checked ${check?.checked_at ?? "unavailable"}; valid until ${check?.valid_until ?? "unavailable"}. ${materialRunTiming(check, st.env.packRun)}`;
     }),
     quoteSnapshot: st.env.quoteSnapshotId ?? null,
     calculatedAt: new Date(st.now).toISOString(),
@@ -482,6 +482,16 @@ export async function gameResearch(
       isPriceable(g, st.now)
         ? "Saved pregame projection; live injury news is not retrieved by chat."
         : "Recorded analysis: game is closed for pregame pricing.",
+    );
+    const runAt = /^\d{4}-\d{2}-\d{2}T/.test(st.env.packRun ?? "") ? Date.parse(st.env.packRun!) : NaN;
+    const startAt = Date.parse(g.start_utc ?? "");
+    c.assumptions.push(
+      "These game facts contain point estimates, not a projected score range or confidence interval.",
+      Number.isFinite(runAt) && Number.isFinite(startAt)
+        ? runAt < startAt
+          ? "The recorded model-run timestamp precedes scheduled game start; its original publication time is not verified."
+          : "The recorded model-run timestamp is at or after scheduled game start. This is not an established pregame forecast."
+        : "The available timestamps do not establish whether this model run preceded game start.",
     );
     cards.push(c);
   }

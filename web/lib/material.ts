@@ -22,6 +22,17 @@ export function materialReason(check: MaterialCheck | null | undefined, now: num
   return check?.reason || "Required input verification unavailable; current-price EV and quote selection unavailable";
 }
 
+/** Compare recorded timestamps without turning a valid time window into a
+ * claim that injuries or other source content were verified. */
+export function materialRunTiming(check: MaterialCheck | null | undefined, run: string | null | undefined): string {
+  const parse = (value: string | null | undefined) => value && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? Date.parse(value) : NaN;
+  const at = parse(run), checked = parse(check?.checked_at), until = parse(check?.valid_until);
+  if (![at, checked, until].every(Number.isFinite) || until <= checked)
+    return "Input-check timing relative to the model run is unavailable.";
+  const timing = at < checked ? "before the recorded input check" : at >= until ? "at or after the recorded input-check expiry" : "within the recorded input-check window";
+  return `The model-run timestamp was ${timing}. Timing alone does not verify source coverage or input validity.`;
+}
+
 /** Known material changes block current simulations. Missing/faded verification
  * permits explicitly recorded model exploration, never executable-price analysis. */
 export function changedGames(slate: Slate | null | undefined): Record<string, string> {
