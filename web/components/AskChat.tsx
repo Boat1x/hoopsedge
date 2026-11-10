@@ -3,6 +3,7 @@ import { useSlateDate } from "./SlateDate";
 import { useEffect, useRef, useState } from "react";
 import { useMaybeSlip } from "./SlipProvider";
 import { ChatMessage } from "./ChatMessage";
+import { AnalysisExplanation } from "./AnalysisExplanation";
 import type { AnalysisArtifact } from "@/lib/assistant/artifacts";
 import type { StoredTurn } from "@/lib/assistant/storage";
 import { conflicts, legLabel } from "@/lib/legs";
@@ -201,7 +202,7 @@ export function AskChat({
       setTurns((cur) => [
         ...cur,
         { role: "user", content: question },
-        { role: "assistant", content: j.reply, artifacts: j.artifacts },
+        { role: "assistant", content: j.reply, artifacts: j.artifacts, analysis: j.analysis },
       ]);
       setRevision(j.revision ?? revision);
       localStorage.setItem(lastKey, id);
@@ -389,6 +390,7 @@ export function AskChat({
             <div className="bubble">
               <ChatMessage content={t.content} />
             </div>
+            {t.analysis && <AnalysisExplanation analysis={t.analysis} />}
             {t.artifacts?.map((card) => (
               <AskCard
                 key={card.id}

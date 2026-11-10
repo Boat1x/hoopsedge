@@ -65,7 +65,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(dialog.getByRole('heading', { name: 'Baseline comparison' })).toBeVisible();
     await dialog.getByRole('tab', { name: 'Model insights', exact: true }).click();
     await expect(dialog.getByRole('region', { name: 'Historical validation results' })).toBeVisible();
-    await expect(dialog.getByText(/Real NHL results, replayed retrospectively/)).toBeVisible();
+    await expect(dialog.getByText(/Player variability was fitted through/)).toBeVisible();
     await dialog.getByLabel('NHL question', { exact: true }).fill('Project NYR Sample center');
     await dialog.getByRole('button', { name: 'Ask NHL', exact: true }).click();
     await expect(dialog.getByText(/expected ice time .* prior appearances/)).toBeVisible();

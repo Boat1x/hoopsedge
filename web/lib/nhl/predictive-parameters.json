@@ -1,0 +1,37 @@
+{
+  "version": "nhl-predictive-count-v2",
+  "trainedThrough": "2026-02-28",
+  "dispersionFitThrough": "2025-12-31",
+  "teamScoring": {
+    "kind": "legacy-shrunk-means",
+    "coefficients": null,
+    "features": [
+      "intercept",
+      "logOwnGoalsForOverThree",
+      "logOpponentGoalsAgainstOverThree",
+      "homeIndicator"
+    ],
+    "ridge": null
+  },
+  "countDispersion": {
+    "shots_on_goal": 0.11643305122278544,
+    "goals": 0.3031074695341735,
+    "assists": 0.18392261825147713,
+    "points": 0.06858833344827345,
+    "saves": 0.05753406156983763
+  },
+  "sourceHashes": [
+    {
+      "season": "20252026",
+      "sha256": "899011a92c6fcac152e9d7af1f1e6187c28d9fd5130200e3c820540f5b46548f"
+    },
+    {
+      "season": "20262027",
+      "sha256": "94d6c3743f5f15697a4ed11141f41a1ecae6ff9b7b84e6598b5ff43bc9f6fed5"
+    }
+  ],
+  "status": "retrospective-research",
+  "trainingGames": 578,
+  "selectionGames": 314,
+  "refitGames": 892
+}

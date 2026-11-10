@@ -59,3 +59,14 @@ test('account save revision survives reload and expired sessions use Slide sign-
  await page.locator('#account-button').click();
  await expect(page.getByRole('link',{name:'Sign in to Slide',exact:true})).toHaveAttribute('href','/login?next=%2Fufc');
 });
+test('UFC model assistant resolves server evidence and remains usable on mobile',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ufc');await expect(page.locator('#feed-status')).toContainText('4 announced fights');
+ await page.locator('#slide-ai-question').fill('What supports each fighter, and what is uncertain?');
+ await page.locator('#slide-ai-submit').click();
+ await expect(page.locator('#slide-ai-answer')).toContainText('Evidence and sources');
+ await expect(page.locator('#slide-ai-answer')).toContainText('Winner forecast');
+ await expect(page.locator('#slide-ai-answer')).toContainText('not untouched prospective validation');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.locator('.slide-ai-panel').screenshot({path:'../outputs/ufc-model-analysis-mobile.png'});
+});

@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoNhlSlate } from "@/lib/nhl/demo";
 const mocks = vi.hoisted(() => ({ viewer: vi.fn(), slate: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/data", () => ({ getViewer: mocks.viewer }));
 vi.mock("@/lib/env", () => ({ DEMO: false }));
 vi.mock("@/lib/nhl/data", () => ({ getNhlSlate: mocks.slate }));
 import { POST } from "@/app/api/nhl/ask/route";
-const request = (body: unknown) => new Request("http://localhost/api/nhl/ask", { method: "POST", body: JSON.stringify(body) });
-beforeEach(() => { vi.clearAllMocks(); mocks.viewer.mockResolvedValue({ groups: [{}] }); mocks.slate.mockResolvedValue(createDemoNhlSlate(new Date("2026-11-03T14:00:00Z"))); });
+const request = (body: unknown) => new Request("http://localhost/api/nhl/ask", { method: "POST", headers: {origin:"http://localhost"}, body: JSON.stringify(body) });
+beforeEach(() => { vi.clearAllMocks(); mocks.viewer.mockResolvedValue({ userId: "test-viewer", groups: [{}] }); mocks.slate.mockResolvedValue(createDemoNhlSlate(new Date("2026-11-03T14:00:00Z"))); });
 describe("NHL assistant API boundaries", () => {
+  it("rejects cross-origin and oversized requests before calling a provider", async () => {
+    expect((await POST(new Request("http://localhost/api/nhl/ask",{method:"POST",headers:{origin:"https://other.example"},body:JSON.stringify({question:"Analyze Rangers"})}))).status).toBe(403);
+    expect((await POST(request({question:"Analyze Rangers",padding:"x".repeat(10000)}))).status).toBe(400);
+  });
   it("authenticates membership before reading model inputs", async () => {
     mocks.viewer.mockResolvedValue({ groups: [] });
     expect((await POST(request({ question: "Analyze Rangers" }))).status).toBe(401);

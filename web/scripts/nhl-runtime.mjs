@@ -8,7 +8,7 @@ export async function compileNhl(extra = []) {
   const out = resolve(web, 'tests/generated/nhl-runtime'); await mkdir(out, { recursive: true });
   const result = spawnSync(process.execPath, [resolve(web, 'node_modules/typescript/bin/tsc'),
     'lib/nhl/provider.ts', 'lib/nhl/evaluation.ts', ...extra,
-    '--outDir', out, '--module', 'commonjs', '--target', 'ES2022', '--skipLibCheck', '--esModuleInterop', '--strict'], { cwd: web, stdio: 'inherit' });
+    '--resolveJsonModule', '--outDir', out, '--module', 'commonjs', '--target', 'ES2022', '--skipLibCheck', '--esModuleInterop', '--strict'], { cwd: web, stdio: 'inherit' });
   if (result.status !== 0) throw new Error('NHL runtime compilation failed');
   await writeFile(resolve(out, 'package.json'), '{"type":"commonjs"}\n');
   const require = createRequire(import.meta.url);

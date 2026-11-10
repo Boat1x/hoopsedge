@@ -63,3 +63,24 @@ footer{max-width:1440px;margin:0 auto;padding:24px 28px;color:var(--ink-3);borde
 }
 .fight .fightlabel{background:transparent;color:var(--ink-2);border:0}
 .fight .weightclass{background:var(--raised);color:var(--ink-2);border:1px solid var(--line-strong)}
+
+.slide-ai-panel { border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:clamp(18px,3vw,32px); margin-block:32px; }
+.slide-ai-heading { display:flex; justify-content:space-between; gap:20px; align-items:start; }
+.slide-ai-heading h2 { margin:8px 0; font-size:clamp(24px,4vw,34px); letter-spacing:-.04em; }
+.slide-ai-heading p { color:var(--ink-2); line-height:1.6; }
+.slide-ai-sport { font-size:12px; letter-spacing:.12em; padding:7px 10px; border:1px solid var(--line); border-radius:5px; }
+#slide-ai-form { display:grid; grid-template-columns:minmax(180px,1fr) minmax(220px,2fr) auto; gap:14px; align-items:end; margin-top:20px; }
+#slide-ai-form label { display:grid; gap:8px; color:var(--ink-2); font-size:12px; }
+#slide-ai-form input,#slide-ai-form select { width:100%; min-width:0; padding:12px; color:var(--ink); background:var(--page); border:1px solid var(--line-strong); border-radius:7px; font:inherit; font-size:14px; }
+#slide-ai-form button { min-height:44px; }
+#slide-ai-form button:disabled { opacity:.6; cursor:wait; }
+.slide-ai-result { border-top:1px solid var(--line); margin-top:24px; padding-top:20px; overflow-wrap:anywhere; }
+.slide-ai-result p { line-height:1.7; color:var(--ink-2); margin:12px 0; }
+.slide-ai-result h4 { margin-top:22px; }
+.slide-ai-result small,.slide-ai-meta { color:var(--ink-3)!important; font-size:12px; }
+.slide-ai-result details { border-top:1px solid var(--line); padding-top:16px; margin-top:20px; }
+.slide-ai-result summary { cursor:pointer; color:var(--accent-fill); }
+.slide-ai-result dl>div { padding:12px 0; border-bottom:1px solid var(--line); }
+.slide-ai-result dt { font-weight:650; font-size:13px; }
+.slide-ai-result dd { margin:6px 0 0; color:var(--ink-2); font-size:13px; line-height:1.6; }
+@media(max-width:760px){#slide-ai-form {grid-template-columns:1fr}#slide-ai-form button {width:100%}}

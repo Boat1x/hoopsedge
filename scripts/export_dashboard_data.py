@@ -39,7 +39,9 @@ dump("headline", [{
 
 dump("information", [{
     "market": mk, "n": r["n"], "logloss_market": rd(r["logloss_market"], 4), "logloss_model": rd(r["logloss_model"], 4),
-    "logloss_blend": rd(r["logloss_blend_loso"], 4), "delta_blend_vs_market": rd(r["delta_blend_vs_market"], 4),
+    "logloss_blend": rd(r.get("logloss_blend_walkforward", r.get("logloss_blend_loso")), 4),
+    "evaluation_method": r.get("evaluation_method", "legacy-leave-one-season-out"),
+    "delta_blend_vs_market": rd(r["delta_blend_vs_market"], 4),
     "delta_lo": rd(r["delta_ci95"][0], 4), "delta_hi": rd(r["delta_ci95"][1], 4),
     "z_model": rd(r["z_model"], 1), "blend_weight": rd(r["blend_weight_all"], 2)} for mk, r in S["information"].items()])
 

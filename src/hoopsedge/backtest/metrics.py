@@ -52,6 +52,40 @@ def best_blend_weight(y: np.ndarray, p_model: np.ndarray, p_mkt: np.ndarray) -> 
     return float(grid[int(np.argmin(ll))])
 
 
+def chronological_blend(frame: pd.DataFrame) -> dict:
+    """Fit each test season on strictly earlier seasons AND earlier game dates.
+
+    The first season is warmup, not an evaluated zero-weight model. Changing a
+    later season's outcomes cannot change an earlier forecast or selected weight.
+    """
+    required = ["date", "season", "y", "p_model", "p_mkt"]
+    if frame.empty or any(column not in frame for column in required):
+        raise ValueError("Chronological blending requires dated model/market observations.")
+    dates = pd.to_datetime(frame["date"], utc=True, errors="raise")
+    if dates.isna().any() or frame["season"].isna().any():
+        raise ValueError("Missing season or game date.")
+    values = frame[["y", "p_model", "p_mkt"]].to_numpy(dtype=float)
+    if not np.isfinite(values).all() or not np.isin(values[:, 0], [0, 1]).all() or ((values[:, 1:] < 0) | (values[:, 1:] > 1)).any():
+        raise ValueError("Invalid outcomes or probabilities for blend evaluation.")
+    p_blend = np.full(len(frame), np.nan)
+    evaluated = np.zeros(len(frame), dtype=bool)
+    folds = {}
+    for season in sorted(frame["season"].unique()):
+        test = (frame["season"] == season).to_numpy()
+        train = ((frame["season"] < season) & (dates < dates[test].min())).to_numpy()
+        if not train.any():
+            continue
+        weight = best_blend_weight(values[train, 0], values[train, 1], values[train, 2])
+        p_blend[test] = sigmoid(weight * logit(_clip(values[test, 1])) + (1 - weight) * logit(_clip(values[test, 2])))
+        evaluated[test] = True
+        folds[int(season)] = {"weight": weight, "training_rows": int(train.sum()),
+                              "training_seasons": sorted(int(s) for s in frame.loc[train, "season"].unique()),
+                              "training_through": dates[train].max().isoformat(),
+                              "test_from": dates[test].min().isoformat(), "test_rows": int(test.sum())}
+    return {"p_blend": p_blend, "evaluated": evaluated, "folds": folds,
+            "warmup_rows": int((~evaluated).sum()), "method": "expanding-prior-seasons"}
+
+
 def market_frame(games: pd.DataFrame, market: str) -> pd.DataFrame:
     """Rows with y (outcome), p_model, p_mkt for one market; pushes removed."""
     g = games.copy()
@@ -80,21 +114,19 @@ def information_test(games: pd.DataFrame, market: str, n_boot: int = 400, seed: 
 
     Fits y ~ logit(p_mkt) + logit(p_model); reports the model coefficient and
     z-score, the best logit-blend weight, and the log-loss change from
-    blending (leave-one-season-out, so the weight is never fit on the season
-    it's scored on), with a bootstrap CI over game dates.
+    blending with expanding prior-season training only, with a bootstrap CI
+    over game dates. The earliest season is warmup and is not scored.
     """
-    f = market_frame(games, market)
+    all_rows = market_frame(games, market)
+    walk = chronological_blend(all_rows)
+    if not walk["evaluated"].any():
+        raise ValueError("Need at least two chronological seasons to evaluate a fitted blend.")
+    f = all_rows.loc[walk["evaluated"]].copy()
     y = f["y"].to_numpy()
     lm, lk = logit(_clip(f["p_model"])), logit(_clip(f["p_mkt"]))
     b, se = logistic_fit(np.column_stack([lk, lm]), y)
-    seasons = sorted(f["season"].unique())
-    p_blend = np.empty(len(f))
-    weights = {}
-    for s in seasons:
-        tr, te = (f["season"] != s).to_numpy(), (f["season"] == s).to_numpy()
-        w = best_blend_weight(y[tr], f["p_model"].to_numpy()[tr], f["p_mkt"].to_numpy()[tr]) if tr.any() else 0.0
-        weights[int(s)] = w
-        p_blend[te] = sigmoid(w * lm[te] + (1 - w) * lk[te])
+    p_blend = walk["p_blend"][walk["evaluated"]]
+    weights = {s: fold["weight"] for s, fold in walk["folds"].items()}
     ll_mkt = -(y * np.log(_clip(f["p_mkt"])) + (1 - y) * np.log(1 - _clip(f["p_mkt"])))
     ll_bl = -(y * np.log(_clip(p_blend)) + (1 - y) * np.log(1 - _clip(p_blend)))
     ll_mod = -(y * np.log(_clip(f["p_model"])) + (1 - y) * np.log(1 - _clip(f["p_model"])))
@@ -108,20 +140,24 @@ def information_test(games: pd.DataFrame, market: str, n_boot: int = 400, seed: 
         pick = rng.choice(ud, len(ud), replace=True)
         ii = np.concatenate([idx_by_date[x] for x in pick])
         boots.append(d[ii].mean())
-    w_all = best_blend_weight(y, f["p_model"].to_numpy(), f["p_mkt"].to_numpy())
+    # A separate final fit is suitable for FUTURE deployment, never for scoring
+    # these historical observations. Keep the warmup season in this final fit.
+    w_all = best_blend_weight(all_rows["y"].to_numpy(), all_rows["p_model"].to_numpy(), all_rows["p_mkt"].to_numpy())
     return {"market": market, "n": int(len(f)),
             "logloss_market": float(ll_mkt.mean()), "logloss_model": float(ll_mod.mean()),
-            "logloss_blend_loso": float(ll_bl.mean()),
+            "logloss_blend_walkforward": float(ll_bl.mean()),
+            "evaluation_method": walk["method"], "warmup_rows": walk["warmup_rows"], "folds": walk["folds"],
             "delta_blend_vs_market": float(d.mean()),
             "delta_ci95": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))],
             "coef_market": float(b[1]), "coef_model": float(b[2]), "z_model": float(b[2] / se[2]),
-            "blend_weight_all": w_all, "blend_weight_by_heldout_season": weights,
+            "blend_weight_all": w_all, "blend_weight_by_test_season": weights,
+            "deployment_fit_through": str(pd.to_datetime(all_rows["date"], utc=True).max()),
             "brier_market": brier(y, f["p_mkt"]), "brier_model": brier(y, f["p_model"]),
             "p_blend": p_blend, "frame": f}
 
 
 def bet_simulation(info: dict, closing: pd.DataFrame | None = None, thresholds=(0.0, 0.02, 0.04, 0.06)) -> pd.DataFrame:
-    """Flat 1u bets at the closing number using the leave-one-season-out
+    """Flat 1u bets at the closing number using the chronological walk-forward
     blended probability, paid at the consensus (median) closing price of the
     side bet (-110 if a price is missing). Betting into the close is the
     hardest version of the test: there is no line movement left to capture."""

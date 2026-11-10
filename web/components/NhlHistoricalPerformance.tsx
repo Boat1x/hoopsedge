@@ -1,7 +1,24 @@
 import evidence from "@/lib/nhl/validation-summary.json";
+import predictive from "@/lib/nhl/predictive-validation.json";
 import styles from "./NhlBoard.module.css";
 
 export function NhlHistoricalPerformance({ modelVersion }: { modelVersion: string }) {
+  if (modelVersion === predictive.modelVersion) return <section className={styles.panel} aria-label="Historical validation results">
+    <h3>Predictive model validation</h3>
+    <p className={styles.notice}>Player variability was fitted through {predictive.fitThrough}. Later periods below were excluded from fitting and model selection. These are retrospective reconstructions; prospective calibration remains unestablished.</p>
+    <p>Team scoring means remain unchanged: a proposed replacement did not improve both win log loss and total CRPS in selection. Player ranges now use fitted Gamma–Poisson distributions.</p>
+    {predictive.reports.map(r => <section key={r.period} className={styles.panel}>
+      <h3>{r.from} through {r.through} · {r.games} games</h3>
+      <dl className={styles.metaGrid}>
+        <div><dt>Goalie save CRPS · prior / current</dt><dd>{r.players.saves.baseline.crps.toFixed(3)} / {r.players.saves.candidate.crps.toFixed(3)}</dd></div>
+        <div><dt>Goalie 80% range coverage · prior / current</dt><dd>{(r.players.saves.baseline.coverage80 * 100).toFixed(1)}% / {(r.players.saves.candidate.coverage80 * 100).toFixed(1)}%</dd></div>
+        <div><dt>Goalie range width · prior / current</dt><dd>{r.players.saves.baseline.width80.toFixed(1)} / {r.players.saves.candidate.width80.toFixed(1)} saves</dd></div>
+        <div><dt>Player shots CRPS · prior / current</dt><dd>{r.players.shots_on_goal.baseline.crps.toFixed(4)} / {r.players.shots_on_goal.candidate.crps.toFixed(4)}</dd></div>
+      </dl>
+      <p className={styles.muted}>Lower CRPS is better. Paired goalie CRPS change, 95% day-block bootstrap: {r.players.saves.crpsDifference95.map(n => n.toFixed(3)).join(" to ")}. {r.players.saves.n} starting-goalie observations. Ranges are wider and still overcover the nominal 80% target; these are not perfectly calibrated probabilities.</p>
+    </section>)}
+    <p className={styles.muted}>Player evaluation is conditional on participation; goalies on starting. No market-price or profitability claim. Marginals are not independent parlay legs.</p>
+  </section>;
   if (modelVersion !== evidence.modelVersion) return <p className={styles.notice}>No historical report is available for this model version.</p>;
   return <section className={styles.panel} aria-label="Historical validation results">
     <h3>Historical validation</h3>

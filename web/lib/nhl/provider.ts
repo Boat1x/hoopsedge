@@ -1,4 +1,4 @@
-import { buildNhlProjection, NHL_MODEL_VERSION } from "./model";
+import { buildPredictiveNhlProjection, NHL_PREDICTIVE_VERSION } from "./model";
 import { parseBoxscore, parseRoster, parseSchedule, parseTeamSchedule } from "./normalize";
 import type { NhlGameAnalysis, NhlHistoryGame, NhlRosterPlayer, NhlSlate, NhlSource } from "./types";
 import { archiveCoversDate, type NhlHistoryArchive } from "./archive";
@@ -86,7 +86,7 @@ export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.
     return response;
   }, deadline);
   const slate: NhlSlate = {
-    sport: "NHL", date, generatedAt: asOf, source: "nhl", status: "unavailable", games: [], sources: [], warnings: [], modelVersion: NHL_MODEL_VERSION,
+    sport: "NHL", date, generatedAt: asOf, source: "nhl", status: "unavailable", games: [], sources: [], warnings: [], modelVersion: NHL_PREDICTIVE_VERSION,
   };
   let games;
   try {
@@ -165,7 +165,7 @@ export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.
     try {
       const history = [...new Map([...homeHistory, ...awayHistory].map((g) => [g.id, g])).values()];
       const roster = [...(teamRosters.get(game.home.id) ?? []), ...(teamRosters.get(game.away.id) ?? [])];
-      const projection = buildNhlProjection({ game, history, roster, asOf: slate.generatedAt, options: { maxTeamGames: HISTORY_GAMES, maxPlayerGames: HISTORY_GAMES } });
+      const projection = buildPredictiveNhlProjection({ game, history, roster, asOf: slate.generatedAt, options: { maxTeamGames: HISTORY_GAMES, maxPlayerGames: HISTORY_GAMES } });
       if (projection.sample.homeGames < MIN_HISTORY_GAMES || projection.sample.awayGames < MIN_HISTORY_GAMES) return { ...base, unavailableReason: "Too few boxscores passed the model's point-in-time checks." };
       return { game, projection, warnings };
     } catch {

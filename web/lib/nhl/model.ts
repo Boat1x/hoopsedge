@@ -3,6 +3,9 @@ import type {
   NhlModelInput, NhlModelOptions, NhlPlayerProjection, NhlProjection, NhlSkaterGame,
 } from "./types";
 
+import predictiveParameters from "./predictive-parameters.json";
+
+export const NHL_PREDICTIVE_VERSION = predictiveParameters.version;
 export const NHL_MODEL_VERSION = "nhl-poisson-baseline-v1";
 
 /** These are disclosed assumptions, not parameters fitted to a backtest. */
@@ -66,6 +69,28 @@ export function poissonPmf(mean: number): number[] {
   for (let n = mode; n > 0; n--) pmf[n - 1] = pmf[n] * n / mean;
   for (let n = mode; n < maximum; n++) pmf[n + 1] = pmf[n] * mean / (n + 1);
   return normalized(pmf);
+}
+
+/** Gamma–Poisson predictive marginal: Var(Y) = mean + dispersion * mean².
+ * Centered recurrence avoids underflow; the remaining geometric tail is bounded.
+ * Dispersion is fitted on earlier dates, never on the requested game outcome. */
+export function predictiveCountPmf(mean: number, dispersion: number): number[] {
+  if (!finite(mean) || mean < 0 || mean > 1_000 || !finite(dispersion) || dispersion < 0 || dispersion > 2)
+    throw new RangeError("Invalid predictive count parameters.");
+  if (dispersion < 1e-7 || mean === 0) return poissonPmf(mean);
+  const shape = 1 / dispersion, q = mean / (shape + mean);
+  const mode = Math.max(0, Math.floor((shape - 1) * mean / shape));
+  const pmf = new Array<number>(mode + 1).fill(0);
+  pmf[mode] = 1;
+  for (let n = mode; n > 0; n--) pmf[n - 1] = pmf[n] * n / ((n - 1 + shape) * q);
+  let mass = sum(pmf);
+  for (let n = mode; n < 9_998; n++) {
+    const next = pmf[n] * (n + shape) / (n + 1) * q;
+    pmf.push(next); mass += next;
+    const upperRatio = Math.max(q, (n + 1 + shape) / (n + 2) * q);
+    if (upperRatio < 1 && next * upperRatio / (1 - upperRatio) < mass * 1e-12) return normalized(pmf);
+  }
+  throw new RangeError("Predictive count tail exceeded the numerical limit.");
 }
 
 function validatePmf(pmf: readonly number[]): void {
@@ -203,9 +228,19 @@ function teamRates(history: NhlHistoryGame[], teamId: string, options: Required<
     shotsFor: shrink(shotsFor, options.teamShotsPrior), shotsAgainst: shrink(shotsAgainst, options.teamShotsPrior) };
 }
 
-const market = (stat: NhlMarketProjection["stat"], mean: number): NhlMarketProjection => ({ stat, mean, pmf: poissonPmf(mean) });
+export function buildPredictiveNhlProjection(input: NhlModelInput): NhlProjection {
+  // Frozen training and selection dates prevent backcasting fitted parameters.
+  if (input.game.gameDate <= predictiveParameters.trainedThrough || easternDate(instant(input.asOf)) <= predictiveParameters.trainedThrough)
+    return buildNhlProjection(input);
+  return buildNhlProjection(input, "predictive");
+}
 
-export function buildNhlProjection(input: NhlModelInput): NhlProjection {
+/** The default remains the frozen v1 engine for reproducible historical receipts. */
+export function buildNhlProjection(input: NhlModelInput, variant: "baseline" | "predictive" = "baseline"): NhlProjection {
+  const predictive = variant === "predictive";
+  const market = (stat: NhlMarketProjection["stat"], mean: number): NhlMarketProjection => ({
+    stat, mean, pmf: predictive ? predictiveCountPmf(mean, predictiveParameters.countDispersion[stat]) : poissonPmf(mean),
+  });
   const { game, asOf } = input;
   const cutoff = instant(asOf), start = instant(game.startTimeUTC);
   if (!finite(cutoff) || !finite(start) || !calendarDate(game.gameDate)
@@ -309,7 +344,7 @@ export function buildNhlProjection(input: NhlModelInput): NhlProjection {
     const goals = market("goals", estimate("goals", goalsFactor));
     const assists = market("assists", estimate("assists", goalsFactor));
     const points = { stat: "points" as const, mean: goals.mean + assists.mean,
-      pmf: convolvePmfs(goals.pmf, assists.pmf) };
+      pmf: predictive ? predictiveCountPmf(goals.mean + assists.mean, predictiveParameters.countDispersion.points) : convolvePmfs(goals.pmf, assists.pmf) };
     players.push({ ...common, kind: "skater", sampleGames: rows.length,
       lowSample: rows.length < options.lowSampleGames, expectedToiMinutes,
       conditionalOnStarting: false, markets: [shots, goals, assists, points] });
@@ -320,15 +355,15 @@ export function buildNhlProjection(input: NhlModelInput): NhlProjection {
   if (players.some(p => p.kind === "goalie")) warnings.push("Goalie save estimates are separate 60-minute scenarios conditional on starting. No starter is confirmed by this model.");
 
   return {
-    modelVersion: NHL_MODEL_VERSION, asOf, status: "baseline",
+    modelVersion: predictive ? NHL_PREDICTIVE_VERSION : NHL_MODEL_VERSION, asOf, status: predictive ? "research" : "baseline",
     homeExpectedGoals, awayExpectedGoals, ...nhlScoreDistribution(homeExpectedGoals, awayExpectedGoals),
     players, teamInputs: { home, away }, sample: { homeGames: home.games, awayGames: away.games, excludedGames },
     assumptions: options, warnings,
     limits: [
-      "Uncalibrated count baseline; no learned betting edge, validated recommendations or ROI claim.",
+      predictive ? "Predictive count research model; dispersion fitted through 2025-12-31 and evaluated on later dates. Prospective calibration and betting profitability remain unestablished." : "Uncalibrated count baseline; no learned betting edge, validated recommendations or ROI claim.",
       "Team regulation rates average prior scoring and opponent conceding rates with disclosed pseudo-game priors. Overtime/shootout winner share uses regulation scoring-rate share.",
       "Player ice time uses recent appearances; no confirmed lineup, power-play role, injury, travel or line-combination adjustment is available.",
-      "Player rates shrink toward the loaded skater pool, whose 60-minute prior is 5 shots, 0.5 goals and 0.8 assists. Goal and assist marginals are convolved for points under independence.",
+      "Player rates shrink toward the loaded skater pool, whose 60-minute prior is 5 shots, 0.5 goals and 0.8 assists. " + (predictive ? "Each player statistic uses its own fitted Gamma–Poisson dispersion. Points preserve the goal-plus-assist mean, with separately fitted marginal variance." : "Goal and assist marginals are convolved for points under independence."),
       "Player distributions are independent marginal approximations, not a coherent joint game simulation. Do not multiply them for a same-game parlay.",
       "Goalie scenarios multiply projected opponent shots by a shrunk save probability. They assume a 60-minute starting role, while team shot history includes ordinary overtime; starter probabilities, pulls, relief appearances and separate overtime workload are not modeled.",
       "Player stats include ordinary overtime but never the shootout deciding marker. Final team totals add one deciding goal to regulation ties.",

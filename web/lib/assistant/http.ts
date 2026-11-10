@@ -84,3 +84,15 @@ export function publicError(e: unknown): { error: string; status: number } {
       "The saved data or calculation could not be loaded. Retry this request; no partial ticket was calculated.",
   };
 }
+
+/** Next's internal request URL can use localhost behind a proxy. The Host
+ * header is the browser's request authority; never trust a client-supplied
+ * forwarded-host value for CSRF checks. */
+export function sameOrigin(request: Request): boolean {
+  try {
+    const raw=request.headers.get('origin');if(!raw)return false;
+    const origin=new URL(raw),url=new URL(request.url),host=request.headers.get('host')??url.host;
+    return origin.origin===raw && origin.host.toLowerCase()===host.toLowerCase()
+      && origin.protocol===url.protocol && ['https:','http:'].includes(origin.protocol);
+  } catch {return false}
+}

@@ -47,7 +47,7 @@ export type NhlStat = "shots_on_goal" | "goals" | "assists" | "points" | "saves"
 export interface NhlMarketProjection {
   stat: NhlStat;
   mean: number;
-  /** Index = integer outcome. Numerical omitted Poisson tail is below 1e-12. */
+  /** Index = integer outcome. Numerical omitted count-distribution tail is below 1e-12. */
   pmf: number[];
 }
 
@@ -81,7 +81,7 @@ export interface NhlModelOptions {
 export interface NhlProjection {
   modelVersion: string;
   asOf: string;
-  status: "baseline";
+  status: "baseline" | "research";
   /** Regulation scoring means, not final scoreboard forecasts. */
   homeExpectedGoals: number; awayExpectedGoals: number;
   /** Final scoreboard means, including the OT/SO deciding goal. */

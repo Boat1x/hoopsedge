@@ -27,6 +27,7 @@ export interface AnalysisArtifact {
   }[];
 }
 export interface ResearchResult {
+  analysis?: import("../analysis/types").GroundedAnalysis;
   reply: string;
   artifacts: AnalysisArtifact[];
   proposals: { label: string; legs: SlipLeg[] }[];
