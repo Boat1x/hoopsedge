@@ -2,10 +2,12 @@
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {buildFighterCore} from './ufc-inference.mjs';
 const web=fileURLToPath(new URL('../',import.meta.url));
 const source=path.join(web,'../integrations/onlyfights');
 const output=path.join(web,'public/ufc-assets');
 await mkdir(output,{recursive:true});
+const coreNames=await buildFighterCore(path.join(source,'public/fighter-ai.js'),path.join(output,'model-core.js'),path.join(web,'lib/ufc/inference.generated.ts'));
 function replaceRequired(s,from,to){if(!s.includes(from))throw Error('Upstream changed: '+from.slice(0,90));return s.replace(from,to)}
 function branding(s){return s.replaceAll('OnlyFights','Slide Picks').replaceAll('ONLYFIGHTS','SLIDE PICKS').replaceAll('OnlyFists','Slide Picks').replaceAll('onlyfights-','slide-ufc-').replaceAll('#Slide Picks','#SlidePicks').replaceAll('Barlow Condensed','Archivo').replaceAll('DM Sans','Archivo').replaceAll('Trust your read.','Know the number before you pick.');}
 function paths(s){return s.replaceAll("'/api/","'/api/ufc/").replaceAll('"/api/','"/api/ufc/').replaceAll("'/?share=","'/ufc?share=").replaceAll('"/?share=','"/ufc?share=').replaceAll("'/?betaShare=","'/ufc?betaShare=").replaceAll('"/?betaShare=','"/ufc?betaShare=').replaceAll('href="/privacy"','href="/ufc/privacy"').replaceAll("'/poster-background.png'","'/ufc-assets/poster-background.png'").replaceAll("'of-","'slide-ufc:'+SLIDE_VIEWER_ID+':").replace(/getJSON\('((?:model-data|profile-seed|fighter-model)\.json)/g,"getJSON('/ufc-assets/$1");}
@@ -27,6 +29,7 @@ shell=shell.replace(/<div class="logo wordmark"[\s\S]*?<\/div>/,'');
 shell=shell.replace('<header>','<header class="ufc-toolbar">').replace('<main class="wrap">','<main class="wrap" id="slide-ufc-main">');
 shell=shell.replace('Build your fight night.','Your fight night.').replace('Pick winners. Add a method or round. Build your parlays.','Research the card, make your calls, and keep your picks together.');
 shell=shell.replace('<span>Slide Picks · Know the number before you pick.</span>','<span>Slide Picks · NBA · NHL · UFC</span>');
+shell=replaceRequired(shell,'<script src="/ufc-assets/fighter-ai.js','<script src="/ufc-assets/model-core.js"></script><script src="/ufc-assets/fighter-ai.js');
 shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script></body>');
 await writeFile(path.join(web,'lib/ufc/shell.html'),shell);
 for(const name of await readdir(path.join(source,'public'))){
@@ -35,6 +38,15 @@ for(const name of await readdir(path.join(source,'public'))){
  if(!/\.(js|css)$/.test(name)){await writeFile(path.join(output,name),await readFile(src));continue}
  let s=paths(branding(await readFile(src,'utf8')));
  if(name.endsWith('.css'))s=colors(s);
+ if(name==='fighter-ai.js'){
+  const delegates={trainedPredict:'predict',trainedDistribution:'distribution',trainedWinner:'winner',performanceFeatures:'features',measuredStats:'measured',boutPerformance:'boutStats',applyPerformanceBout:'applyBout'};
+  s=s.split('\n').filter(line=>!line.startsWith('const aiSigmoid=')&&!line.startsWith('const aiSoftmax=')).map(line=>{
+    const name=coreNames.find(n=>line.startsWith('function '+n+'('));
+    return !name?line:delegates[name]?`function ${name}(...args){return window.SlideFighterModel.create(fighterAI).${delegates[name]}(...args)}`:'';
+  }).join('\n');
+  s=s.replace(/function plainSignals\(i,side\)\{[^\n]+/,`function plainSignals(i,side){const w=winForecast(i,side);if(w.p==null)return [w.status];const name=roster[i][side][1],rows=fighterAI.features.map((f,j)=>{const neutral=w.x.slice();neutral[j]=0;return {label:f.label,delta:w.p-trainedWinner(neutral)}});const positive=rows.filter(r=>r.delta>0).sort((a,b)=>b.delta-a.delta)[0],negative=rows.filter(r=>r.delta<0).sort((a,b)=>a.delta-b.delta)[0];const result=[];if(positive)result.push(positive.label+' is a supporting model signal for '+name+'.');if(negative)result.push(negative.label+' cuts against '+name+' in the model.');result.push('These are single-feature sensitivities, not causal effects; correlated factors do not add up to the forecast.');if(w.n<5)result.push('Thin detailed-fight history increases uncertainty.');return result}`);
+  s=replaceRequired(s,"const latest=[modelFighter", "if([match.a,match.b].some(s=>s.lastResult>=currentCard.date.slice(0,10)||s.lastStats>=currentCard.date.slice(0,10))||currentCard.date.slice(0,10)<=fighterAI.training.cutoff){const r={...match,p:null,n:Math.min(match.a.statBouts,match.b.statBouts),status:'Historical snapshot unavailable: current fighter state includes later information'};aiMatchCache.set(key,r);return r}const latest=[modelFighter");
+ }
  if(name==='record.js')s=s.replace("recTile('Locks'","recTile('Favorites'");
  if(name==='app.js'){
   s=s.replaceAll('Make this a lock','Mark as favorite').replaceAll('This is a lock','Personal favorite');

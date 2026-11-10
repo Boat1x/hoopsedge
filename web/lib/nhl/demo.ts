@@ -1,4 +1,4 @@
-import { buildNhlProjection, NHL_MODEL_VERSION } from "./model";
+import { buildPredictiveNhlProjection, NHL_PREDICTIVE_VERSION } from "./model";
 import type { NhlGame, NhlHistoryGame, NhlRosterPlayer, NhlSlate, NhlTeam } from "./types";
 
 /** Synthetic local-only fixtures. No player name or number is a live forecast. */
@@ -44,7 +44,7 @@ export function createDemoNhlSlate(now = new Date()): NhlSlate {
     }
   }
   return {
-    sport: "NHL", date, generatedAt: asOf, source: "demo", status: "ready", modelVersion: NHL_MODEL_VERSION, sources: [], warnings: [],
-    games: games.map((game) => ({ game, projection: buildNhlProjection({ game, history, roster: roster.filter((p) => [game.home.id, game.away.id].includes(p.teamId)), asOf }), warnings: [] })),
+    sport: "NHL", date, generatedAt: asOf, source: "demo", status: "ready", modelVersion: NHL_PREDICTIVE_VERSION, sources: [], warnings: [],
+    games: games.map((game) => ({ game, projection: buildPredictiveNhlProjection({ game, history, roster: roster.filter((p) => [game.home.id, game.away.id].includes(p.teamId)), asOf }), warnings: [] })),
   };
 }

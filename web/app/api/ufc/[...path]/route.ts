@@ -1,3 +1,4 @@
+import { sameOrigin } from '@/lib/assistant/http';
 import { supabaseServer } from '@/lib/supabase/server';
 import { DEMO, SUPABASE_URL, SUPABASE_KEY } from '@/lib/env';
 
@@ -7,7 +8,7 @@ export const maxDuration = 60;
 async function route(request: Request, context: {params: Promise<{path: string[]}>}) {
   const {path} = await context.params;
   const url = new URL(request.url);
-  if (!['GET','HEAD'].includes(request.method) && request.headers.get('origin') !== url.origin) {
+  if (!['GET','HEAD'].includes(request.method) && !sameOrigin(request)) {
     return Response.json({error:'Open this action from Slide.'},{status:403});
   }
   if (path.some(p => !/^[a-zA-Z0-9_-]+$/.test(p))) return Response.json({error:'Not found.'},{status:404});

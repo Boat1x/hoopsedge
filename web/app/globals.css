@@ -1686,3 +1686,16 @@ main.with-slip {
 .date-navigation > span { flex-basis:100%; color:var(--muted, #64748b); }
 .schedule-card { padding:22px; border:1px solid #cbd5e1; border-radius:12px; }
 .schedule-card h2 { font-size:22px; }
+
+.model-explanation { border: 1px solid var(--line); background: var(--panel); padding: 1.1rem; border-radius: 12px; margin-block: 1rem; overflow-wrap: anywhere; }
+.model-explanation-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+.model-explanation-heading h4 { font-size: 1rem; margin: 0; }
+.model-explanation-heading span { color: var(--ink-3); font-size: .75rem; letter-spacing: .08em; }
+.model-explanation p { line-height: 1.65; margin-block: .75rem; }
+.model-explanation h5 { margin: 1rem 0 .25rem; font-size: .9rem; }
+.model-explanation details { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: 1rem; }
+.model-explanation summary { cursor: pointer; font-size: .85rem; color: var(--accent); }
+.model-explanation dl > div { padding-block: .6rem; border-bottom: 1px solid var(--line); }
+.model-explanation dt { font-weight: 650; font-size: .8rem; }
+.model-explanation dd { margin: .25rem 0 0; font-size: .85rem; color: var(--ink-2); line-height: 1.5; }
+.evidence-refs, .model-explanation-note { color: var(--ink-3); font-size: .75rem; }

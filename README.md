@@ -277,7 +277,7 @@ keeping data after cancelling) and SportsDataIO (a quote covering the same).
   structure is what makes same-game parlay prices meaningful.
 * **Pricing.** Power-method de-vig per book, logit-space consensus, then a
   model/market logit blend whose weight per market comes from the backtest
-  (leave-one-season-out). EV is computed at the best available price; stakes are
+  (strictly earlier-season folds for new evaluations). EV is computed at the best available price; stakes are
   quarter Kelly with per-bet, per-parlay and per-slate caps.
 
 ## Backtest results (2022-23 through 2026-27 to date, out of sample)
@@ -402,10 +402,13 @@ recomputing). It raised these caveats, with measured sizes:
   had missed a game the previous week, which is knowable at the open, the edge
   holds but on a small sample: closing win chance of the model's side +4.8 points
   for spreads (95% CI 2.6 to 7.5), +1.7 for totals (0.2 to 3.3).
-* Per-season blend weights are leave-one-season-out, so most seasons are scored
+* The archived results above used leave-one-season-out blends, so most seasons were scored
   with weights that partly saw later seasons, and `blend_weights.json` is fit on
   all scored seasons. The weights are 0.00 to 0.18 either way and move log loss
-  by about 0.0002.
+  by about 0.0002. New evaluation runs use strictly earlier seasons and dates, excluding
+  the first season as warmup; archived results have not been rerun or relabeled.
+  See [model and analysis quality](docs/MODEL-ANALYSIS-QUALITY.md) for the correction,
+  fitted NHL count distributions, UFC inference checks and evidence-backed explanations.
 * All-Star weekend exhibitions (16 games) were in the data and fed the fits.
   They're filtered out now.
 

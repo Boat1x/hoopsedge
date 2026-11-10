@@ -1,4 +1,5 @@
-import { convolvePmfs, nhlScoreDistribution, poissonPmf } from "./model";
+import { convolvePmfs, nhlScoreDistribution, poissonPmf, predictiveCountPmf, NHL_PREDICTIVE_VERSION } from "./model";
+import predictiveParameters from "./predictive-parameters.json";
 import type { NhlGame, NhlPlayerProjection, NhlProjection } from "./types";
 
 export const NHL_SCENARIO_VERSION = "nhl-sensitivity-v1";
@@ -55,9 +56,9 @@ export function calculateNhlScenario(game: NhlGame, baseline: NhlProjection, sce
     const minutesOverride = Object.hasOwn(minutes, player.playerId) ? minutes[player.playerId] : undefined;
     if (minutesOverride == null) return player;
     const ratio = minutesOverride / player.expectedToiMinutes;
-    const markets = player.markets.filter(m => m.stat !== "points").map(m => ({ ...m, mean: m.mean * ratio, pmf: poissonPmf(m.mean * ratio) }));
+    const markets = player.markets.filter(m => m.stat !== "points").map(m => ({ ...m, mean: m.mean * ratio, pmf: baseline.modelVersion === NHL_PREDICTIVE_VERSION ? predictiveCountPmf(m.mean * ratio, predictiveParameters.countDispersion[m.stat]) : poissonPmf(m.mean * ratio) }));
     const goals = markets.find(m => m.stat === "goals"), assists = markets.find(m => m.stat === "assists");
-    if (goals && assists) markets.push({ stat: "points", mean: goals.mean + assists.mean, pmf: convolvePmfs(goals.pmf, assists.pmf) });
+    if (goals && assists) markets.push({ stat: "points", mean: goals.mean + assists.mean, pmf: baseline.modelVersion === NHL_PREDICTIVE_VERSION ? predictiveCountPmf(goals.mean + assists.mean, predictiveParameters.countDispersion.points) : convolvePmfs(goals.pmf, assists.pmf) });
     return { ...player, expectedToiMinutes: minutesOverride, markets };
   });
   return { version: NHL_SCENARIO_VERSION, status: "experimental", assumptions,

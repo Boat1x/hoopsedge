@@ -4,7 +4,7 @@ import { DEMO } from "../env";
 import { supabaseServer } from "../supabase/server";
 import type { ChatTurn, ChatResult } from "./agent";
 export type StoredTurn = ChatTurn &
-  Partial<Pick<ChatResult, "artifacts" | "proposals">> & {
+  Partial<Pick<ChatResult, "artifacts" | "proposals" | "analysis">> & {
     selectedGameId?: string;
     selectedDate?: string;
   };

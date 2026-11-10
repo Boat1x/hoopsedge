@@ -141,6 +141,7 @@ export async function runChat(
         {
           model: process.env.ANTHROPIC_MODEL || CHAT_MODEL,
           max_tokens: 1600,
+          ...((process.env.ANTHROPIC_MODEL || CHAT_MODEL) === CHAT_MODEL ? { thinking: { type: "between_tools" as const }, output_config: { effort: "medium" as const } } : {}),
           system,
           tools: TOOLS,
           messages,
@@ -260,7 +261,7 @@ export async function runChat(
         results.push({
           type: "tool_result",
           tool_use_id: block.id,
-          content: JSON.stringify(value).slice(0, 24000),
+          content: JSON.stringify({reply:value.reply,artifacts:value.artifacts.slice(0,6).map(a=>({...a,facts:a.facts.slice(0,12),legs:undefined})),unverified:value.unverified}),
         });
         console.info("ask.tool", {
           name: block.name,

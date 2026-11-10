@@ -24,7 +24,7 @@ import pandas as pd
 
 from ..data.props import ABSURD_GAP, load_props, main_lines, pair_over_under
 from ..pricing.odds import logit, sigmoid
-from .metrics import _clip, best_blend_weight, log_loss, logistic_fit
+from .metrics import _clip, best_blend_weight, chronological_blend, log_loss, logistic_fit
 
 STATS = ["pts", "reb", "ast", "fg3m", "pra", "pr", "pa", "ra", "stl", "blk", "tov", "sb"]
 
@@ -107,21 +107,16 @@ def information(f: pd.DataFrame, by: str = "stat", min_n: int = 300) -> pd.DataF
         lm, lk = logit(_clip(pm)), logit(_clip(pk))
         b, se = logistic_fit(np.column_stack([lk, lm]), y)
         w_all = best_blend_weight(y, pm, pk)
-        # walk-forward: each season blended with a weight fit on earlier seasons only
-        p_wf = np.full(len(g), np.nan)
-        seasons = sorted(g["season"].unique())
-        for s in seasons[1:]:
-            tr, te = (g["season"] < s).to_numpy(), (g["season"] == s).to_numpy()
-            w = best_blend_weight(y[tr], pm[tr], pk[tr])
-            p_wf[te] = sigmoid(w * lm[te] + (1 - w) * lk[te])
-        sc = ~np.isnan(p_wf)
+        walk = chronological_blend(g)
+        p_wf = walk["p_blend"]
+        sc = walk["evaluated"]
         rows.append({by: key, "n": len(g), "over_rate": float(y.mean()), "p_mkt": float(pk.mean()),
                      "p_model": float(pm.mean()), "z_model": float(b[2] / se[2]), "coef_mkt": float(b[1]),
                      "coef_model": float(b[2]), "w_all": w_all,
                      "ll_mkt": log_loss(y, pk), "ll_model": log_loss(y, pm),
                      "ll_mkt_wf": log_loss(y[sc], pk[sc]) if sc.any() else np.nan,
                      "ll_blend_wf": log_loss(y[sc], p_wf[sc]) if sc.any() else np.nan,
-                     "n_wf": int(sc.sum())})
+                     "n_wf": int(sc.sum()), "evaluation_method": walk["method"], "warmup_rows": walk["warmup_rows"]})
     out = pd.DataFrame(rows)
     if len(out):
         out["ll_gain_wf"] = out["ll_mkt_wf"] - out["ll_blend_wf"]
@@ -142,11 +137,10 @@ def season_weights(f: pd.DataFrame, by: str = "stat", min_n: int = 300) -> dict[
     little history before it gets no entry, so it is not bet in the evaluation."""
     out: dict[tuple, float] = {}
     for key, g in f[~f["push"]].groupby(by):
-        y, pm, pk, ss = g["y"].to_numpy(), g["p_model"].to_numpy(), g["p_mkt"].to_numpy(), g["season"].to_numpy()
-        for s in sorted(set(ss)):
-            tr = ss < s
-            if tr.sum() >= min_n:
-                out[(str(key), int(s))] = best_blend_weight(y[tr], pm[tr], pk[tr])
+        walk = chronological_blend(g)
+        for season, fold in walk["folds"].items():
+            if fold["training_rows"] >= min_n:
+                out[(str(key), int(season))] = fold["weight"]
     return out
 
 

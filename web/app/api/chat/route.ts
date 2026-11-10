@@ -1,3 +1,5 @@
+import { explainEvidence } from "@/lib/analysis/grounded";
+import { nbaEvidence } from "@/lib/analysis/nba";
 import { chatDate } from "@/lib/assistant/date";
 import { validDate } from "@/lib/slateDate";
 import { getSchedule } from "@/lib/scheduleData";
@@ -264,6 +266,8 @@ export async function POST(req: Request) {
       },
       history,
     );
+    const evidence = nbaEvidence(out);
+    if (evidence) out.analysis = await explainEvidence(question, evidence, signal);
     signal.throwIfAborted();
     await assertSnapshot(slate.slate_date, slate);
     const conversation = {
@@ -280,6 +284,7 @@ export async function POST(req: Request) {
           role: "assistant" as const,
           content: out.reply,
           artifacts: out.artifacts,
+          analysis: out.analysis,
           proposals: out.proposals,
         },
       ],

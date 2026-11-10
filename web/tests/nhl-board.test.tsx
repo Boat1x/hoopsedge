@@ -61,7 +61,7 @@ describe("NHL board and matchup", () => {
   it("labels demo estimates, regulation scope, and full game scope explicitly", () => {
     const { container } = render(<NhlBoard slate={slate()} />);
     expect(screen.getByText("Demo data")).toBeTruthy();
-    expect(screen.getByText("Research baseline")).toBeTruthy();
+    expect(screen.getByText("Research model")).toBeTruthy();
     expect(container.textContent).toContain("Starting goalies unconfirmed");
     expect(container.textContent).not.toMatch(/Kelly|recommended stake|DraftKings|puck line/i);
     openMatchup();
