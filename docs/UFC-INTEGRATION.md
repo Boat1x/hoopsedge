@@ -113,6 +113,15 @@ prediction record. The temporary account is removed after deployment acceptance.
 Legacy data import remains a separate task; these checks are not evidence that
 historical accounts migrated.
 
+Protected-preview browser acceptance also passed: actual Slide sign-in and
+redirect, the November 14 card with 12 posted fight lines, cloud restore/save,
+another save after reload, phone layout, NBA/NHL navigation and account links,
+with no browser errors. Local checks passed: 200 Python tests, 296 existing web
+tests, 43 upstream UFC tests, 12 new integration tests, seven browser checks,
+TypeScript, Deno and the Vercel production build. GitHub Actions could not start
+on this PR because the account's billing/spending limit blocked hosted runners;
+its red checks are infrastructure failures, not executed test failures.
+
 The browser's schedule and research requests use an authenticated UFC feed
 adapter. Only the exact ESPN scoreboard, fighter statistics/records, fight
 statistics and odds paths used by the client are allowed; hosts, paths and query

@@ -61,4 +61,5 @@ footer{max-width:1440px;margin:0 auto;padding:24px 28px;color:var(--ink-3);borde
  .bottom-actions{position:static;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}.bottom-actions>div{grid-column:1/-1}.bottom-actions>button{min-height:44px}.bottom-actions strong,.bottom-actions .quiet{color:var(--ink-2)}
  .card-toolbar{min-width:0}.card-toolbar select{min-width:0;width:100%}footer{flex-wrap:wrap;gap:12px}
 }
-.fight .fightlabel{background:var(--raised);color:var(--ink-2);border:1px solid var(--line-strong)}
+.fight .fightlabel{background:transparent;color:var(--ink-2);border:0}
+.fight .weightclass{background:var(--raised);color:var(--ink-2);border:1px solid var(--line-strong)}
