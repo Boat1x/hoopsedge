@@ -1,0 +1,29 @@
+.beta-panel{width:min(920px,94vw);max-height:90dvh;background:var(--page);color:var(--ink);border:1px solid var(--line-strong);border-radius:20px;padding:26px;box-shadow:0 30px 100px #0009}.beta-panel::backdrop{background:#000b;backdrop-filter:blur(7px)}.beta-panel h2{font-size:32px;margin:8px 0 12px}.beta-panel p{line-height:1.6;color:var(--ink-2)}.beta-top{display:flex;justify-content:space-between;align-items:center}.beta-tabs,.beta-actions{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.beta-panel button{cursor:pointer}.beta-panel .beta-tabs button{border:1px solid var(--line-strong);border-radius:20px;padding:9px 15px;background:var(--raised);color:var(--ink-2)}.beta-panel .beta-tabs button.active{background:var(--accent-fill);color:var(--page)}.beta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.beta-card{border:1px solid var(--raised);background:linear-gradient(140deg,var(--raised),var(--page));border-radius:16px;padding:20px;overflow:hidden}.beta-card h3{margin:0 0 8px;font-size:20px}.beta-card ul{padding:0;list-style:none}.beta-card li{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #ffffff0b;font-size:13px}.beta-card li img{width:40px;height:40px;object-fit:cover;object-position:top;border-radius:50%;background:var(--line-strong)}.beta-card li span{display:block;flex:1}.beta-card small{display:block;color:var(--accent-fill);font-size:11px;margin:5px 0}.beta-lock{color:var(--edge)}.beta-form{display:grid;gap:12px;max-width:450px}.beta-form input{background:var(--raised);border:1px solid var(--line-strong);border-radius:8px;color:white;padding:13px;font:inherit}.beta-message{color:var(--accent-fill);white-space:pre-wrap;font-size:13px;min-height:20px}.beta-help{font-size:12px}.beta-panel a{color:var(--accent-fill)}.beta-auth-options{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.beta-native{background:var(--page);border-left:3px solid var(--accent-fill);padding:12px;font-size:12px}@media(max-width:650px){.beta-grid{grid-template-columns:1fr}.beta-panel{padding:18px}.beta-panel h2{font-size:27px}}
+.rec-hero{border:1px solid var(--raised);background:linear-gradient(140deg,var(--raised),var(--page));border-radius:16px;padding:22px;margin-bottom:14px}
+.rec-hero>div{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.rec-big{font-size:48px;font-weight:800;color:var(--accent-fill);line-height:1}
+.rec-rate{font-size:16px;color:var(--ink-2)}
+.rec-hero p{margin:10px 0 0}
+.rec-sub{font-size:12px}
+.rec-form{display:flex;gap:5px;margin-top:12px}
+.rec-form i{font-style:normal;font-weight:700;font-size:11px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px}
+.rec-form i.is-won,.rec-pick.is-won em{background:var(--accent-fill);color:var(--page)}
+.rec-form i.is-lost,.rec-pick.is-lost em{background:var(--raised);color:var(--edge)}
+.rec-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.rec-tile{border:1px solid var(--raised);background:var(--page);border-radius:12px;padding:14px}
+.rec-tile span{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-fill)}
+.rec-tile b{display:block;font-size:22px;margin:6px 0 2px}
+.rec-tile small{display:block;font-size:11px;color:var(--accent-fill);line-height:1.4}
+.rec-breaks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.rec-break{border:1px solid var(--raised);border-radius:12px;padding:12px 14px}
+.rec-break h4{margin:0 0 6px;font-size:13px;color:var(--ink-2)}
+.rec-row{display:grid;grid-template-columns:1fr auto 44px;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff0b;font-size:13px}
+.rec-row small{color:var(--accent-fill);text-align:right}
+.rec-picks{list-style:none;padding:0;margin:0}
+.rec-pick{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff0b;font-size:13px}
+.rec-pick span{flex:1;min-width:0}
+.rec-pick small{display:block;color:var(--accent-fill);font-size:11px;margin-top:2px}
+.rec-pick em{font-style:normal;font-weight:700;font-size:11px;padding:5px 9px;border-radius:20px;background:var(--raised);color:var(--ink-2);white-space:nowrap}
+.rec-pick.is-void em{background:var(--raised);color:var(--edge)}
+.rec-empty{border:1px dashed var(--line-strong);border-radius:16px;padding:22px}
+@media(max-width:650px){.rec-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rec-breaks{grid-template-columns:1fr}.rec-big{font-size:40px}}

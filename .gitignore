@@ -57,3 +57,10 @@ web/date-report/
 test-results/
 
 web/tests/browser/date-clock.txt
+
+# UFC legacy imports contain private account data and are never committed.
+private-imports/
+*.sqlite-shm
+*.sqlite-wal
+.vercel/
+outputs/ufc-*.png

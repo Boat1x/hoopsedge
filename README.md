@@ -1,5 +1,11 @@
 # Slide Picks
 
+**One platform: NBA · NHL · UFC.** The web app serves the NBA board at `/`, NHL at `/nhl`,
+and the full UFC fight-card builder, research, parlays and prediction record at `/ufc`.
+All use Slide sign-in and sport navigation. See [the integration and data-import guide](docs/UFC-INTEGRATION.md).
+Alan's original repository and Git history, including its native iOS source, are preserved in
+`integrations/onlyfights/`.
+
 The app is **Slide Picks** ("Slide" for short); see [docs/BRAND.md](docs/BRAND.md) for the identity system.
 The repository, the Python package (`hoopsedge`), environment variables (`HOOPSEDGE_*`), storage keys
 and the model version string keep the original name on purpose: they are technical identifiers, not branding.

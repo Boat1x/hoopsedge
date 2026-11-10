@@ -9,7 +9,6 @@ import { getDateContext } from "@/lib/dateContext";
 import { getSchedule, getNextGameDay } from "@/lib/scheduleData";
 import { joinSchedule, scheduleMessage } from "@/lib/schedule";
 import { tipTime } from "@/lib/format";
-import SportNav from "@/components/SportNav";
 
 export const metadata = { title: "NBA board" };
 export default async function BoardPage() {
@@ -20,7 +19,7 @@ export default async function BoardPage() {
   const games = slate ? await getGames(date) : [];
   const rows = joinSchedule(schedule, games);
   return <>
-    <SportNav sport="NBA"/><DateNavigation {...context}/>
+    <DateNavigation {...context}/>
     <header className={styles.intro}>
       <span className={styles.eyebrow}>NBA · {date} · America/New_York</span>
       <h1>{date === today ? "Today’s board" : `Board — ${date}`}</h1>

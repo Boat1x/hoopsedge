@@ -8,7 +8,7 @@ export const BRAND = {
   /** the full product name, for titles, metadata and onboarding */
   product: "Slide Picks",
   description:
-    "Model projections, estimated win probabilities and sportsbook prices side by side, with the reasoning behind each estimate.",
+    "NBA, NHL and UFC in one place. Model projections, fight research and sportsbook prices, with the reasoning behind each estimate.",
   tagline: "Know the number before you pick.",
   assistant: "Ask Slide",
   /** brand colors used outside CSS (manifest, theme-color, generated images) */

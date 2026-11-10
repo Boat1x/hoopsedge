@@ -13,7 +13,10 @@
     "test:analysis": "playwright test --config playwright.analysis.config.ts",
     "test:ask": "playwright test --config playwright.ask.config.ts",
     "test:browser:update": "playwright test --update-snapshots",
-    "demo": "HOOPSEDGE_DEMO=1 next dev"
+    "demo": "HOOPSEDGE_DEMO=1 next dev",
+    "ufc:build": "node scripts/build-ufc.mjs",
+    "test:ufc": "node --test tests/ufc/*.test.mjs",
+    "test:ufc:browser": "playwright test --config playwright.ufc.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.135.0",
@@ -27,6 +30,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
     "@playwright/test": "^1.64.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -34,6 +38,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "jsdom": "^30.1.3",
+    "postgres": "^3.4.7",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
   },
