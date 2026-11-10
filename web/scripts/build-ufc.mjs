@@ -1,0 +1,76 @@
+// Adapt the pristine imported UFC client to Slide. Run after pulling upstream changes.
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const web=fileURLToPath(new URL('../',import.meta.url));
+const source=path.join(web,'../integrations/onlyfights');
+const output=path.join(web,'public/ufc-assets');
+await mkdir(output,{recursive:true});
+function replaceRequired(s,from,to){if(!s.includes(from))throw Error('Upstream changed: '+from.slice(0,90));return s.replace(from,to)}
+function branding(s){return s.replaceAll('OnlyFights','Slide Picks').replaceAll('ONLYFIGHTS','SLIDE PICKS').replaceAll('OnlyFists','Slide Picks').replaceAll('onlyfights-','slide-ufc-').replaceAll('#Slide Picks','#SlidePicks').replaceAll('Barlow Condensed','Archivo').replaceAll('DM Sans','Archivo').replaceAll('Trust your read.','Know the number before you pick.');}
+function paths(s){return s.replaceAll("'/api/","'/api/ufc/").replaceAll('"/api/','"/api/ufc/').replaceAll("'/?share=","'/ufc?share=").replaceAll('"/?share=','"/ufc?share=').replaceAll("'/?betaShare=","'/ufc?betaShare=").replaceAll('"/?betaShare=','"/ufc?betaShare=').replaceAll('href="/privacy"','href="/ufc/privacy"').replaceAll("'/poster-background.png'","'/ufc-assets/poster-background.png'").replaceAll("'of-","'slide-ufc:'+SLIDE_VIEWER_ID+':").replace(/getJSON\('((?:model-data|profile-seed|fighter-model)\.json)/g,"getJSON('/ufc-assets/$1");}
+// Map the UFC palette onto Slide's semantic tokens, including light mode.
+function colors(s){return s.replace(/#[a-f\d]{3,8}\b/gi,hex=>{
+ let h=hex.slice(1);if(h.length===3)h=h.split('').map(x=>x+x).join('');if(h.length!==6)return hex;
+ const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));const light=(r+g+b)/3;
+ if(g>r*1.08&&g>b*1.08&&g>170)return 'var(--accent-fill)';
+ if(r>190&&g>130&&b<170)return 'var(--edge)';
+ if(light<24)return 'var(--page)';if(light<48)return 'var(--raised)';if(light<90)return 'var(--line-strong)';
+ if(light<170)return 'var(--ink-3)';if(light<215)return 'var(--ink-2)';return 'var(--ink)';
+ });}
+let shell=branding(await readFile(path.join(source,'app/shell.html'),'utf8'));
+shell=shell.replace(/<link rel="icon"[^>]+>/,'<link rel="icon" href="/icon.svg">').replace(/<link href="https:\/\/fonts.googleapis.com[^>]+>/,'<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">');
+shell=shell.replace(/<style>([\s\S]*?)<\/style>/,(_,css)=>'<style>'+colors(css.replace(/:root\{[^}]+\}/,''))+'</style>');
+shell=shell.replace(/((?:href|src)=")((?:lab|social|beta)\.css|[a-z-]+\.js)/g,'$1/ufc-assets/$2');
+shell=shell.replace('</head>','<link rel="stylesheet" href="/ufc-assets/slide.css"></head>').replace('<body>','<body><!--SLIDE_BOOTSTRAP--><!--SLIDE_DEMO--><!--SLIDE_HEADER--><div class="slide-sports-wrap"><!--SLIDE_SPORTS--></div>');
+shell=shell.replace(/<div class="logo wordmark"[\s\S]*?<\/div>/,'');
+shell=shell.replace('<header>','<header class="ufc-toolbar">').replace('<main class="wrap">','<main class="wrap" id="slide-ufc-main">');
+shell=shell.replace('Build your fight night.','Your fight night.').replace('Pick winners. Add a method or round. Build your parlays.','Research the card, make your calls, and keep your picks together.');
+shell=shell.replace('<span>Slide Picks · Know the number before you pick.</span>','<span>Slide Picks · NBA · NHL · UFC</span>');
+shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script></body>');
+await writeFile(path.join(web,'lib/ufc/shell.html'),shell);
+for(const name of await readdir(path.join(source,'public'))){
+ if(!/\.(js|css|json|png)$/.test(name))continue;
+ const src=path.join(source,'public',name);
+ if(!/\.(js|css)$/.test(name)){await writeFile(path.join(output,name),await readFile(src));continue}
+ let s=paths(branding(await readFile(src,'utf8')));
+ if(name.endsWith('.css'))s=colors(s);
+ if(name==='record.js')s=s.replace("recTile('Locks'","recTile('Favorites'");
+ if(name==='app.js'){
+  s=s.replaceAll('Make this a lock','Mark as favorite').replaceAll('This is a lock','Personal favorite');
+  s=replaceRequired(s,'let currentCard=',"if(!window.SLIDE_UFC.demo)roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));\nlet currentCard=");
+  s=s.replace('let liveMode=false','let liveMode=!window.SLIDE_UFC.demo');
+  s=replaceRequired(s,"if(currentCard.id!=='600061420')return null;","if(!window.SLIDE_UFC.demo||currentCard.id!=='600061420')return null;");
+ }
+ if(name==='poster.js')s=s.replaceAll('#c6f268','#4c8dff').replaceAll('Green picks','Blue picks').replaceAll('Green means','Blue means').replaceAll('LOCK = MY STRONGEST CALL','STAR = PERSONAL FAVORITE').replaceAll('locks','favorites').replaceAll('Locks','Favorites').replaceAll('LOCK:','FAVORITE:');
+ if(name==='beta.js'){
+  s=s.replace(/let betaSession;try\{[^\n]+/,"let betaSession={user:{id:SLIDE_VIEWER_ID}};");
+  s=s.replaceAll('betaRevisions.set(', 'slideSetRevision(');
+  s=s.replace('let betaSession={user:{id:SLIDE_VIEWER_ID}};',`let betaSession={user:{id:SLIDE_VIEWER_ID}};
+// Keep the revision that belongs to this device's draft across reloads. A newer
+// save from another device still conflicts instead of silently losing its picks.
+try{const rows=JSON.parse(localStorage.getItem('slide-ufc:'+SLIDE_VIEWER_ID+':revisions')||'[]');for(const [id,revision] of rows)if(/^\\d{1,16}$/.test(id)&&Number.isSafeInteger(revision)&&revision>0)betaRevisions.set(id,revision)}catch{}
+function slideSetRevision(id,revision){betaRevisions.set(id,revision);try{localStorage.setItem('slide-ufc:'+SLIDE_VIEWER_ID+':revisions',JSON.stringify([...betaRevisions]))}catch{}}
+`);
+  s=s.replace(/async function betaToken\(\)[^\n]+/,"async function betaToken(){return null}");
+  s=s.replace(/async function betaOAuthReturn\(\)[^\n]+/,"async function betaOAuthReturn(){}");
+  s=s.replace(/ if\(!betaSession\)\{box.innerHTML=[^\n]+/,` if(!betaSession){box.innerHTML='<h3>Sign in to Slide</h3><p>Your session ended. Sign in again to save and share picks across all three sports. Your picks on this device are preserved.</p><a class="primary" href="/login?next=%2Fufc">Sign in to Slide</a>';return}`);
+  s=replaceRequired(s,"<button class=\"secondary\" onclick=\"betaAction(betaLinkLegacy)\">Link my existing ChatGPT picks</button><button class=\"secondary\" onclick=\"betaSignOut()\">Sign out</button><button class=\"quiet\" onclick=\"betaAction(betaDeleteAccount)\">Delete account</button>",'<a class="secondary" href="/you">Manage Slide account</a>');
+  s=s.replace('Saving stays private. Publishing creates a public snapshot. Linking requires signing into both accounts and never merges by email alone.','One Slide sign-in for all three sports. Saving stays private. Publishing shares a snapshot with signed-in Slide members.');
+  s=s.replace('FRIENDS BETA','UFC').replace('🔒 LOCK','★ Favorite');
+ }
+ if(name==='live.js'){
+  s=s.replace('Supplemental method + round markets use dated BetUS snapshots when the live feed lacks them. Each price shows its source.', 'Missing markets stay unavailable. Each available price shows its source and must be rechecked at the sportsbook.');
+  s=replaceRequired(s,'id:String(c.id),segment:segment(c),','id:String(c.id),startTime:c.startDate||c.date||e.date,completed:c.status?.type?.completed===true,segment:segment(c),');
+  s=replaceRequired(s,'liveQuotes=quotes;let priced=0;',"quotes.forEach((q,i)=>{const f=e.fights[i],at=Date.parse(f.startTime||e.date);if(!window.SLIDE_UFC.demo&&(f.completed||!Number.isFinite(at)||Date.now()>=at))quotes[i]=null;});liveQuotes=quotes;let priced=0;");
+  // Never present the upstream October snapshot as current prices when the live feed fails.
+  s=replaceRequired(s,"$('price-source').textContent=liveMode?'Last loaded prices':'Oct 27 snapshot';","$('price-source').textContent='Prices unavailable';liveQuotes=[];bookLines=roster.map(()=>[null,null,null,null,null]);roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));liveMode=true;render();");
+  s=s.replace("async function getJSON(url){", "async function getJSON(url){if(/^https:\\/\\//.test(url))url=(window.SLIDE_UFC.demo?'/api/ufc/demo-feed':'/api/ufc/v1/source')+'?url='+encodeURIComponent(url);");
+ }
+ await writeFile(path.join(output,name),s);
+}
+// Use exactly the same light/dark tokens as the main app. Original client styles stay isolated by full-page navigation.
+const global=await readFile(path.join(web,'app/globals.css'),'utf8');
+const tokens=global.slice(0,global.indexOf('\n*,') );
+await writeFile(path.join(output,'tokens.css'),tokens);
+console.log('Built Slide UFC shell and client assets from integrations/onlyfights.');

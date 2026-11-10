@@ -33,7 +33,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <div className="page-head">
-        <h1>Bets</h1>
+        <h1>NBA bets</h1><a href="/ufc?panel=record" className="btn secondary">UFC prediction record</a>
         <p className="sub">Bets are checked against box scores the morning after each game. Tickets with unknown void or push rules remain pending for venue confirmation.</p>
       </div>
 

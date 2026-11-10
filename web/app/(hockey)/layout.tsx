@@ -1,3 +1,4 @@
+import SportNav from "@/components/SportNav";
 import Link from "next/link";
 import { TabBar, TopNav } from "@/components/Nav";
 import { Logo } from "@/components/Logo";
@@ -10,7 +11,7 @@ export default function HockeyLayout({ children }: { children: React.ReactNode }
       <span className="league">NHL</span>
       <TopNav />
     </div></header>
-    <div className="shell app-content"><main>{children}</main></div>
+    <div className="shell app-content"><main><SportNav sport="NHL" />{children}</main></div>
     <TabBar />
   </>;
 }

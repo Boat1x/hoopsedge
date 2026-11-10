@@ -1,0 +1,67 @@
+{
+  "totals": {
+    "picks": 0,
+    "graded": 0,
+    "won": 0,
+    "lost": 0,
+    "void": 0,
+    "pending": 0,
+    "winRate": null
+  },
+  "locks": {
+    "won": 0,
+    "lost": 0,
+    "winRate": null
+  },
+  "method": {
+    "called": 0,
+    "won": 0,
+    "rate": null,
+    "winnerRight": 0,
+    "readRate": null
+  },
+  "round": {
+    "called": 0,
+    "won": 0,
+    "rate": null
+  },
+  "perfect": 0,
+  "market": {
+    "priced": 0,
+    "favorites": {
+      "won": 0,
+      "lost": 0,
+      "winRate": null
+    },
+    "underdogs": {
+      "won": 0,
+      "lost": 0,
+      "winRate": null
+    },
+    "upsets": 0,
+    "expectedWins": 0,
+    "actualWins": 0,
+    "edge": null
+  },
+  "units": {
+    "bets": 0,
+    "profit": 0,
+    "roi": null
+  },
+  "clv": {
+    "tracked": 0,
+    "beat": 0,
+    "avgEdge": null
+  },
+  "streak": {
+    "current": null,
+    "bestWin": 0
+  },
+  "form": [],
+  "breakdowns": {
+    "events": [],
+    "segments": [],
+    "weightclasses": [],
+    "formats": []
+  }
+}

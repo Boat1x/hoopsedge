@@ -3,6 +3,7 @@ import { getDateContext } from "@/lib/dateContext";
 import { getSlipSettings } from "@/lib/slipSettings";
 import Link from "next/link";
 
+import SportNav from "@/components/SportNav";
 import GlobalSlip from "@/components/GlobalSlip";
 import { Logo } from "@/components/Logo";
 import { TabBar, TopNav } from "@/components/Nav";
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       <div className="shell app-content">
-        <main className={settings ? "with-slip" : undefined}>{children}</main>
+        <main className={settings ? "with-slip" : undefined}><SportNav sport="NBA" />{children}</main>
         {settings && <GlobalSlip />}
       </div>
       <TabBar />

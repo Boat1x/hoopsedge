@@ -42,7 +42,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm run ufc:build && git diff --exit-code -- lib/ufc/shell.html public/ufc-assets
       - run: npm test
+      - run: npm run test:ufc
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
+        working-directory: integrations/onlyfights
       - run: npx tsc --noEmit
       - run: npm run build
         env:
@@ -114,6 +118,32 @@ jobs:
           path: |
             web/playwright-report
             web/test-results
+          retention-days: 7
+
+  ufc-browser:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ufc:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ufc-browser-evidence
+          path: |
+            web/test-results
+            outputs/ufc-*.png
           retention-days: 7
 
   ask-browser:

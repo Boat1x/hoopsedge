@@ -1,9 +1,11 @@
 import Link from "next/link";
 import styles from "./SportNav.module.css";
+import { SPORTS, type Sport } from '@/lib/sports';
 
-export default function SportNav({ sport }: { sport: "NBA" | "NHL" }) {
+export default function SportNav({ sport }: { sport: Sport }) {
   return <nav className={styles.sports} aria-label="Sport">
-    <Link href="/" aria-current={sport === "NBA" ? "page" : undefined}>NBA <span>Basketball</span></Link>
-    <Link href="/nhl" aria-current={sport === "NHL" ? "page" : undefined}>NHL <span>Hockey</span></Link>
+    {SPORTS.map(item => item.id === 'UFC'
+      ? <a key={item.id} href={item.href} aria-current={sport === item.id ? 'page' : undefined}>{item.id} <span>{item.label}</span></a>
+      : <Link key={item.id} href={item.href} aria-current={sport === item.id ? 'page' : undefined}>{item.id} <span>{item.label}</span></Link>)}
   </nav>;
 }

@@ -1,0 +1,172 @@
+{
+  "id": "600061420",
+  "name": "UFC Fight Night: Moicano vs. Nolan",
+  "date": "2026-10-31T23:00:00Z",
+  "status": {
+    "type": {
+      "completed": false
+    }
+  },
+  "competitions": [
+    {
+      "id": "401928104",
+      "date": "2026-10-31T23:00:00Z",
+      "startDate": "2026-10-31T23:00:00Z",
+      "venue": {
+        "fullName": "Meta APEX \u00b7 Demo snapshot"
+      },
+      "type": {
+        "abbreviation": "Women\u2019s bantamweight"
+      },
+      "format": {
+        "regulation": {
+          "periods": 3
+        }
+      },
+      "competitors": [
+        {
+          "id": "3154898",
+          "order": 0,
+          "athlete": {
+            "id": "3154898",
+            "fullName": "Yana Santos",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/3154898.png"
+            }
+          }
+        },
+        {
+          "id": "5110469",
+          "order": 1,
+          "athlete": {
+            "id": "5110469",
+            "fullName": "Luana Santos",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/5110469.png"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401931555",
+      "date": "2026-10-31T23:00:00Z",
+      "startDate": "2026-10-31T23:00:00Z",
+      "venue": {
+        "fullName": "Meta APEX \u00b7 Demo snapshot"
+      },
+      "type": {
+        "abbreviation": "Flyweight"
+      },
+      "format": {
+        "regulation": {
+          "periods": 3
+        }
+      },
+      "competitors": [
+        {
+          "id": "4424224",
+          "order": 0,
+          "athlete": {
+            "id": "4424224",
+            "fullName": "Ode\u2019 Osbourne",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/4424224.png"
+            }
+          }
+        },
+        {
+          "id": "4686725",
+          "order": 1,
+          "athlete": {
+            "id": "4686725",
+            "fullName": "Cody Durden",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/4686725.png"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401931616",
+      "date": "2026-10-31T23:00:00Z",
+      "startDate": "2026-10-31T23:00:00Z",
+      "venue": {
+        "fullName": "Meta APEX \u00b7 Demo snapshot"
+      },
+      "type": {
+        "abbreviation": "Welterweight"
+      },
+      "format": {
+        "regulation": {
+          "periods": 3
+        }
+      },
+      "competitors": [
+        {
+          "id": "3960071",
+          "order": 0,
+          "athlete": {
+            "id": "3960071",
+            "fullName": "Randy Brown",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/3960071.png"
+            }
+          }
+        },
+        {
+          "id": "5149961",
+          "order": 1,
+          "athlete": {
+            "id": "5149961",
+            "fullName": "Jacobe Smith",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/5149961.png"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401921310",
+      "date": "2026-10-31T23:00:00Z",
+      "startDate": "2026-10-31T23:00:00Z",
+      "venue": {
+        "fullName": "Meta APEX \u00b7 Demo snapshot"
+      },
+      "type": {
+        "abbreviation": "Lightweight"
+      },
+      "format": {
+        "regulation": {
+          "periods": 5
+        }
+      },
+      "competitors": [
+        {
+          "id": "3028863",
+          "order": 0,
+          "athlete": {
+            "id": "3028863",
+            "fullName": "Renato Moicano",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/3028863.png"
+            }
+          }
+        },
+        {
+          "id": "5144007",
+          "order": 1,
+          "athlete": {
+            "id": "5144007",
+            "fullName": "Tom Nolan",
+            "headshot": {
+              "href": "https://a.espncdn.com/i/headshots/mma/players/full/5144007.png"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
