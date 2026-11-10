@@ -32,6 +32,8 @@ Existing published historical files remain legacy results; they have not been re
 
 NBA's assistant retains same-run simulation cards, correlated-ticket calculations, snapshot checks and explicit slip actions. The explanation layer uses their exact provenance and assumptions; it cannot create a new probability, price or slip action. Valid JSON replaces raw string truncation in tool results.
 
+Live review caught an explanation confusing today's retrieval time with the historical model run, incorrectly saying an input check was already expired at the run. The server now compares the recorded run/check/expiry timestamps explicitly and distinguishes analysis request time from model-run time. A run occurring within the time window does not establish verified injury coverage. Missing or opaque run identifiers produce an unavailable timing comparison. Game cards also state whether the run preceded scheduled tip-off and distinguish their point estimates from unavailable forecast ranges; a stored projection is not automatically a verified pregame forecast.
+
 ## UFC inference and freshness
 
 Browser and server inference are generated from Alan's preserved upstream definitions. Python feature, winner and conditional-head fixtures pin numerical parity; opposite-side winner probabilities remain complementary. The original trained weights and development evaluation are retained.
@@ -50,7 +52,7 @@ The current provider integration uses constrained JSON responses via `output_con
 
 ## Release verification
 
-- 208 Python tests and 337 web unit/integration tests passed; TypeScript checks passed.
+- 208 Python tests and 344 web unit/integration tests passed; TypeScript checks passed.
 - 12 UFC gateway/account tests passed. Browser checks cover 10 NBA analysis cases, 5 NHL layouts/flows, 7 NBA Ask flows and 8 UFC flows, including mobile layouts and the new assistant.
 - Production JavaScript reproduced 156,378 fitted predictive distributions against the Python receipt. The frozen baseline replay still reproduces 1,439 game forecasts and every published metric.
 - Six real-provider cases returned accepted explanations across all sports, including fabricated-certainty instructions, missing fighter histories and unavailable injury/goalie information. The responses, evidence and manual review notes are saved in `evidence/llm-live-evaluation.json`. These cases were reused during development and are not an independent benchmark. Invalid claims are omitted individually; each accepted response still requires a summary and counterpoint.

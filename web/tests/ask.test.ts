@@ -51,6 +51,15 @@ beforeEach(() => {
 });
 
 describe('conversation workflows and provider boundaries',()=>{
+  it.each([
+    ['2026-11-02T21:00:00Z', 'at or after scheduled game start'],
+    ['2026-11-02T23:00:00Z', 'precedes scheduled game start'],
+  ])('records model timing separately from current game closure for %s', async(start, expected)=>{
+    fx.games=[{game_id:'g1',home_abbr:'NY',away_abbr:'CLE',start_utc:start}];
+    const out=await runChat(env(),[{role:'user',content:'Show the saved slate'}]);
+    expect(out.artifacts[0].assumptions.join(' ')).toContain(expected);
+    expect(out.artifacts[0].assumptions.join(' ')).toContain('point estimates, not a projected score range');
+  });
   it('explains the actual closed-game exclusion instead of suggesting easier filters',async()=>{
     fx.games=[{game_id:'g1',home_abbr:'NY',away_abbr:'CLE',start_utc:'2020-01-01T00:00:00Z'}];
     const out=await runChat(env(),[{role:'user',content:'Build a three-leg Knicks-player parlay'}]);

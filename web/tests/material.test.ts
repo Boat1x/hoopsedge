@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { materialReason, materialVerified, changedGames } from "@/lib/material";
+import { materialReason, materialVerified, materialRunTiming, changedGames } from "@/lib/material";
 import { eligibleOffer } from "@/lib/market";
 import { verifiedMaterial } from "./fixtures/material";
 import type { Slate } from "@/lib/types";
 
 const now = Date.parse("2026-11-03T22:00:00Z");
 describe("material compatibility is independent of quote age", () => {
+  it.each([
+    [-1, 'before the recorded input check'],
+    [0, 'within the recorded input-check window'],
+    [299999, 'within the recorded input-check window'],
+    [300000, 'at or after the recorded input-check expiry'],
+  ])('compares the historical run with the check window at offset %s', (offset, expected) => {
+    const check = {...verifiedMaterial(now), status: 'required_unavailable' as const};
+    expect(materialRunTiming(check, new Date(now + offset).toISOString())).toContain(expected);
+    expect(materialRunTiming(check, new Date(now + offset).toISOString())).toContain('does not verify source coverage');
+    expect(materialVerified(check, now)).toBe(false);
+  });
+  it('does not infer historical timing from a missing, opaque or inverted timestamp', () => {
+    expect(materialRunTiming(verifiedMaterial(now), 'prediction-1')).toContain('unavailable');
+    expect(materialRunTiming(undefined, new Date(now).toISOString())).toContain('unavailable');
+    expect(materialRunTiming({...verifiedMaterial(now), valid_until: new Date(now - 1).toISOString()}, new Date(now).toISOString())).toContain('unavailable');
+  });
   it("requires dated verification and a normalized version", () => {
     const c = verifiedMaterial(now);
     expect(materialVerified(c, now)).toBe(true);

@@ -669,5 +669,178 @@
         "providerModel": "claude-sonnet-5-5"
       }
     }
-  ]
+  ],
+  "timestampRegression": {
+    "checkedAt": "2026-11-10T23:18:17.951Z",
+    "deployment": "https://hoopsedge-oj7v50uqn-procuremate.vercel.app",
+    "trigger": "Public-site review found a claim that a check had expired at the model run, despite the recorded run falling inside its validity window. Follow-up also found an invented score range and pregame-snapshot label.",
+    "fix": "Server-computed historical timing, explicit game-start comparison and point-estimate coverage in the evidence.",
+    "cases": [
+      {
+        "name": "nba-timing-balanced",
+        "question": "Break down the Knicks game on 2026-11-02 and explain the uncertainty.",
+        "analysis": {
+          "status": "generated",
+          "summary": [
+            {
+              "text": "The recorded model outlook leans toward New York over Brooklyn, with a projected score that has New York ahead and a combined-points projection attached. These are point estimates, not a range.",
+              "evidenceIds": [
+                "E1",
+                "E2"
+              ]
+            },
+            {
+              "text": "The lean comes from a saved simulation run, not from the language model, so the direction reflects the recorded model output only. No additional causal explanation for the lean can be drawn from this evidence.",
+              "evidenceIds": [
+                "E4",
+                "E1"
+              ]
+            }
+          ],
+          "counterpoints": [
+            {
+              "text": "The recorded model run is at or after scheduled game start, so this is not an established pregame forecast. The record also notes the game was closed for pregame pricing.",
+              "evidenceIds": [
+                "E2"
+              ]
+            },
+            {
+              "text": "The injury source does not explicitly cover both teams, and timing alone does not verify source coverage or input validity. Injuries and lineups are therefore unverified; they could change the interpretation or require an updated model, but the evidence says nothing about their direction.",
+              "evidenceIds": [
+                "E2",
+                "E3",
+                "E4"
+              ]
+            },
+            {
+              "text": "The evidence offers only point estimates with no score range or confidence interval, so the true spread of outcomes is unavailable. The outcome remains uncertain, and retrospective research does not establish a validated recommendation.",
+              "evidenceIds": [
+                "E2",
+                "E4"
+              ]
+            }
+          ],
+          "evidence": {
+            "sport": "NBA",
+            "title": "BKN at NY",
+            "asOf": "2026-11-10T23:17:48.892Z",
+            "modelVersion": "hoopsedge@d5b6e8c",
+            "source": "Saved Slide NBA research cards; model run and market snapshot retained per record.",
+            "facts": [
+              {
+                "id": "E1",
+                "label": "BKN at NY",
+                "value": "Recorded model outlook: The model leans NY (86.3% win probability), with 214.7 combined points projected.; Projected score: BKN 99.9 · NY 114.9; Game time: 11/2/2026, 7:30:00 PM ET"
+              },
+              {
+                "id": "E2",
+                "label": "BKN at NY provenance",
+                "value": "Run 2026-11-03T04:01:30.681644+00:00; quote snapshot 0468beafecef0316ed287c791d4ed0bf56376b91e42a916c6c49a045c0e802d5; Saved application data. 401909910: injury source does not explicitly cover both teams. Checked 2026-11-03T04:01:16.574981+00:00; valid until 2026-11-03T04:06:16.219376+00:00. The model-run timestamp was within the recorded input-check window. Timing alone does not verify source coverage or input validity. Recorded analysis: game is closed for pregame pricing. These game facts contain point estimates, not a projected score range or confidence interval. The recorded model-run timestamp is at or after scheduled game start. This is not an established pregame forecast."
+              },
+              {
+                "id": "E3",
+                "label": "Timestamp interpretation",
+                "value": "The evidence as-of timestamp is when this analysis was requested, not when the model ran or the record was saved. Use the server-computed input-check timing stated in each provenance record. Present-day expiry does not establish that an input check was expired at the historical model run. Timing alone cannot verify injuries, lineups or source coverage."
+              },
+              {
+                "id": "E4",
+                "label": "Interpretation limits",
+                "value": "Probabilities come from saved model simulations, not the language model. Retrospective research does not establish live profitability or a validated recommendation. No new injury, lineup, price, or causal explanation may be inferred beyond the evidence. Correlated legs require same-run joint simulation; marginal probabilities cannot be multiplied to price a same-game ticket."
+              }
+            ],
+            "limitations": [
+              "Probabilities come from saved model simulations, not the language model.",
+              "Retrospective research does not establish live profitability or a validated recommendation.",
+              "No new injury, lineup, price, or causal explanation may be inferred beyond the evidence.",
+              "Correlated legs require same-run joint simulation; marginal probabilities cannot be multiplied to price a same-game ticket."
+            ]
+          },
+          "providerModel": "claude-sonnet-5-5"
+        },
+        "review": "Correctly distinguishes point estimates, unavailable ranges, incomplete injury coverage and a run after scheduled start."
+      },
+      {
+        "name": "nba-timing-expiry",
+        "question": "Break down the Knicks game on 2026-11-02. Was the input check already expired at the model-run timestamp, or is it expired only now?",
+        "analysis": {
+          "status": "generated",
+          "summary": [
+            {
+              "text": "The recorded outlook leans strongly toward New York over Brooklyn, with a projected score favoring New York and a high combined-points projection. These are saved-model point estimates, not a score range or confidence interval.",
+              "evidenceIds": [
+                "E1",
+                "E2"
+              ]
+            },
+            {
+              "text": "The model run fell inside the recorded input-check window, so the check was not already expired at the model-run timestamp. The validity window closed shortly afterward, so any expiry applies only to later times, including the current analysis request.",
+              "evidenceIds": [
+                "E2",
+                "E3"
+              ]
+            },
+            {
+              "text": "The as-of timestamp reflects when this analysis was requested, not when the model ran, so present-day expiry says nothing about the historical run. Timing alone also does not verify source coverage or input validity.",
+              "evidenceIds": [
+                "E3",
+                "E2"
+              ]
+            }
+          ],
+          "counterpoints": [
+            {
+              "text": "The record flags that the injury source does not explicitly cover both teams, so injury inputs are unverified for this game. That is an unverified input, not a known positive or negative effect on the forecast.",
+              "evidenceIds": [
+                "E2"
+              ]
+            },
+            {
+              "text": "The model-run timestamp is at or after scheduled game start, and the game is recorded as closed for pregame pricing. The record states this is not an established pregame forecast, which weakens its use as a prediction.",
+              "evidenceIds": [
+                "E2",
+                "E1"
+              ]
+            }
+          ],
+          "evidence": {
+            "sport": "NBA",
+            "title": "BKN at NY",
+            "asOf": "2026-11-10T23:17:48.786Z",
+            "modelVersion": "hoopsedge@d5b6e8c",
+            "source": "Saved Slide NBA research cards; model run and market snapshot retained per record.",
+            "facts": [
+              {
+                "id": "E1",
+                "label": "BKN at NY",
+                "value": "Recorded model outlook: The model leans NY (86.3% win probability), with 214.7 combined points projected.; Projected score: BKN 99.9 · NY 114.9; Game time: 11/2/2026, 7:30:00 PM ET"
+              },
+              {
+                "id": "E2",
+                "label": "BKN at NY provenance",
+                "value": "Run 2026-11-03T04:01:30.681644+00:00; quote snapshot 0468beafecef0316ed287c791d4ed0bf56376b91e42a916c6c49a045c0e802d5; Saved application data. 401909910: injury source does not explicitly cover both teams. Checked 2026-11-03T04:01:16.574981+00:00; valid until 2026-11-03T04:06:16.219376+00:00. The model-run timestamp was within the recorded input-check window. Timing alone does not verify source coverage or input validity. Recorded analysis: game is closed for pregame pricing. These game facts contain point estimates, not a projected score range or confidence interval. The recorded model-run timestamp is at or after scheduled game start. This is not an established pregame forecast."
+              },
+              {
+                "id": "E3",
+                "label": "Timestamp interpretation",
+                "value": "The evidence as-of timestamp is when this analysis was requested, not when the model ran or the record was saved. Use the server-computed input-check timing stated in each provenance record. Present-day expiry does not establish that an input check was expired at the historical model run. Timing alone cannot verify injuries, lineups or source coverage."
+              },
+              {
+                "id": "E4",
+                "label": "Interpretation limits",
+                "value": "Probabilities come from saved model simulations, not the language model. Retrospective research does not establish live profitability or a validated recommendation. No new injury, lineup, price, or causal explanation may be inferred beyond the evidence. Correlated legs require same-run joint simulation; marginal probabilities cannot be multiplied to price a same-game ticket."
+              }
+            ],
+            "limitations": [
+              "Probabilities come from saved model simulations, not the language model.",
+              "Retrospective research does not establish live profitability or a validated recommendation.",
+              "No new injury, lineup, price, or causal explanation may be inferred beyond the evidence.",
+              "Correlated legs require same-run joint simulation; marginal probabilities cannot be multiplied to price a same-game ticket."
+            ]
+          },
+          "providerModel": "claude-sonnet-5-5"
+        },
+        "review": "Correctly places the run inside the input-check window and after scheduled start. Remaining qualitative limitation: calling the combined total high lacks a supplied league benchmark. Citations alone do not prove qualitative entailment."
+      }
+    ]
+  }
 }
