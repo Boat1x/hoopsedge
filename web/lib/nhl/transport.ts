@@ -16,7 +16,18 @@ export function createNhlTransport({ fetcher = fetch, now = Date.now,
       if (now() < pausedUntil) throw new NhlFeedPausedError();
       lastStarted = now();
       const url = NHL_API_ORIGIN + path;
-      const response = await fetcher(url, { cache: "no-store", headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(7_000) });
+      let response: Response;
+      // The public schedule is a free idempotent read. A single transport-timeout
+      // retry fits inside the slate deadline; HTTP refusals never enter this path.
+      try {
+        response = await fetcher(url, { cache: "no-store", headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(7_000) });
+      } catch (error) {
+        if (!path.startsWith('/v1/schedule/') || !(error instanceof Error) || error.name !== 'TimeoutError') throw error;
+        await sleep(600);
+        if (now() < pausedUntil) throw new NhlFeedPausedError();
+        lastStarted = now();
+        response = await fetcher(url, { cache: "no-store", headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(7_000) });
+      }
       if (response.status === 429 || response.status === 403) {
         const retry = response.headers.get("retry-after");
         const retryAt = retry && /^\d+$/.test(retry) ? now() + Number(retry) * 1000 : retry ? Date.parse(retry) : NaN;
@@ -40,4 +51,13 @@ export function createNhlTransport({ fetcher = fetch, now = Date.now,
     void task.finally(() => pending.delete(path)).catch(() => undefined);
     return task;
   };
+}
+
+/** Await revalidation when a cached current receipt is beyond the hard cutoff.
+ * Never relabel or serve expired evidence. The shared transport deduplicates a
+ * concurrent background refresh and continues to honor provider pauses. */
+export async function currentNhlReceipt(path: string, cached: (path:string)=>Promise<NhlFeedResponse>,
+  fresh: (path:string)=>Promise<NhlFeedResponse>, now=Date.now()):Promise<NhlFeedResponse>{
+ const receipt=await cached(path);
+ return now-Date.parse(receipt.source.fetchedAt)>=600_000 ? fresh(path) : receipt;
 }

@@ -6,7 +6,7 @@ import { archiveCoversDate, type NhlHistoryArchive } from "./archive";
 export const NHL_API_ORIGIN = "https://api-web.nhle.com";
 const HISTORY_GAMES = 8;
 const MIN_HISTORY_GAMES = 3;
-const MAX_REQUESTS = 240;
+const MAX_REQUESTS = 239; // reserve one of the 240 dispatches for schedule timeout recovery
 const MAX_CONCURRENT_REQUESTS = 6;
 
 export interface NhlFeedResponse {
@@ -91,7 +91,10 @@ export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.
   let games;
   try {
     games = parseSchedule((await feed(`/v1/schedule/${date}`, "current")).data, date);
-  } catch {
+  } catch (error) {
+    console.warn('nhl.schedule_unavailable', {reason: error instanceof NhlFeedPausedError ? 'provider-paused'
+      : error instanceof Error && error.name === 'TimeoutError' ? 'upstream-timeout'
+      : error instanceof Error && error.message === 'NHL source cache expired.' ? 'expired-receipt' : 'source-or-schema-unavailable'});
     slate.warnings.push("The NHL schedule could not be verified. Reload to try again; no substitute games or predictions have been generated.");
     slate.sources = [...sources.values()];
     return slate;
