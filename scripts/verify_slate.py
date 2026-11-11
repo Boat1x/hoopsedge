@@ -8,11 +8,12 @@ from pathlib import Path
 import pandas as pd
 
 from hoopsedge.data.oddsapi import flatten
+from hoopsedge.config import PATHS
 from hoopsedge.live.remote import slate_payload, _clean
 
 
 def verify(date: str, directory: Path | None = None, report_path: Path | None = None):
-    folder = directory or Path("reports/slates") / date
+    folder = directory or PATHS.reports / "slates" / date
     meta = json.loads((folder / "slate.json").read_text())
     source = set()
     files = list((folder / "raw_odds").glob("*.json"))
