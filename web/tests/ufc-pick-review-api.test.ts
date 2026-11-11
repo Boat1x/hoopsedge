@@ -1,6 +1,6 @@
 import {beforeEach,it,expect,vi} from 'vitest';
 const mocks=vi.hoisted(()=>({viewer:vi.fn(),forecast:vi.fn(),history:vi.fn(),desk:vi.fn()}));
-vi.mock('server-only',()=>({}));vi.mock('@/lib/env',()=>({DEMO:false}));
+vi.mock('server-only',()=>({}));vi.mock('@/lib/ufc/news-context',()=>({getUfcNewsContext:async()=>({status:'unavailable',articles:[],meaning:'test'})}));vi.mock('@/lib/env',()=>({DEMO:false}));
 vi.mock('@/lib/data',()=>({getViewer:mocks.viewer}));
 vi.mock('@/lib/ufc/analysis-data',()=>({analyzeUfcFight:mocks.forecast}));
 vi.mock('@/lib/quant/data',()=>({getQuantDesk:mocks.desk}));

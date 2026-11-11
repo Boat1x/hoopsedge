@@ -1,4 +1,5 @@
 import {boundedAnalysis} from '@/lib/analysis/budget';
+import {getUfcNewsContext} from '@/lib/ufc/news-context';
 import {getViewer} from '@/lib/data';
 import {DEMO} from '@/lib/env';
 import {readBody,sameOrigin} from '@/lib/assistant/http';
@@ -24,12 +25,13 @@ export async function POST(request:Request){
  try{return await boundedAnalysis(viewer.userId,async()=>{
  // The user sends selections only. Model probabilities, prices and personal history are resolved on the server.
  const [history,desk]=await Promise.allSettled([getReviewHistory(),getQuantDesk('UFC')]);
- const results:({fightId:string;error:string}|ReturnType<typeof reviewSelection>)[]=[];
+ const results:({fightId:string;error:string}|(ReturnType<typeof reviewSelection>&{news?:Awaited<ReturnType<typeof getUfcNewsContext>>}))[]=[];
  for(let i=0;i<picks.length;i+=3){await Promise.all(picks.slice(i,i+3).map(async pick=>{try{
   const forecast=await analyzeUfcFight(body.eventId as string,pick.fightId,DEMO);
   if(pick.round&&pick.round>forecast.match.rounds)throw Error('This round is outside the fight format.');
   const offers=desk.status==='fulfilled'?desk.value.candidates.filter(c=>c.eventId===`${body.eventId}:${pick.fightId}`):[];
-  results.push(reviewSelection(pick,forecast,offers,Date.now()));
+  const news=DEMO?undefined:await getUfcNewsContext(forecast.match.names,forecast.match.date);
+  results.push({...reviewSelection(pick,forecast,offers,Date.now()),news});
  }catch{results.push({fightId:pick.fightId,error:'This matchup cannot be reviewed with verified current evidence. Its forecast is withheld.'})}}))}
  return Response.json({picks:results.sort((a,b)=>picks.findIndex(p=>p.fightId===a.fightId)-picks.findIndex(p=>p.fightId===b.fightId)),history:history.status==='fulfilled'?personalReview(history.value):null,historyError:history.status==='rejected'?'Your full saved history is temporarily unavailable. No personal patterns were inferred.':null,asOf:new Date().toISOString()}, {headers});
  })}catch{return Response.json({error:'The review is busy. Please try again shortly.'},{status:429,headers})}
