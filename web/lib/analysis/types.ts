@@ -6,8 +6,9 @@ export interface AnalysisEvidence {
 }
 export interface ExplainedClaim { text: string; evidenceIds: string[] }
 export interface GroundedAnalysis {
-  status: 'generated' | 'unavailable' | 'rejected' | 'not-configured';
+  status: 'computed' | 'generated' | 'unavailable' | 'rejected' | 'not-configured';
   summary: ExplainedClaim[]; counterpoints: ExplainedClaim[];
   evidence: AnalysisEvidence; providerModel?: string;
+  fallbackReason?: 'generated'|'unavailable'|'rejected'|'not-configured';
   review?: {status:'supported'|'partial'|'unavailable';omitted:number};
 }

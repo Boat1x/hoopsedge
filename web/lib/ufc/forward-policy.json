@@ -1,0 +1,9 @@
+{
+  "version": "ufc-forward-flat-v1",
+  "activeFrom": "2026-11-11T02:50:00Z",
+  "activeUntil": "2026-12-07T05:00:00Z",
+  "sampling": {"baselineHours": 6, "nearStartMinutes": 90, "intervalMinutes": 5, "horizonDays": 7, "dailyCredits": 48, "sharedDailyCredits": 300, "quotaReserve": 4000},
+  "paper": {"units": 1, "maxPicksPerCard": 3, "minimumPriorBouts": 5, "minimumEdge": 0.03, "minimumNetEV": 0.05, "frictionPerUnit": 0.01, "requirePositiveStabilityLowerEV": true},
+  "closing": {"windowMinutes": 10, "guardMinutes": 2, "meaning": "Last observed same-book pregame quote within ten minutes of the two-minute scheduled-start guard; a closing proxy, not a verified final market close or fill."},
+  "settlement": "Official decisive winner wins; explicit draw/no-contest refunds the paper stake with no friction. Schedule/identity changes, ambiguous or conflicting results remain unresolved. This paper convention does not certify sportsbook settlement rules."
+}

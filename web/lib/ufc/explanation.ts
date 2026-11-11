@@ -1,3 +1,4 @@
+import {computedUfcSummary} from './computed-summary';
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import {ANALYSIS_MODEL,explainEvidence} from '../analysis/grounded';
@@ -14,8 +15,8 @@ export function reviewedExplanation(analysis:GroundedAnalysis,raw:unknown):Groun
  return summary.length&&counterpoints.length?{...analysis,summary,counterpoints,review:{status:supported.size===claims.length?'supported':'partial',omitted:claims.length-supported.size}}:null;
 }
 export async function explainUfcEvidence(question:string,evidence:AnalysisEvidence,signal?:AbortSignal):Promise<GroundedAnalysis>{
- const analysis=await explainEvidence(question,evidence,signal);if(analysis.status!=='generated')return analysis;
- const fallback=():GroundedAnalysis=>({...analysis,status:'rejected',summary:[],counterpoints:[],review:{status:'unavailable',omitted:analysis.summary.length+analysis.counterpoints.length}});
+ const analysis=await explainEvidence(question,evidence,signal);if(analysis.status!=='generated')return computedUfcSummary(evidence,analysis.status,question);
+ const fallback=():GroundedAnalysis=>({...computedUfcSummary(evidence,'rejected',question),review:{status:'unavailable',omitted:analysis.summary.length+analysis.counterpoints.length}});
  const claims=[...analysis.summary.map((c,i)=>({id:`s${i}`,text:c.text,evidence:evidence.facts.filter(f=>c.evidenceIds.includes(f.id))})),...analysis.counterpoints.map((c,i)=>({id:`c${i}`,text:c.text,evidence:evidence.facts.filter(f=>c.evidenceIds.includes(f.id))}))];
  const started=performance.now(),model=process.env.ANTHROPIC_MODEL||ANALYSIS_MODEL;
  try{

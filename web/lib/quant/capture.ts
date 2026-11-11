@@ -5,7 +5,7 @@ export const CROSS_SPORT_KEYS={NHL:'icehockey_nhl',UFC:'mma_mixed_martial_arts'}
 export type CrossSport=keyof typeof CROSS_SPORT_KEYS;
 export interface QuoteEvent {id:string;sport_key:string;commence_time:string;home_team:string;away_team:string;bookmakers:{key:string;title:string;last_update?:string;markets:{key:string;last_update?:string;outcomes:{name:string;price:number;point?:number}[]}[]}[]}
 export interface CapturedOffer {candidateId:string;eventId:string;bookKey:string;book:string;price:number;oppositePrice:number;quotedAt:string;providerStartsAt:string;cutoffAt:string}
-export interface MarketCapture {schema:'slide-market-capture-v1';sport:CrossSport;scheduledFor:string;computedAt:string;receivedAt:string;source:'the-odds-api';sourceSha256:string;sourceEvents:QuoteEvent[];estimates:Candidate[];offers:CapturedOffer[];exclusions:Record<string,number>}
+export interface MarketCapture {schema:'slide-market-capture-v1';sport:CrossSport;scheduledFor:string;computedAt:string;receivedAt:string;source:'the-odds-api';sourceSha256:string;sourceEvents:QuoteEvent[];estimates:Candidate[];offers:CapturedOffer[];exclusions:Record<string,number>;forward?:{version:string;policyHash:string;phase:string;attemptKey:string;policyRegisteredAt:string}}
 export interface StoredCapture {id:string;created_at:string;report:MarketCapture}
 const norm=(name:string)=>name.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');

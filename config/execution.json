@@ -9,7 +9,8 @@
     "max_start_delay_seconds": 14400,
     "start": "2026-11-07T00:00:00-05:00",
     "end": "2026-12-07T00:00:00-05:00",
-    "scheduled_slots": []
+    "scheduled_slots": [],
+    "ufc_forward_reference": "User instruction 2026-11-10: get UFC forward testing with real sportsbook prices and closing-line tracking running on this laptop; dedicated five-minute heartbeat, server-selected six-hour baseline and five-minute near-start samples, up to 48 credits/day inside the existing shared 300/day and 4000 reserve; same December 7 expiry. No wagers."
   },
   "publication_deadline_seconds": 300,
   "dispatch_lag_target_p95_seconds": 60,

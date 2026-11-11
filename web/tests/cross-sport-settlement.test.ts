@@ -35,6 +35,12 @@ describe('official settlement collection',()=>{
   if(kind==='both-winners')fight.competitors.forEach(c=>c.winner=true);if(kind==='different-fighter')fight.competitors[0].athlete.fullName='Different Fighter';mock(body);
   expect(await collectFinalResults('UFC',pair('UFC'))).toEqual([]);
  });
+ it.each(['Draw','No Contest'])('requires explicit %s evidence before refund settlement',async(text)=>{
+  vi.useFakeTimers().setSystemTime(new Date('2026-11-12T00:00:00Z'));
+  const body=ufc();const fight=body.events[0].competitions[0];fight.competitors.forEach(c=>c.winner=false);
+  Object.assign(fight,{details:[{type:{text}}]});mock(body);
+  expect((await collectFinalResults('UFC',pair('UFC')))[0]).toMatchObject({outcome:text==='Draw'?'draw':'no-contest',winnerSelection:'void'});
+ });
  it('does not request future or malformed events',async()=>{
   vi.useFakeTimers().setSystemTime(new Date('2026-11-10T00:00:00Z'));mock(nhl());
   expect(await collectFinalResults('NHL',[...pair('NHL'),...pair('NHL','../../bad')])).toEqual([]);expect(fetch).not.toHaveBeenCalled();

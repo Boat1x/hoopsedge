@@ -1,3 +1,4 @@
+import {publishUfcEvaluation} from '@/lib/publisher/ufc-evaluate';
 import {createHash} from 'node:crypto';
 import {PUBLISHER_URL,validateRequest} from '@/lib/publisher/odds';
 import {getQuantDesk} from '@/lib/quant/data';
@@ -19,6 +20,7 @@ export async function POST(req:Request){
   const sport=body.sport as CrossSport;
   validateRequest({path:`/sports/${CROSS_SPORT_KEYS[sport]}/odds`,params:{markets:'h2h'},scheduled_for:body.scheduledFor});
   if(body.action==='evaluate'){
+   if(sport==='UFC')return Response.json(await publishUfcEvaluation(store),{headers:{'cache-control':'no-store'}});
    const readAll=async(kind:string)=>{const rows=[];let offset=0;for(let page=0;page<20;page++){const data=await store('reports',{kind,sport:sport.toLowerCase(),offset});rows.push(...data.rows);if(data.next===null)return rows;offset=data.next;}throw Error('Evaluation coverage exceeds bounded reader');};
    const captures=await readAll('capture') as StoredCapture[],settled=await readAll('settlement');
    const results:FinalResult[]=settled.map(r=>r.report),done=new Set(results.map(r=>r.eventId));
