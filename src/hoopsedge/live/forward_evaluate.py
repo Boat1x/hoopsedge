@@ -78,6 +78,48 @@ def settle_record(r: dict, games: pd.DataFrame, players: pd.DataFrame, received_
     return event
 
 
+def closing_quote_diagnostics(primary, eligible_snapshots):
+    """Exact-line observed closing-window benchmark, never an invented final close.
+
+    Inputs already passed receipt/cutoff checks. A later line, venue or selection
+    cannot substitute for the contract that was originally priced.
+    """
+    def identity(record):
+        leg = record["leg"]
+        return tuple(leg.get(k) for k in ("game_id", "market", "selection", "line", "stat", "player_id", "book_key"))
+    by_contract = defaultdict(list)
+    for record in eligible_snapshots:
+        at = stamp(record["leg"].get("quoted_at"))
+        start = stamp(record.get("start_utc"))
+        snapshot = stamp(record.get("snapshot_at"))
+        if pd.isna(at) or pd.isna(start) or pd.isna(snapshot) or not 120 < (start-at).total_seconds() <= 300 or at > snapshot:
+            continue
+        if not record["leg"].get("book_key"): continue
+        by_contract[identity(record)].append(record)
+    versions = defaultdict(lambda: {"eligible_decisions": 0, "matched": 0, "price_ratio_sum": 0.0, "probability_move_sum": 0.0})
+    for original in primary:
+        out = versions[original["model_version"]]; out["eligible_decisions"] += 1
+        candidates = [r for r in by_contract[identity(original)] if stamp(r.get("start_utc")) == stamp(original.get("start_utc")) and stamp(r["snapshot_at"]) > stamp(original["snapshot_at"])
+                      and stamp(r["leg"]["quoted_at"]) > stamp(original["leg"].get("quoted_at"))]
+        if not candidates: continue
+        latest = max(candidates, key=lambda r: (stamp(r["leg"]["quoted_at"]), stamp(r["snapshot_at"])))
+        p0, p1 = original["probabilities"].get("market"), latest["probabilities"].get("market")
+        if p0 is None or p1 is None: continue
+        opening = float(american_to_decimal(original["leg"]["price"]))
+        closing = float(american_to_decimal(latest["leg"]["price"]))
+        if not np.isfinite(opening+closing) or min(opening, closing) <= 1: continue
+        out["matched"] += 1
+        out["price_ratio_sum"] += opening/closing - 1
+        out["probability_move_sum"] += p1-p0
+    return {"scope": "Last durably recorded same-book, same-line quote observed 2–5 minutes before start; not a verified final closing line or actual fill.",
+            "window_seconds": [120, 300], "by_model_version": {version: {
+                "eligible_decisions": value["eligible_decisions"], "matched": value["matched"],
+                "missing": value["eligible_decisions"]-value["matched"],
+                "mean_price_ratio": value["price_ratio_sum"]/value["matched"] if value["matched"] else None,
+                "mean_no_vig_probability_move": value["probability_move_sum"]/value["matched"] if value["matched"] else None}
+                for version, value in versions.items()}}
+
+
 def metric_values(rows, policy):
     if not rows:
         return {"n": 0, "probabilities": None, "paper_returns": None}
@@ -199,6 +241,7 @@ def evaluate(records, receipts, settlements, policy=None):
             "coverage": {"snapshot_records": len(records), "eligible_snapshot_forecasts": len(all_eligible), "primary_singles": len(selected), "exclusions": exclusions,
                          "settlement_exceptions": dict(exceptions), "pending": sum(pending.values())},
             "singles_by_model_version": reports,
+            "closing_quote_diagnostics": closing_quote_diagnostics(selected, all_eligible),
             "all_eligible_snapshot_diagnostics": {version: {
                 "snapshot_count_not_independent_decisions": len(rows), "probabilities": metric_values(rows, policy)["probabilities"],
                 "paper_returns": None, "note": "Includes refreshes and alternate lines for forecast coverage; use the primary cohort for decision-level evaluation."}

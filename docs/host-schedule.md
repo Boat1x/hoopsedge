@@ -93,3 +93,21 @@ Read-only health for one slot:
   `npm run test:ask` in `web/`).
 - `daily.yml`: no cron. Manual dispatch (probe, approved slot) is unchanged.
 - Artifacts are kept 7 days.
+
+### Manual recovery of a request refused before provider dispatch
+
+The initial Mac cutover exposed a proxy contract mismatch: the minutes model
+requests `h2h,spreads,totals`, but the first proxy omitted `spreads`. Spreads are
+model inputs; this does not enable spread bets. The refusal happened before a
+proxy reservation or provider request. The failed execution and client reservation
+remain in the archive.
+
+`scripts/mac_publisher.py --recover-unsent` is a manual, single-use exception for
+the audited November 10 cutover slot and source commit. It requires a completed failed execution, no publication,
+no paid proxy reservation for the slot, and only the matching quota-rejection
+halt. It archives a proof before a compare-and-swap reconciliation, preserves the
+original worst-case reservation against run/day caps, and writes a separate
+recovery execution. A proxy reservation, even an uncertain one, forbids recovery.
+The server's canonical request key still prevents duplicate paid dispatch. The
+scheduled launcher never enables recovery. It uses an empty inherited environment
+and loads only the scoped publisher credential from its private local file.

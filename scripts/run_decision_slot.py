@@ -37,13 +37,24 @@ def verified_code_commit(root, origin):
 
 
 def run(args, *, ledger=None, command=None, clock=utcnow):
+    recovery = bool(getattr(args, 'recover_unsent', False))
+    if args.health and recovery:
+        raise ValueError('Health is read-only and cannot perform recovery')
     config = json.loads((PATHS.root/'config/execution.json').read_text(encoding='utf-8-sig'))
     started = clock()
     identity = authorize(config, args.scheduled_for, args.origin, platform.node(), started) if not args.health else None
     code_commit = verified_code_commit(PATHS.root, args.origin) if not args.health else None
     ledger = ledger or durable_ledger(args.repo, 'data-odds-snapshots', 0, scope='daily-execution-v1')
+    if recovery:
+        if (args.origin != 'host' or os.environ.get('HOOPSEDGE_LEDGER') != 'supabase' or
+            os.environ.get('HOOPSEDGE_ODDS_PROXY') != 'https://hoopsedge.vercel.app/api/publisher/odds'):
+            raise ValueError('Manual unsent recovery is specific to the authenticated Mac proxy')
+        from hoopsedge.live.recovery import prove_unsent_failure, RECOVERY
+        prove_unsent_failure(ledger, args.scheduled_for)
     execution = Execution(ledger, args.scheduled_for)
-    directory = PATHS.reports/'executions'/execution.key.split('/')[-1]
+    if recovery: execution.key += '/recovery-unsent-v1'
+
+    directory = PATHS.reports/'executions'/execution.key.removeprefix('executions/')
     directory.mkdir(parents=True, exist_ok=True)
     def health():
         value = execution.health(clock(), config['publication_deadline_seconds'])
@@ -70,7 +81,7 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
         return health()
     execution.event(owner, 'source_verified', started, code_commit=code_commit)
     date = identity['slate']
-    previous_environment = {key: os.environ.get(key) for key in ("HOOPSEDGE_REPORTS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SHA", "HOOPSEDGE_EXECUTION_SLOT")}
+    previous_environment = {key: os.environ.get(key) for key in ("HOOPSEDGE_REPORTS", "GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_SHA", "HOOPSEDGE_EXECUTION_SLOT", "HOOPSEDGE_EXECUTION_RECOVERY")}
     previous_reports = PATHS.reports
     isolated = directory / 'artifacts'
     isolated.mkdir(exist_ok=False)  # never reuse a previous attempt's model files
@@ -79,6 +90,8 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
     os.environ['HOOPSEDGE_REPORTS'] = str(isolated.resolve())
     os.environ['GITHUB_SHA'] = code_commit
     os.environ['HOOPSEDGE_EXECUTION_SLOT'] = identity['scheduled_for']
+    if recovery: os.environ['HOOPSEDGE_EXECUTION_RECOVERY'] = RECOVERY
+    else: os.environ.pop('HOOPSEDGE_EXECUTION_RECOVERY', None)
     # Archive filenames remain unique on a native host too; never impersonate OIDC.
     if args.origin == 'host':
         os.environ['GITHUB_RUN_ID'] = owner
@@ -135,6 +148,7 @@ if __name__ == '__main__':
     p.add_argument('--origin', choices=['github-schedule', 'host'], default='host')
     p.add_argument('--repo', default='Boat1x/hoopsedge')
     p.add_argument('--health', action='store_true')
+    p.add_argument('--recover-unsent', action='store_true', help='Manual only: requires failed execution and proof of no proxy paid attempt')
     a = p.parse_args()
     if a.origin == 'github-schedule' and os.environ.get('GITHUB_EVENT_NAME') != 'schedule':
         p.error('The existing scheduled workflow is the only source of implicit execution authorization')

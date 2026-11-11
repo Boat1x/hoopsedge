@@ -183,7 +183,10 @@ class OddsAPI:
         requested_at = pd.Timestamp.now(tz="UTC").isoformat()
         request_key = None
         if cost_bound and self.daily_budget:
-            request_key = hashlib.sha256(json.dumps([self.daily_budget.scheduled_for, path, params], sort_keys=True).encode()).hexdigest()
+            identity = [self.daily_budget.scheduled_for, path, params]
+            if os.environ.get("HOOPSEDGE_EXECUTION_RECOVERY"):
+                identity.append(os.environ["HOOPSEDGE_EXECUTION_RECOVERY"])
+            request_key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
             self.daily_budget.reserve(request_key, cost_bound, self.quota.__dict__, requested_at)
         try:
             if self.proxy:
