@@ -37,7 +37,7 @@ def main():
       GITHUB_REPOSITORY='Boat1x/hoopsedge',ODDS_API_MAX_CREDITS='100',ODDS_API_MIN_REMAINING='4000',
       OMP_NUM_THREADS='4',OPENBLAS_NUM_THREADS='4')
     # Never inherit a broad interactive GitHub credential into an unattended worker.
-    for key in ['GH_TOKEN','GITHUB_TOKEN','GITHUB_SHA','ACTIONS_ID_TOKEN_REQUEST_TOKEN','ACTIONS_ID_TOKEN_REQUEST_URL']:
+    for key in ['GH_TOKEN','GITHUB_TOKEN','CODEX_GITHUB_PERSONAL_ACCESS_TOKEN','GITHUB_SHA','ACTIONS_ID_TOKEN_REQUEST_TOKEN','ACTIONS_ID_TOKEN_REQUEST_URL']:
         os.environ.pop(key,None)
     client=PublisherClient();bound=float('inf');health={}
     # Read-only server-time samples may be repeated; no provider request occurs here.
