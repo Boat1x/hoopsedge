@@ -3,6 +3,7 @@ import {describe,it,expect} from 'vitest';
 import vm from 'node:vm';
 import {createFighterInference} from '@/lib/ufc/inference.generated';
 import {forecastFight,type FighterModel,type FighterMatch} from '@/lib/ufc/model';
+import {commonOutcomes} from '@/lib/ufc/outcomes';
 const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'));
 const model=json('public/ufc-assets/fighter-model.json') as FighterModel;
 const core=createFighterInference(model);
@@ -12,6 +13,25 @@ const heads=json('../integrations/onlyfights/research-artifacts/head-fixtures.js
 const states=Object.values(model.performance).filter(s=>s.statBouts>=10&&!s.statsGap&&s.lastStats===s.lastResult);
 const match:FighterMatch={eventId:'1',fightId:'2',date:'2026-11-15T22:00:00Z',names:[states[0].name,states[1].name],rounds:3,weight:170,women:false};
 describe('shared UFC inference',()=>{
+ it('preserves joint common-method mass and symmetry without treating conditional heads as joint accuracy',()=>{
+  const x=winnerFixtures[0].x as number[],reverse=x.map((v,i)=>i<model.ownFeatureCount?-v:v),p=core.winner(x);
+  const a=commonOutcomes(model,x,p,3)!,b=commonOutcomes(model,reverse,1-p,3)!;
+  expect(a.joint.flat().reduce((s,r)=>s+r.probability,0)).toBeCloseTo(1,12);
+  expect(a.joint[0].reduce((s,r)=>s+r.probability,0)).toBeCloseTo(p,12);
+  expect(a.joint[0]).toEqual(b.joint[1]);expect(a.duration).toEqual(b.duration);
+  expect(a.duration?.map(r=>r.line)).toEqual([1.5,2.5]);
+ });
+ it('withholds a contradictory duration curve instead of quoting impossible nested-event probabilities',()=>{
+  const x=winnerFixtures[0].x as number[],m=structuredClone(model);
+  m.totals={kind:'trees',init:[0],rate:1,temperature:1,trees:[[{l:[1,-1,-1],r:[2,-1,-1],f:[x.length,-2,-2],t:[2,0,0],v:[0,-1,1]}]]};
+  expect(createFighterInference(m).duration(x,3)).toBeNull();
+ });
+ it('applies archived non-decisive exclusions while preserving every imported model weight',()=>{
+  const original=json('../integrations/onlyfights/public/fighter-model.json');
+  for(const head of ['winner','method','round','totals'])expect(model[head]).toEqual(original[head]);
+  const audit=json('lib/ufc/artifacts/diagnostics.json');expect(audit.historyWarnings.length).toBeGreaterThan(0);
+  for(const row of audit.historyWarnings)if(model.performance[row.key])expect(model.performance[row.key].statsGap).toBe(true);
+ });
  it('reproduces Python winner and all conditional-head fixtures',()=>{
   for(const f of winnerFixtures)expect(core.winner(f.x)).toBeCloseTo(f.winner,10);
   for(const [head,rows] of Object.entries(heads))for(const f of rows as {x:number[];p:number[]}[]){const p=core.distribution(model[head],f.x);p.forEach((v:number,i:number)=>expect(v).toBeCloseTo(f.p[i],8))}

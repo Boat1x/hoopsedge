@@ -17,7 +17,7 @@ def write_csv(root,name,fields,rows):
         w=csv.DictWriter(f,fields);w.writeheader();w.writerows(rows)
 
 
-def test_date_batch_replay_and_future_exclusion(tmp_path):
+def test_date_batch_replay_and_future_exclusion(tmp_path,monkeypatch):
     write_csv(tmp_path,'ufc_event_details.csv',['EVENT','DATE'],[
         {'EVENT':'First','DATE':'January 01, 2008'},{'EVENT':'Next','DATE':'January 02, 2008'},
         {'EVENT':'Future','DATE':'January 03, 2008'}])
@@ -31,6 +31,13 @@ def test_date_batch_replay_and_future_exclusion(tmp_path):
     assert d['X'][0,29]==d['X'][1,29]==0  # no same-day bout leaks into experience
     assert d['X'][2,29]>0
     assert not d['eligible'].any()  # missing detailed statistics never become eligible
+    import espn_history
+    extra={'date':'2008-01-03','keys':['fightera','fighterb'],'names':['Fighter A','Fighter B'],'y':None,'method':'Other','round':3,'scheduled':3,'minutes':15,'division':'Welterweight','stats':[None,None],'url':'nc'}
+    monkeypatch.setattr(espn_history,'extension',lambda *args:([extra],{'non_decisive':1}))
+    extended=load_history(tmp_path,'2008-01-03',include_extension=True)
+    assert len(extended['y'])==4 and set(extended['y'])=={1}
+    assert extended['states']['fightera']['statsGap'] is True
+    assert extended['states']['fightera']['lastResult']=='2008-01-03'
 
 
 def test_exported_production_prediction_parity():
@@ -49,3 +56,38 @@ def test_scores_and_date_bootstrap_do_not_double_count_reversed_sides():
     assert sum(b['n'] for b in m['favoriteCalibration'])==4
     interval=paired_interval(y,p,p,dates)
     assert interval['eventDates']==2 and interval['difference']==0 and interval['dateBlock95']==[0,0]
+
+
+def test_extension_refuses_incomplete_or_tampered_archives(tmp_path):
+    from espn_history import extension
+    import hashlib
+    score=tmp_path/'espn-gap-scoreboard.json';score.write_text('{"events":[]}')
+    cache=tmp_path/'espn-gap-stats';cache.mkdir()
+    manifest={'scoreboardSha256':hashlib.sha256(score.read_bytes()).hexdigest(),'requested':1,'responses':{},'stopped':False}
+    (cache/'manifest.json').write_text(json.dumps(manifest))
+    import pytest
+    with pytest.raises(ValueError,match='incomplete'):extension(tmp_path,'2025-09-06','2026-11-10',str.lower)
+    manifest['requested']=0;manifest['scoreboardSha256']='bad';(cache/'manifest.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError,match='checksum'):extension(tmp_path,'2025-09-06','2026-11-10',str.lower)
+
+def test_extension_does_not_invent_winners_or_round_formats(tmp_path):
+    from espn_history import extension
+    import hashlib
+    score=tmp_path/'espn-gap-scoreboard.json';cache=tmp_path/'espn-gap-stats';cache.mkdir()
+    bout={'id':'2','status':{'type':{'completed':True},'period':3,'clock':300},'format':{'regulation':{'periods':4}},'type':{'abbreviation':'Welterweight'},'competitors':[{'id':'3','order':0,'winner':False,'athlete':{'fullName':'A'}},{'id':'4','order':1,'winner':False,'athlete':{'fullName':'B'}}]}
+    score.write_text(json.dumps({'events':[{'id':'1','name':'UFC fixture','date':'2025-09-13T20:00:00Z','competitions':[bout]}]}))
+    manifest={'scoreboardSha256':hashlib.sha256(score.read_bytes()).hexdigest(),'requested':2,'responses':{'1_2_3.json':{'http':404},'1_2_4.json':{'http':404}},'stopped':False}
+    (cache/'manifest.json').write_text(json.dumps(manifest))
+    rows,audit=extension(tmp_path,'2025-09-06','2026-11-10',str.lower)
+    assert rows[0]['y'] is None and rows[0]['scheduled']==4
+    assert audit['non_decisive']==1 and audit['unsupported_format']==1 and audit['missing_statistics']==1
+
+
+def test_frozen_conditional_head_parity():
+    from head_audit import distribution
+    model=json.loads((ROOT/'web/public/ufc-assets/fighter-model.json').read_text())
+    fixtures=json.loads((ROOT/'integrations/onlyfights/research-artifacts/head-fixtures.json').read_text())
+    for name,rows in fixtures.items():
+        p=distribution(model[name],np.array([r['x'] for r in rows]))
+        np.testing.assert_allclose(p,[r['p'] for r in rows],rtol=1e-7,atol=1e-9)
+        np.testing.assert_allclose(p.sum(axis=1),1)

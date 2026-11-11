@@ -1,6 +1,8 @@
 import { createFighterInference } from './inference.generated';
 import type { AnalysisEvidence } from '../analysis/types';
 import {ufcDiagnostics,type UfcDiagnostics} from './diagnostics';
+import {commonOutcomes} from './outcomes';
+import evaluation from './artifacts/evaluation.json';
 
 export interface FighterState {
   name: string; statBouts: number; statsMinutes: number; lastStats: string | null; lastResult: string | null; statsGap?: boolean;
@@ -19,7 +21,7 @@ export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:st
   const core=createFighterInference(model),a=model.performance[core.key(match.names[0])],b=model.performance[core.key(match.names[1])];
   const facts:AnalysisEvidence['facts']=[],add=(label:string,value:string)=>facts.push({id:`E${facts.length+1}`,label,value});
   const day=match.date.slice(0,10),sample=Math.min(a?.statBouts??0,b?.statBouts??0);
-  let reason='ready',probability:number|null=null,diagnostics:UfcDiagnostics|null=null;const drivers:FighterDriver[]=[];
+  let reason='ready',probability:number|null=null,diagnostics:UfcDiagnostics|null=null,outcomes:ReturnType<typeof commonOutcomes>=null;const drivers:FighterDriver[]=[];
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(match.date))||![3,5].includes(match.rounds)||!Number.isFinite(match.weight)||match.weight<100||match.weight>300)reason='Fight date or format is unavailable.';
   else if(day<=model.training.cutoff||[a,b].some(s=>s&&(String(s.lastResult??'')>=day||String(s.lastStats??'')>=day)))reason='Historical pre-fight snapshot unavailable. Current fighter state contains later information.';
   else if(!a||!b||sample<2)reason='Not enough detailed UFC history. Both fighters need at least two detailed prior bouts.';
@@ -31,6 +33,7 @@ export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:st
     else{
       probability=core.winner(x);
       diagnostics=ufcDiagnostics(model,match,x,[a,b]);
+      outcomes=commonOutcomes(model,x,probability!,match.rounds);
       for(let j=0;j<model.ownFeatureCount;j++){
         const neutral=x.slice();neutral[j]=0;
         const delta=(probability!-core.winner(neutral))*100;
@@ -56,6 +59,11 @@ export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:st
     add('Input support and missing measurements',JSON.stringify({history:d.history,unusualInputs:d.unusualInputs.slice(0,8),unusualInputCount:d.unusualInputs.length,meaning:'Outside the central 99% of historical training inputs is a support warning, not a calibrated error estimate or automatic probability adjustment. Missing measurements use the model defaults.'}));
     if(d.challenger)add('Unpromoted shadow challenger',`${d.challenger.version}: ${match.names[0]} ${(d.challenger.probability*100).toFixed(1)}%. Recency-weighted challenger is for comparison only; it does not replace the active forecast or establish a market edge.`);
     add('Rebuilt chronological model comparison',`${d.evaluation.bouts} eligible bouts through ${d.evaluation.sourceEnd}. Recency challenger minus annual uniform baseline log loss ${d.evaluation.logLossDelta.toFixed(5)}, event-date bootstrap 95% interval [${d.evaluation.dateBlock95.map(x=>x.toFixed(5)).join(', ')}]. ${d.evaluation.decision}. Reused development history, not independent prospective validation; historical bookmaker odds are unavailable.`);
+  }
+  if(outcomes){
+    add('Experimental common-outcome forecasts',JSON.stringify({winnerAndMethod:outcomes.joint.map((rows,i)=>({fighter:match.names[i],outcomes:rows})),durationOver:outcomes.duration??'Withheld: probability consistency check failed.',scope:'Joint winner/method is conditional on KO/TKO, submission or decision. DQ/no-contest and venue settlement are outside this model. Duration is a separate model, not derived from the method probabilities. No executable prop price or validated joint parlay probability.'}));
+    const audit=evaluation.frozenHeadAudit;
+    add('Method, round and duration development audit',JSON.stringify(audit));
   }
   const limitations=['Injuries, weight cuts, camp changes and unreported health are not verified.','Historical height and reach are available-profile measurements, not guaranteed fight-day snapshots.','Feature sensitivities describe associations, not causal effects or independent contributions.','Thin history and stale performance can make estimates unreliable.','Winner, method, round and combined ticket performance are different tasks; no validated joint parlay hit rate or current market edge is supplied.'];
   add('Limits and uncertainty',limitations.join(' '));

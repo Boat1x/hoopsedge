@@ -39,6 +39,7 @@ for(const name of await readdir(path.join(source,'public'))){
  let s=paths(branding(await readFile(src,'utf8')));
  if(name.endsWith('.css'))s=colors(s);
  if(name==='fighter-ai.js'){
+  s=replaceRequired(s,"const d=fighterAI.ownFeatureCount,x=[...w.x.slice(0,d).map(Math.abs),...w.x.slice(d),line],p=trainedDistribution(fighterAI.totals,x)[1];","const p=window.SlideFighterModel.create(fighterAI).duration(w.x,roster[leg.fight][3])?.find(r=>r.line===line)?.over;if(p==null)return {...result,p:null};");
   s=replaceRequired(s,'&&c.competitors.filter(f=>f.winner).length===1','');
   const delegates={trainedPredict:'predict',trainedDistribution:'distribution',trainedWinner:'winner',performanceFeatures:'features',measuredStats:'measured',boutPerformance:'boutStats',applyPerformanceBout:'applyBout'};
   s=s.split('\n').filter(line=>!line.startsWith('const aiSigmoid=')&&!line.startsWith('const aiSoftmax=')).map(line=>{
@@ -87,3 +88,11 @@ const global=await readFile(path.join(web,'app/globals.css'),'utf8');
 const tokens=global.slice(0,global.indexOf('\n*,') );
 await writeFile(path.join(output,'tokens.css'),tokens);
 console.log('Built Slide UFC shell and client assets from integrations/onlyfights.');
+
+// Preserve source weights, while applying independently archived history exclusions.
+const diagnostics=JSON.parse(await readFile(path.join(web,'lib/ufc/artifacts/diagnostics.json'),'utf8'));
+const modelPath=path.join(output,'fighter-model.json'),model=JSON.parse(await readFile(modelPath,'utf8'));
+if(model.version!==diagnostics.baseModelVersion)throw Error('History audit model version mismatch');
+for(const warning of diagnostics.historyWarnings??[]){const s=model.performance[warning.key];if(s){s.statsGap=true;s.statsGapReason=warning.reason}}
+model.historyAudit={through:diagnostics.sourceEnd,sourceHashes:diagnostics.extensionAudit?.sourceHashes??{},policy:'Non-decisive archived histories abstain pending audited feature policy.'};
+await writeFile(modelPath,JSON.stringify(model));

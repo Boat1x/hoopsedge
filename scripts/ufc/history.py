@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 
-def load_history(directory: Path, as_of: str):
+def load_history(directory: Path, as_of: str, include_extension=False):
     DATA = directory
     def norm(s):
      s=re.sub('[^a-z0-9]','',unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower())
@@ -55,6 +55,10 @@ def load_history(directory: Path, as_of: str):
        q[15]=float(q[15]==rnd)
        if not q[15]:q[6]=0
      bouts.append({'date':date,'keys':keys,'names':names,'y':int(out=='W/L'),'method':method,'round':rnd,'scheduled':scheduled,'minutes':((rnd-1)*300+(end or 0))/60,'division':r['WEIGHTCLASS'].strip().replace(' Bout',''),'stats':stats,'url':url.replace('http:','https:')})
+    extension_audit=None
+    if include_extension:
+        from espn_history import extension
+        extra,extension_audit=extension(DATA,max(b['date'] for b in bouts),as_of,norm);bouts.extend(extra)
     bouts.sort(key=lambda b:(b['date'],b['url']))
     F=[('striking_output','Strikes landed per minute','striking'),('strikes_absorbed','Strikes absorbed per minute','defense'),('striking_accuracy','Striking accuracy','striking'),('striking_defense','Strikes avoided','defense'),('takedown_rate','Takedowns per 15 minutes','grappling'),('takedown_accuracy','Takedown accuracy','grappling'),('takedown_defense','Takedowns defended','defense'),('submission_attempts','Submission attempts per 15 minutes','grappling'),('knockdown_rate','Knockdowns per 15 minutes','power'),('knockdowns_absorbed','Knockdowns absorbed per 15 minutes','durability'),('control_share','Time controlling the fight','grappling'),('opponent_control','Time controlled by the opponent','defense'),('total_output','Total strikes landed per minute','striking'),('total_absorbed','Total strikes absorbed per minute','defense'),('distance_share','Striking at distance','style'),('ground_share','Striking on the ground','style'),('head_share','Strikes aimed at the head','style'),('body_share','Strikes aimed at the body','style'),('leg_share','Strikes aimed at the legs','style'),('recent_strike_margin','Recent striking advantage','form'),('recent_takedown_rate','Recent takedown pace','form'),('recent_control','Recent time controlling the fight','form'),('win_rate','UFC win rate','record'),('recent_win_rate','Recent winning form','form'),('ko_wins','Knockout win history','power'),('sub_wins','Submission win history','grappling'),('decision_wins','Decision win history','record'),('ko_losses','Knockout loss history','durability'),('sub_losses','Submission loss history','durability'),('experience','UFC experience','experience'),('age','Age on fight day','physical'),('reach','Reach','physical'),('height','Height','physical'),('inactivity','Time since last fight','activity'),('opponent_strength','Past results adjusted for opponent quality','opposition'),('observed_minutes','Minutes with performance data','experience'),('stats_coverage','Share of bouts with detailed stats','evidence'),('control_coverage','Control-time data coverage','evidence'),('physical_coverage','Fighter measurements available','evidence')]
     F=[f for f in F if f[0]!='physical_coverage']
@@ -82,9 +86,9 @@ def load_history(directory: Path, as_of: str):
     for date,group in itertools.groupby(bouts,key=lambda b:b['date']):
      group=list(group)
      for b in group:
-      a,bb=[state(k,n) for k,n in zip(b['keys'],b['names'])];fa,fb=features(a,date),features(bb,date);x=vector(fa,fb,context(b));eligible=min(a['statBouts'],bb['statBouts'])>=2 and all(s['lastStats']==s['lastResult'] for s in [a,bb]);baseline=1/(1+10**((bb['rating']-a['rating'])/480))
-      if date>='2008-01-01' and b['scheduled'] in [3,5]:
-       X.append(x);Y.append(b['y']);META.append({'date':date,'eligible':eligible,'baseline':baseline,'url':b['url'],'keys':b['keys'],'aStats':a['statBouts'],'bStats':bb['statBouts'],'rounds':b['scheduled'],'weight':int(context(b)[1]),'women':bool(context(b)[2]),'names':b['names']})
+      a,bb=[state(k,n) for k,n in zip(b['keys'],b['names'])];fa,fb=features(a,date),features(bb,date);x=vector(fa,fb,context(b));eligible=min(a['statBouts'],bb['statBouts'])>=2 and all(s['lastStats']==s['lastResult'] and not s.get('statsGap') for s in [a,bb]);baseline=1/(1+10**((bb['rating']-a['rating'])/480))
+      if date>='2008-01-01' and b['scheduled'] in [3,5] and b['y'] is not None:
+       X.append(x);Y.append(b['y']);META.append({'date':date,'eligible':eligible,'baseline':baseline,'url':b['url'],'keys':b['keys'],'aStats':a['statBouts'],'bStats':bb['statBouts'],'rounds':b['scheduled'],'weight':int(context(b)[1]),'women':bool(context(b)[2]),'names':b['names'],'method':b['method'],'finishRound':b['round'],'minutes':b['minutes']})
        mi={'KO / TKO':0,'Submission':1,'Decision':2}.get(b['method'])
        if mi is not None:
         wx=x if b['y'] else flip(x);methodX.append(wx);methodY.append(mi);methodDates.append(date);methodEligible.append(eligible)
@@ -96,8 +100,12 @@ def load_history(directory: Path, as_of: str):
         tx=np.concatenate([np.abs(x[:D]),x[D:],[line]]);totalX.append(tx);totalY.append(int(b['minutes']>line*5));totalDates.append(date);totalEligible.append(eligible);totalWeights.append(1/(2 if b['scheduled']==3 else 4))
       if eligible and max(a['lastStats'] or '',bb['lastStats'] or '')>=date:raise AssertionError('Future performance leaked into features')
      for b in group:
-      a,bb=[state(k) for k in b['keys']];p=1/(1+10**((bb['rating']-a['rating'])/400));change=64*(b['y']-p);a['rating']+=change;bb['rating']-=change;update(a,bb,b,0);update(bb,a,b,1)
+      a,bb=[state(k) for k in b['keys']]
+      if b['y'] is None:
+       for s in [a,bb]:s['statsGap']=True;s['lastResult']=date
+       continue
+      p=1/(1+10**((bb['rating']-a['rating'])/400));change=64*(b['y']-p);a['rating']+=change;bb['rating']-=change;update(a,bb,b,0);update(bb,a,b,1)
     return {"X":np.asarray(X),"y":np.asarray(Y),"dates":np.asarray([r["date"] for r in META]),
             "eligible":np.asarray([r["eligible"] for r in META]),"meta":META,"features":F,"states":states,
-            "features_fn":features,"flip":flip,"D":D,"source_end":max(b["date"] for b in bouts),
+            "extension_audit":extension_audit,"features_fn":features,"flip":flip,"D":D,"source_end":max(b["date"] for b in bouts),
             "input_hashes":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(DATA.glob("*.csv"))}}
