@@ -22,3 +22,13 @@ describe('publisher database privileges and immutable CAS',()=>{
   await db.close();
  });
 });
+
+it('accepts well-formed cross-sport captures but rejects missing or mismatched provenance',async()=>{
+ const db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;create schema private;grant usage on schema private to service_role;');
+ await db.exec(readFileSync('../supabase/migrations/20261111005023_quant_publisher_store.sql','utf8'));
+ await db.exec(readFileSync('../supabase/migrations/20261111015000_cross_sport_captures.sql','utf8'));
+ const report={schema:'slide-market-capture-v1',sport:'NHL',estimates:[],offers:[],sourceEvents:[],source:'the-odds-api',sourceSha256:'b'.repeat(64)};
+ const insert=(r:unknown)=>db.query("insert into public.quant_reports(id,kind,sport,report) values(repeat('a',64),'capture','nhl',$1)",[JSON.stringify(r)]);
+ await expect(insert({})).rejects.toThrow('quant_capture_shape');await expect(insert({...report,sport:'UFC'})).rejects.toThrow('quant_capture_shape');await insert(report);
+ await db.exec('set role authenticated');expect((await db.query('select id from public.quant_reports')).rows).toHaveLength(1);await expect(db.exec('delete from public.quant_reports')).rejects.toThrow('permission denied');await db.close();
+});

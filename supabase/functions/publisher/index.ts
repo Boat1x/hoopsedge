@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 async function hash(algorithm: string, bytes: Uint8Array) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(await crypto.subtle.digest(algorithm, new Uint8Array(bytes))), b => b.toString(16).padStart(2, "0")).join("");
 }
 Deno.serve(async req => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
@@ -37,11 +37,20 @@ Deno.serve(async req => {
       const { data, error } = await db.storage.from("ledger").createSignedUploadUrl(path, { upsert: false });
       return error ? json({ error: "Archive upload unavailable" }, 502) : json({ ...data, path });
     }
+    if (body.action === "reports") {
+      if (!["capture","settlement"].includes(body.kind)||!["nhl","ufc"].includes(body.sport)||!Number.isInteger(body.offset)||body.offset<0||body.offset>10000)return json({error:"Invalid report query"},400);
+      const {data,error}=await db.from("quant_reports").select("id,created_at,report").eq("kind",body.kind).eq("sport",body.sport).order("created_at").order("id").range(body.offset,body.offset+49);
+      if(error)return json({error:"Report read unavailable"},502);
+      const rows=(data??[]).map(row=>body.kind==="capture"?{...row,report:{...row.report,sourceEvents:undefined,estimates:row.report.estimates.map((c:Record<string,unknown>)=>({...c,modelContext:undefined}))}}:{...row,report:{...row.report,sourceEvidence:undefined}});
+      return json({rows,next:rows.length===50?body.offset+50:null});
+    }
     if (body.action === "report") {
-      if (!["performance", "publisher"].includes(body.kind) || !["nba", "nhl", "ufc"].includes(body.sport)) return json({ error: "Invalid report" }, 400);
+      if (!["performance", "publisher", "capture", "settlement"].includes(body.kind) || !["nba", "nhl", "ufc"].includes(body.sport)) return json({ error: "Invalid report" }, 400);
       const id = await hash("SHA-256", new TextEncoder().encode(JSON.stringify([body.kind, body.sport, body.report])));
       const { error } = await db.from("quant_reports").upsert({ id, kind: body.kind, sport: body.sport, report: body.report }, { onConflict: "id", ignoreDuplicates: true });
-      return error ? json({ error: "Report failed" }, 502) : json({ id });
+      if(error)return json({error:"Report failed"},502);
+      const receipt=await db.from("quant_reports").select("created_at").eq("id",id).single();
+      return receipt.error?json({error:"Report receipt unavailable"},502):json({id,created_at:receipt.data.created_at});
     }
     return json({ error: "Unknown action" }, 400);
   } catch { return json({ error: "Invalid publisher request" }, 400); }
