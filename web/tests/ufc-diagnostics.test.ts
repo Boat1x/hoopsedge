@@ -22,6 +22,8 @@ describe('UFC model diagnostics',()=>{
  });
  it('refuses mismatched diagnostic artifacts and cannot manufacture history for an unknown fighter',()=>{
   const m=structuredClone(model);m.version='different-weights';expect(forecastFight(m,match,match.date).diagnostics?.stability).toBeNull();
+  m.version=model.version;(m.winner as Record<string,unknown>).slope=2;
+  expect(forecastFight(m,match,match.date).diagnostics?.stability).toBeNull();
   expect(forecastFight(model,{...match,names:['No Such Fighter',match.names[1]]},match.date).diagnostics).toBeNull();
  });
  it('marks non-decisive completed bouts incomplete instead of inventing a winner or leaving history current',()=>{

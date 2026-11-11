@@ -10,10 +10,17 @@ export interface UfcDiagnostics {
  challenger:{version:string;probability:number;role:'shadow-only'}|null;
  evaluation:{sourceEnd:string;bouts:number;logLossDelta:number;dateBlock95:number[];decision:string};
 }
-const signature=(m:Record<string,unknown>)=>JSON.stringify(Object.fromEntries(['kind','coefficients','intercepts','mean','scale','slope'].map(k=>[k,m[k]])));
+// JSON bundlers may round numeric literals by a final ULP. Compare structure and
+// numerical values, not serialization/key order; material parameter drift fails.
+function sameParameters(a:unknown,b:unknown):boolean{
+ if(typeof a==='number'&&typeof b==='number')return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-12*Math.max(1,Math.abs(a),Math.abs(b));
+ if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((v,i)=>sameParameters(v,b[i]));
+ return a===b;
+}
 const quantile=(values:number[],q:number)=>{const sorted=[...values].sort((a,b)=>a-b),at=(sorted.length-1)*q,lo=Math.floor(at);return sorted[lo]+(sorted[Math.ceil(at)]-sorted[lo])*(at-lo)};
 export function ufcDiagnostics(model:FighterModel,match:FighterMatch,x:number[],states:FighterState[]):UfcDiagnostics{
- const compatible=model.version===artifacts.baseModelVersion&&signature(model.winner)===signature(artifacts.baseParameters);
+ const keys=['kind','coefficients','intercepts','mean','scale','slope']as const;
+ const compatible=model.version===artifacts.baseModelVersion&&keys.every(k=>sameParameters((model.winner as Record<string,unknown>)[k],artifacts.baseParameters[k]));
  const history=states.map((s,i)=>{const p=(s.physical??{})as Record<string,unknown>;return {name:match.names[i],bouts:s.statBouts,minutes:s.statsMinutes,daysSinceResult:s.lastResult?Math.floor((Date.parse(match.date)-Date.parse(s.lastResult+'T00:00:00Z'))/86400000):null,missingMeasurements:['dob','reach','height'].filter(k=>p[k]==null)};});
  const [lower,upper]=artifacts.featureReference.bounds;
  const labels=[...model.features.map(f=>`${f.label} · fighter difference`),...model.features.map(f=>`${f.label} · matchup average`),'Scheduled rounds','Weight class','Women’s division'];
