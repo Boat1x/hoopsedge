@@ -58,8 +58,12 @@ class SupabaseLedger(GitHubLedger):
         sha = hashlib.sha256(blob).hexdigest()
         result = self.transport.call('archive_upload', name=sha+'.tar.gz')
         # Upload directly to private Storage, outside the function body limit.
-        response = httpx.put(result['signedUrl'], content=blob, headers={'content-type': 'application/gzip'}, timeout=180)
-        response.raise_for_status()
+        try:
+            response = httpx.put(result['signedUrl'], content=blob, headers={'content-type': 'application/gzip'}, timeout=180)
+        except httpx.HTTPError:
+            raise RuntimeError('Private archive upload transport failed') from None
+        if response.status_code >= 400:
+            raise RuntimeError(f'Private archive upload failed ({response.status_code})')
         return {'url': f'supabase://ledger/{result["path"]}', 'sha256': sha, 'bytes': len(blob)}
 
 
