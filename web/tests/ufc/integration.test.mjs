@@ -103,3 +103,13 @@ test('research gateway allows only known UFC resources and never follows redirec
  assert.equal((await source(raw)).status,200);assert.equal((await source(raw)).status,200);assert.equal(calls,1);
  assert.equal((await call('v1/source?url='+encodeURIComponent(raw),'GET',undefined,null)).status,401);
 });
+test('full personal review is private and preserves original ticket legs with observed results',async()=>{
+ await call('v1/profile','POST',{username:'review_user'},'reviewer');
+ await call('v1/drafts/100','PUT',draft,'reviewer');
+ const ticket={event:'100',category:'Winner picks',legs:[{fightId:'200',athleteId:'2',label:'Beta Two',market:'Moneyline',decimal:2},{fightId:'201',athleteId:'3',label:'Gamma',market:'Moneyline',decimal:2}]};
+ assert.equal((await call('v1/tickets','POST',ticket,'reviewer')).status,201);
+ const review=await call('v1/me/review','GET',undefined,'reviewer');
+ assert.equal(review.status,200,JSON.stringify(review));assert.equal(review.data.records.length,1);assert.equal(review.data.tickets.length,1);assert.equal(review.data.tickets[0].ticket.legs[0].athleteId,'2');
+ const other=await call('v1/me/review','GET',undefined,'someone_else');assert.equal(other.data.records.length,0);assert.equal(other.data.tickets.length,0);
+ assert.equal((await call('v1/me/review','GET',undefined,null)).status,401);
+});
