@@ -15,6 +15,7 @@ export function researchTools(candidates:Candidate[],request:ResearchRequest){
  {id:'Q2',label:'Price tool',value:JSON.stringify(tools[0].output)},
  {id:'Q3',label:'Scenario tool',value:JSON.stringify({input:tools[1].input,output:tools[1].output})},
  {id:'Q4',label:'Portfolio tool',value:JSON.stringify(risk)},
+ {id:'Q6',label:'Recorded model inputs and assumptions',value:selected.modelContext??'Detailed inputs unavailable in this packet; do not infer model drivers.'},
  {id:'Q5',label:'Validation and uncertainty',value:'Research only; prospective profitability is unestablished. Monte Carlo sampling intervals do not measure model error. No real orders or sportsbook fills. Missing prices and uncertainty estimates remain unavailable.'}],
  limitations:['Probability stress is a hypothetical assumption, not causal prediction.','No validated stake recommendation.','Portfolio stress applies no independence or diversification credit.']};
  return {selected,tools,evidence};
