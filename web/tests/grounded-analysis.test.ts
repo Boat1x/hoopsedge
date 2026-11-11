@@ -8,6 +8,18 @@ import {nhlEvidence} from '@/lib/nhl/evidence';
 import {createDemoNhlSlate} from '@/lib/nhl/demo';
 const evidence:AnalysisEvidence={sport:'NHL',title:'Example matchup',asOf:'2026-11-10T18:00:00Z',modelVersion:'test',source:'Verified fixture',facts:[{id:'E1',label:'Scoring',value:'Home win 54.2%.'},{id:'E2',label:'Missing inputs',value:'Starting goalie unconfirmed; participation conditional.'}],limitations:['No current prices.']};
 const good={summary:[{text:'The home side has a modest model lean.',evidenceIds:['E1']}],counterpoints:[{text:'The starting goalie remains unconfirmed.',evidenceIds:['E2']}]};
+it('makes nested UFC model facts directly citable in quant research',async()=>{
+ const {researchTools}=await import('@/lib/quant/research');
+ const candidate:import('@/lib/quant/types').Candidate={id:'ufc:event:fight:0',sport:'UFC',eventId:'event:fight',event:'A versus B',participant:'A',label:'A to win',market:'moneyline',line:null,selection:'0',book:null,price:null,quotedAt:null,startsAt:null,modelVersion:'fixture',predictionId:'fixture',asOf:'2026-11-10T18:00:00Z',pModel:.4,pPush:0,pMarket:null,samplingInterval:null,passReasons:['No verified price'],source:'fixture',modelContext:JSON.stringify({facts:[{id:'E1',label:'Model sensitivity',value:'Recorded takedown accuracy supports A in the local model sensitivity.'}],limitations:['No prospective profitability established.']})};
+ const {evidence:packet}=researchTools([candidate],{candidateId:candidate.id,shift:0,bankroll:1000,positions:[]});
+ expect(packet.facts.find(f=>f.id==='M1')?.value).toContain('takedown accuracy');
+ expect(packet.facts.some(f=>f.id==='E1')).toBe(false);
+ const explanation={summary:[{text:'Recorded takedown accuracy supports the estimate in the local sensitivity.',evidenceIds:['M1']}],counterpoints:[{text:'Prospective profitability remains unestablished.',evidenceIds:['Q6']}]};
+ expect(validateExplanation(explanation,packet)).toEqual(explanation);
+ expect(validateExplanation({...explanation,summary:[{...explanation.summary[0],evidenceIds:['E1']}]},packet)).toBeNull();
+ vi.stubEnv('ANTHROPIC_API_KEY','test');fx.create.mockResolvedValue({content:[{type:'text',text:JSON.stringify(explanation)}],stop_reason:'end_turn'});
+ expect((await explainEvidence('What supports this estimate?',packet)).status).toBe('generated');
+});
 beforeEach(()=>{vi.unstubAllEnvs();fx.create.mockReset()});
 describe('evidence-backed LLM boundary',()=>{
  it('requires valid evidence citations and a counterpoint for every explanation',()=>{

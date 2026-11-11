@@ -1,7 +1,21 @@
 import {priceResearch,portfolioRisk} from './math';
 import type {Candidate} from './types';
-import type {AnalysisEvidence} from '../analysis/types';
+import type {AnalysisEvidence,EvidenceFact} from '../analysis/types';
 export interface ResearchRequest {candidateId:string;shift:number;bankroll:number;positions:{id:string;stake:number}[]}
+function modelEvidence(context:string|undefined):EvidenceFact[]{
+ if(!context)return [{id:'Q6',label:'Recorded model inputs and assumptions',value:'Detailed inputs unavailable in this packet; do not infer model drivers.'}];
+ // UFC already supplies individually supported facts. Lift them into the actual
+ // citation namespace rather than embedding unusable IDs inside a JSON string.
+ try{
+  const parsed=JSON.parse(context);
+  if(Array.isArray(parsed.facts)&&parsed.facts.length>0&&parsed.facts.length<=20&&parsed.facts.every((f:EvidenceFact)=>f&&typeof f.label==='string'&&typeof f.value==='string')){
+   const facts=parsed.facts.map((f:EvidenceFact,i:number)=>({id:`M${i+1}`,label:f.label,value:f.value}));
+   if(Array.isArray(parsed.limitations)&&parsed.limitations.every((s:unknown)=>typeof s==='string'))facts.push({id:'Q6',label:'Recorded model limitations',value:parsed.limitations.join(' ')});
+   return facts;
+  }
+ }catch{/* Non-JSON context remains a single explicitly citable fact. */}
+ return [{id:'Q6',label:'Recorded model inputs and assumptions',value:context}];
+}
 export function researchTools(candidates:Candidate[],request:ResearchRequest){
  const selected=candidates.find(c=>c.id===request.candidateId);if(!selected)throw Error('Selection is unavailable in the current snapshot.');
  if(!Number.isFinite(request.shift)||Math.abs(request.shift)>.15||!Number.isFinite(request.bankroll)||request.bankroll<=0||request.bankroll>1e9||request.positions.length>40)throw Error('Invalid scenario limits.');
@@ -15,7 +29,7 @@ export function researchTools(candidates:Candidate[],request:ResearchRequest){
  {id:'Q2',label:'Price tool',value:JSON.stringify(tools[0].output)},
  {id:'Q3',label:'Scenario tool',value:JSON.stringify({input:tools[1].input,output:tools[1].output})},
  {id:'Q4',label:'Portfolio tool',value:JSON.stringify(risk)},
- {id:'Q6',label:'Recorded model inputs and assumptions',value:selected.modelContext??'Detailed inputs unavailable in this packet; do not infer model drivers.'},
+ ...modelEvidence(selected.modelContext),
  {id:'Q5',label:'Validation and uncertainty',value:'Research only; prospective profitability is unestablished. Monte Carlo sampling intervals do not measure model error. No real orders or sportsbook fills. Missing prices and uncertainty estimates remain unavailable.'}],
  limitations:['Probability stress is a hypothetical assumption, not causal prediction.','No validated stake recommendation.','Portfolio stress applies no independence or diversification credit.']};
  return {selected,tools,evidence};
