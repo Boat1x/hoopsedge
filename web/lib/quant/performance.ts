@@ -31,5 +31,16 @@ export function evaluateCrossSport(captures:StoredCapture[],results:FinalResult[
   let equity=0,peak=0,dd=0;for(const [,v]of [...dates].sort()){equity+=v;peak=Math.max(peak,equity);dd=Math.max(dd,peak-equity);}
   Object.assign(byVersion[version],{n:rows.length,events:new Set(rows.map(r=>r.event)).size,probabilities:{model:scores('p'),proportional_no_vig:scores('market')},paper_returns:{net_units:equity,return_per_unit:equity/rows.length,max_drawdown_units:dd}});
  }
- return {schema:'cross-sport-paper-v1',computed_at:new Date().toISOString(),coverage:{snapshot_records:captures.reduce((n,c)=>n+(c.report.offers?.length??0),0),primary_singles:first.size,pending,exclusions},singles_by_model_version:byVersion,validation_status:'unvalidated',limitations:['Correlated venue contracts are not independent games.','Flat-unit diagnostic includes every eligible captured side, not a selected betting strategy.','Draws, no contests, postponed or ambiguous results remain unresolved; no automatic win or loss.','No actual sportsbook fills or validated staking policy.']};
+ const shadowModels:Record<string,unknown>={};
+ const shadowVersions=new Set(captures.filter(r=>r.report.sport==='UFC').flatMap(r=>r.report.estimates.map(c=>c.shadowForecast?.modelVersion).filter((v):v is string=>!!v)));
+ for(const version of shadowVersions){
+  const shadowCaptures=captures.filter(r=>r.report.sport==='UFC').map(row=>{
+   const estimates=row.report.estimates.filter(c=>c.shadowForecast?.modelVersion===version).map(c=>({...c,id:c.id+':shadow:'+version,modelVersion:version,pModel:c.shadowForecast!.pModel,shadowForecast:undefined}));
+   const ids=new Set(estimates.map(c=>c.id));const offers=row.report.offers.map(o=>({...o,candidateId:o.candidateId+':shadow:'+version})).filter(o=>ids.has(o.candidateId));
+   return {...row,report:{...row.report,estimates,offers}};
+  });
+  const shadow=evaluateCrossSport(shadowCaptures,results);
+  shadowModels[version]={coverage:shadow.coverage,by_model_version:shadow.singles_by_model_version,status:'shadow-only; not a promoted strategy',comparison:'First eligible shadow captures may differ from the primary cohort. These are separate diagnostics, not a paired superiority test.'};
+ }
+ return {shadow_models:shadowModels,schema:'cross-sport-paper-v1',computed_at:new Date().toISOString(),coverage:{snapshot_records:captures.reduce((n,c)=>n+(c.report.offers?.length??0),0),primary_singles:first.size,pending,exclusions},singles_by_model_version:byVersion,validation_status:'unvalidated',limitations:['Correlated venue contracts are not independent games.','Flat-unit diagnostic includes every eligible captured side, not a selected betting strategy.','Draws, no contests, postponed or ambiguous results remain unresolved; no automatic win or loss.','No actual sportsbook fills or validated staking policy.']};
 }

@@ -1,0 +1,1480 @@
+{
+  "schema": "slide-ufc-evaluation-v1",
+  "computedAt": "2026-11-11T02:26:19.936150+00:00",
+  "asOf": "2026-11-10",
+  "sourceEnd": "2026-11-07",
+  "sourceHashes": {
+    "ufc_event_details.csv": "bc257c6fd46cc75c3c9f1865feafb6c8cfc3a2f82206e1cfda8cc77b7a26f7cf",
+    "ufc_fight_results.csv": "b8ccfb6f9319141aebc39c9a666f6abd18898e05915947cb5482044be5953175",
+    "ufc_fight_stats.csv": "97e3553d64bc845835d9f85b1b600c72083941f7e55d0f32d18d827ba9658334",
+    "ufc_fighter_tott.csv": "50a6755c7627a75270a0fee75e99137628f08519ed13019e252331af44ad0369"
+  },
+  "extensionAudit": {
+    "events": 51,
+    "bouts": 651,
+    "non_decisive": 10,
+    "unsupported_format": 6,
+    "missing_statistics": 0,
+    "sourceHashes": {
+      "espn-gap-scoreboard.json": "12f6bd3ee948ec1c9e07c2f90daa87396a1bd30a8d75f580c98301af4b999451",
+      "espn-statistics-content": "4f05063f5da802d352999d864ae7d7d87e8a15ea3d1ecb95ba2c60e472ecd0a0"
+    }
+  },
+  "rows": 7946,
+  "eligible": 4678,
+  "protocol": {
+    "years": [
+      2024,
+      2025,
+      2026
+    ],
+    "fit": "through test year minus two",
+    "calibration": "year preceding test",
+    "challengerHalfLifeYears": 3,
+    "regularizationC": 5,
+    "bootstrapDateBlocks": 1000,
+    "selection": "predeclared single challenger; no test-driven tuning"
+  },
+  "evaluationStatus": "reused historical development data; available-profile physical attributes; not independent prospective validation",
+  "folds": [
+    {
+      "testYear": 2024,
+      "trainEnd": "2022-12-17",
+      "calibrationStart": "2023-01-14",
+      "calibrationEnd": "2023-12-16",
+      "testStart": "2024-01-13",
+      "testEnd": "2024-12-14",
+      "uniform": {
+        "n": 333,
+        "brier": 0.2128127668470232,
+        "logLoss": 0.6151813407223523,
+        "accuracy": 0.6846846846846847,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 151,
+            "meanForecast": 0.5488497116173408,
+            "observed": 0.6158940397350994,
+            "wilson95": [
+              0.5363538490339838,
+              0.6896835982670001
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 127,
+            "meanForecast": 0.6445950607942649,
+            "observed": 0.7007874015748031,
+            "wilson95": [
+              0.616207750501492,
+              0.7735765382873947
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 44,
+            "meanForecast": 0.7390902633202011,
+            "observed": 0.8181818181818182,
+            "wilson95": [
+              0.6803916324485767,
+              0.9048730744174144
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 11,
+            "meanForecast": 0.8220107962186906,
+            "observed": 0.9090909090909091,
+            "wilson95": [
+              0.6226353745137962,
+              0.9837682477371741
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 333,
+        "brier": 0.2130869704725931,
+        "logLoss": 0.6157470867960643,
+        "accuracy": 0.6786786786786787,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 162,
+            "meanForecast": 0.5498537912262568,
+            "observed": 0.5740740740740741,
+            "wilson95": [
+              0.49707931596992,
+              0.6476370881168713
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 119,
+            "meanForecast": 0.6460293144945422,
+            "observed": 0.7478991596638656,
+            "wilson95": [
+              0.662968544405184,
+              0.817324776424242
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 44,
+            "meanForecast": 0.7416435912117438,
+            "observed": 0.8409090909090909,
+            "wilson95": [
+              0.7063350943621745,
+              0.920734234422816
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 8,
+            "meanForecast": 0.8197421573048984,
+            "observed": 0.875,
+            "wilson95": [
+              0.5291051942301386,
+              0.9775830911367038
+            ]
+          }
+        ]
+      },
+      "frozenProduction": {
+        "n": 333,
+        "brier": 0.2128324189764659,
+        "logLoss": 0.6152313269475668,
+        "accuracy": 0.6846846846846847,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 151,
+            "meanForecast": 0.5488132990196218,
+            "observed": 0.6158940397350994,
+            "wilson95": [
+              0.5363538490339838,
+              0.6896835982670001
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 128,
+            "meanForecast": 0.6448414326099812,
+            "observed": 0.703125,
+            "wilson95": [
+              0.6189931578757643,
+              0.7754195312906295
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 43,
+            "meanForecast": 0.7398591820225413,
+            "observed": 0.813953488372093,
+            "wilson95": [
+              0.6738270676469403,
+              0.9025836441989402
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 11,
+            "meanForecast": 0.821830171905044,
+            "observed": 0.9090909090909091,
+            "wilson95": [
+              0.6226353745137962,
+              0.9837682477371741
+            ]
+          }
+        ]
+      },
+      "paired": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": 0.0005657460737119334,
+        "dateBlock95": [
+          -0.004449996323128245,
+          0.006012328451782984
+        ],
+        "eventDates": 41,
+        "replicates": 1000
+      }
+    },
+    {
+      "testYear": 2025,
+      "trainEnd": "2023-12-16",
+      "calibrationStart": "2024-01-13",
+      "calibrationEnd": "2024-12-14",
+      "testStart": "2025-01-11",
+      "testEnd": "2025-12-14",
+      "uniform": {
+        "n": 332,
+        "brier": 0.21461194643849482,
+        "logLoss": 0.6186832914229968,
+        "accuracy": 0.6656626506024096,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 105,
+            "meanForecast": 0.5481171522623809,
+            "observed": 0.5904761904761905,
+            "wilson95": [
+              0.49484307025302343,
+              0.679722537014786
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 90,
+            "meanForecast": 0.6519666191743292,
+            "observed": 0.6,
+            "wilson95": [
+              0.4967011780834921,
+              0.6951114082321718
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 78,
+            "meanForecast": 0.7474130611159623,
+            "observed": 0.7435897435897436,
+            "wilson95": [
+              0.6368646338768925,
+              0.8274469142844337
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 51,
+            "meanForecast": 0.8483135123010346,
+            "observed": 0.803921568627451,
+            "wilson95": [
+              0.6754165732550456,
+              0.8898477516370072
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 8,
+            "meanForecast": 0.9229313421338587,
+            "observed": 0.75,
+            "wilson95": [
+              0.40926987910258916,
+              0.9285223111419724
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 332,
+        "brier": 0.21682100978809726,
+        "logLoss": 0.6232729395087642,
+        "accuracy": 0.6626506024096386,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 100,
+            "meanForecast": 0.5507499352357322,
+            "observed": 0.57,
+            "wilson95": [
+              0.4721521169586435,
+              0.6626686099947162
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 102,
+            "meanForecast": 0.6515143555924411,
+            "observed": 0.6078431372549019,
+            "wilson95": [
+              0.5108314489360125,
+              0.6970263309917285
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 72,
+            "meanForecast": 0.7457476827643487,
+            "observed": 0.7638888888888888,
+            "wilson95": [
+              0.6540101280256627,
+              0.8470341537405446
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 46,
+            "meanForecast": 0.8395274849170806,
+            "observed": 0.7608695652173914,
+            "wilson95": [
+              0.6206458383088198,
+              0.860879634388686
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 12,
+            "meanForecast": 0.9181879808098824,
+            "observed": 0.9166666666666666,
+            "wilson95": [
+              0.6461140782014047,
+              0.9851352905492264
+            ]
+          }
+        ]
+      },
+      "frozenProduction": {
+        "n": 332,
+        "brier": 0.2152011900295312,
+        "logLoss": 0.619983823434106,
+        "accuracy": 0.6807228915662651,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 145,
+            "meanForecast": 0.5449357545765512,
+            "observed": 0.6344827586206897,
+            "wilson95": [
+              0.5535665825588361,
+              0.7084569377473149
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 111,
+            "meanForecast": 0.6426159567010987,
+            "observed": 0.6486486486486487,
+            "wilson95": [
+              0.5562210561838965,
+              0.7311312621397772
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 63,
+            "meanForecast": 0.7416068453021821,
+            "observed": 0.8095238095238095,
+            "wilson95": [
+              0.6959297958482789,
+              0.8875391815550149
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 13,
+            "meanForecast": 0.8275618276058806,
+            "observed": 0.8461538461538461,
+            "wilson95": [
+              0.5776482949136899,
+              0.9567427368172621
+            ]
+          }
+        ]
+      },
+      "paired": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": 0.004589648085767267,
+        "dateBlock95": [
+          -0.004959419502677242,
+          0.01412971919407675
+        ],
+        "eventDates": 41,
+        "replicates": 1000
+      }
+    },
+    {
+      "testYear": 2026,
+      "trainEnd": "2024-12-14",
+      "calibrationStart": "2025-01-11",
+      "calibrationEnd": "2025-12-14",
+      "testStart": "2026-01-24",
+      "testEnd": "2026-11-07",
+      "uniform": {
+        "n": 291,
+        "brier": 0.22471839841318397,
+        "logLoss": 0.6421205593379093,
+        "accuracy": 0.6460481099656358,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 92,
+            "meanForecast": 0.5552463981331235,
+            "observed": 0.5869565217391305,
+            "wilson95": [
+              0.48483148595056913,
+              0.6821106352160224
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 87,
+            "meanForecast": 0.645083615381012,
+            "observed": 0.5977011494252874,
+            "wilson95": [
+              0.4926454875362509,
+              0.6944934444068238
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 71,
+            "meanForecast": 0.7459006367093621,
+            "observed": 0.7183098591549296,
+            "wilson95": [
+              0.604577630038469,
+              0.8096305108885021
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 39,
+            "meanForecast": 0.8390561824761511,
+            "observed": 0.7435897435897436,
+            "wilson95": [
+              0.589180432321585,
+              0.854313741565478
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 2,
+            "meanForecast": 0.9204417487196352,
+            "observed": 1.0,
+            "wilson95": [
+              0.34237195288961925,
+              1
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 291,
+        "brier": 0.2231626290841615,
+        "logLoss": 0.6381968520741224,
+        "accuracy": 0.6494845360824743,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 94,
+            "meanForecast": 0.5540647404705158,
+            "observed": 0.574468085106383,
+            "wilson95": [
+              0.4735305411590489,
+              0.6695578793083188
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 91,
+            "meanForecast": 0.6453053424534791,
+            "observed": 0.6263736263736264,
+            "wilson95": [
+              0.5237577479753555,
+              0.7187518680581151
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 67,
+            "meanForecast": 0.7445979752303855,
+            "observed": 0.7164179104477612,
+            "wilson95": [
+              0.5990653510922904,
+              0.8102986384279914
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 38,
+            "meanForecast": 0.8424756536426424,
+            "observed": 0.7631578947368421,
+            "wilson95": [
+              0.6079288083466214,
+              0.8700643850303049
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 1,
+            "meanForecast": 0.9105822352612906,
+            "observed": 1.0,
+            "wilson95": [
+              0.20654329147389294,
+              1
+            ]
+          }
+        ]
+      },
+      "frozenProduction": {
+        "n": 291,
+        "brier": 0.22500558074351884,
+        "logLoss": 0.641523205288081,
+        "accuracy": 0.6426116838487973,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 120,
+            "meanForecast": 0.5525635070505797,
+            "observed": 0.575,
+            "wilson95": [
+              0.4855758824815893,
+              0.6597710768600213
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 95,
+            "meanForecast": 0.6444920773607695,
+            "observed": 0.631578947368421,
+            "wilson95": [
+              0.5312293801072515,
+              0.7217005603226888
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 65,
+            "meanForecast": 0.7398926290182903,
+            "observed": 0.7538461538461538,
+            "wilson95": [
+              0.6369398600835174,
+              0.842421456329814
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 11,
+            "meanForecast": 0.8289476545719487,
+            "observed": 0.8181818181818182,
+            "wilson95": [
+              0.5230138624217553,
+              0.9486333993289995
+            ]
+          }
+        ]
+      },
+      "paired": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.003923707263786826,
+        "dateBlock95": [
+          -0.010875233096827338,
+          0.0033957012981451714
+        ],
+        "eventDates": 39,
+        "replicates": 1000
+      }
+    }
+  ],
+  "pooled": {
+    "production": {
+      "n": 956,
+      "brier": 0.21736047552858942,
+      "logLoss": 0.6248848472724836,
+      "accuracy": 0.6705020920502092,
+      "favoriteCalibration": [
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 416,
+          "meanForecast": 0.5485435418548856,
+          "observed": 0.6105769230769231,
+          "wilson95": [
+            0.562910310626352,
+            0.6562199518345382
+          ]
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 334,
+          "meanForecast": 0.6440024608298582,
+          "observed": 0.6646706586826348,
+          "wilson95": [
+            0.6124204403975073,
+            0.7131759337612702
+          ]
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 171,
+          "meanForecast": 0.7405157717379862,
+          "observed": 0.7894736842105263,
+          "wilson95": [
+            0.722349180422897,
+            0.8438776214366148
+          ]
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 35,
+          "meanForecast": 0.8261959957178104,
+          "observed": 0.8571428571428571,
+          "wilson95": [
+            0.7062411969132573,
+            0.9373986119514649
+          ]
+        }
+      ]
+    },
+    "uniform": {
+      "n": 956,
+      "brier": 0.2170615810835518,
+      "logLoss": 0.6245976171342154,
+      "accuracy": 0.6663179916317992,
+      "favoriteCalibration": [
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 348,
+          "meanForecast": 0.5503197588218846,
+          "observed": 0.6005747126436781,
+          "wilson95": [
+            0.5482867476366012,
+            0.6506664176514146
+          ]
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 304,
+          "meanForecast": 0.646917246660228,
+          "observed": 0.6414473684210527,
+          "wilson95": [
+            0.5860797329351806,
+            0.6932847194325307
+          ]
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 193,
+          "meanForecast": 0.7449592516036198,
+          "observed": 0.7512953367875648,
+          "wilson95": [
+            0.6858049758103061,
+            0.8069770377478035
+          ]
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 101,
+          "meanForecast": 0.8418742475478044,
+          "observed": 0.7920792079207921,
+          "wilson95": [
+            0.7029607096328665,
+            0.8597930064492993
+          ]
+        },
+        {
+          "range": [
+            0.9,
+            1
+          ],
+          "n": 10,
+          "meanForecast": 0.9224334234510142,
+          "observed": 0.8,
+          "wilson95": [
+            0.49015684672072335,
+            0.9433190520193067
+          ]
+        }
+      ]
+    },
+    "recency": {
+      "n": 956,
+      "brier": 0.21745069192522262,
+      "logLoss": 0.6251942257045698,
+      "accuracy": 0.6642259414225942,
+      "favoriteCalibration": [
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 356,
+          "meanForecast": 0.5512173969282452,
+          "observed": 0.5730337078651685,
+          "wilson95": [
+            0.5211402574796955,
+            0.6233677704970586
+          ]
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 312,
+          "meanForecast": 0.64761134249534,
+          "observed": 0.6666666666666666,
+          "wilson95": [
+            0.6126105421395639,
+            0.7166684382100798
+          ]
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 183,
+          "meanForecast": 0.7443399754797033,
+          "observed": 0.7650273224043715,
+          "wilson95": [
+            0.6985396454806391,
+            0.8206166880125444
+          ]
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 92,
+          "meanForecast": 0.839024743511362,
+          "observed": 0.7717391304347826,
+          "wilson95": [
+            0.6761149136755746,
+            0.8455792149700239
+          ]
+        },
+        {
+          "range": [
+            0.9,
+            1
+          ],
+          "n": 13,
+          "meanForecast": 0.9176029234599908,
+          "observed": 0.9230769230769231,
+          "wilson95": [
+            0.6668546607175265,
+            0.9862899336203037
+          ]
+        }
+      ]
+    },
+    "paired": {
+      "metric": "challenger minus baseline log loss; lower is better",
+      "difference": 0.0005966085703544351,
+      "dateBlock95": [
+        -0.004078819722238684,
+        0.0053354186224698836
+      ],
+      "eventDates": 121,
+      "replicates": 1000
+    }
+  },
+  "subgroups": {
+    "thin_history": {
+      "production": {
+        "n": 409,
+        "brier": 0.21048165881166297,
+        "logLoss": 0.6092565627370263,
+        "accuracy": 0.6748166259168704,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 175,
+            "meanForecast": 0.5491962636894093,
+            "observed": 0.5771428571428572,
+            "wilson95": [
+              0.5030632106893105,
+              0.6479083753398909
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 142,
+            "meanForecast": 0.6465071713323499,
+            "observed": 0.6971830985915493,
+            "wilson95": [
+              0.6172359313103974,
+              0.7667423026091424
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 77,
+            "meanForecast": 0.7417751315686544,
+            "observed": 0.8051948051948052,
+            "wilson95": [
+              0.7031467846457494,
+              0.8782370573365964
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 15,
+            "meanForecast": 0.821518406067533,
+            "observed": 0.9333333333333333,
+            "wilson95": [
+              0.7018292244757601,
+              0.9881334113938051
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 409,
+        "brier": 0.21000916015023302,
+        "logLoss": 0.606403703083836,
+        "accuracy": 0.6552567237163814,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 151,
+            "meanForecast": 0.5522196140769392,
+            "observed": 0.5165562913907285,
+            "wilson95": [
+              0.4374319014642005,
+              0.5948591624359401
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 124,
+            "meanForecast": 0.6493934990397823,
+            "observed": 0.6612903225806451,
+            "wilson95": [
+              0.5742597639590757,
+              0.7386274339483346
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 87,
+            "meanForecast": 0.749471998393448,
+            "observed": 0.7816091954022989,
+            "wilson95": [
+              0.6839074696002304,
+              0.8554929812945139
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 40,
+            "meanForecast": 0.8380632087207693,
+            "observed": 0.825,
+            "wilson95": [
+              0.6804970794560755,
+              0.9125469700311694
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 7,
+            "meanForecast": 0.9151308415514985,
+            "observed": 1.0,
+            "wilson95": [
+              0.6456611570247934,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "established_history": {
+      "production": {
+        "n": 547,
+        "brier": 0.22250386864965505,
+        "logLoss": 0.6365703470439683,
+        "accuracy": 0.6672760511882998,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 241,
+            "meanForecast": 0.5480695737177831,
+            "observed": 0.6348547717842323,
+            "wilson95": [
+              0.5723925881200179,
+              0.6930851738289318
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 192,
+            "meanForecast": 0.6421500186873903,
+            "observed": 0.640625,
+            "wilson95": [
+              0.5706083519812483,
+              0.7051246894154722
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 94,
+            "meanForecast": 0.739484168472439,
+            "observed": 0.776595744680851,
+            "wilson95": [
+              0.6824893271662207,
+              0.8489819488554307
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 20,
+            "meanForecast": 0.8297041879555186,
+            "observed": 0.8,
+            "wilson95": [
+              0.5839782779742401,
+              0.9193436467288
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 547,
+        "brier": 0.2230148354279113,
+        "logLoss": 0.639244177718976,
+        "accuracy": 0.6709323583180987,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 205,
+            "meanForecast": 0.5504791784431098,
+            "observed": 0.6146341463414634,
+            "wilson95": [
+              0.5464844163881529,
+              0.6785665313157528
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 188,
+            "meanForecast": 0.6464358775404953,
+            "observed": 0.6702127659574468,
+            "wilson95": [
+              0.6001884904348922,
+              0.7334200699607676
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 96,
+            "meanForecast": 0.7396890797141218,
+            "observed": 0.75,
+            "wilson95": [
+              0.6549000204355595,
+              0.8258615058220327
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 52,
+            "meanForecast": 0.8397643856579717,
+            "observed": 0.7307692307692307,
+            "wilson95": [
+              0.59747521247539,
+              0.8323118996417412
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 6,
+            "meanForecast": 0.920487019019898,
+            "observed": 0.8333333333333334,
+            "wilson95": [
+              0.43649056343635395,
+              0.9699474141282697
+            ]
+          }
+        ]
+      }
+    },
+    "women": {
+      "production": {
+        "n": 164,
+        "brier": 0.20000103210835046,
+        "logLoss": 0.5879529469210003,
+        "accuracy": 0.7317073170731707,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 53,
+            "meanForecast": 0.5475201717547298,
+            "observed": 0.6981132075471698,
+            "wilson95": [
+              0.5646291313003242,
+              0.8048185971239281
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 63,
+            "meanForecast": 0.6463419914580869,
+            "observed": 0.6666666666666666,
+            "wilson95": [
+              0.5436701013442413,
+              0.7705055018729168
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 31,
+            "meanForecast": 0.7485359291112862,
+            "observed": 0.8709677419354839,
+            "wilson95": [
+              0.7114724304561464,
+              0.9486579883535524
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 17,
+            "meanForecast": 0.8271584163673431,
+            "observed": 0.8235294117647058,
+            "wilson95": [
+              0.5897007098262422,
+              0.9380898628745101
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 164,
+        "brier": 0.1972298511279588,
+        "logLoss": 0.5800704416200864,
+        "accuracy": 0.7195121951219512,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 52,
+            "meanForecast": 0.5569143315999119,
+            "observed": 0.6538461538461539,
+            "wilson95": [
+              0.5180330221508072,
+              0.7684917192606138
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 44,
+            "meanForecast": 0.6486181034100386,
+            "observed": 0.6590909090909091,
+            "wilson95": [
+              0.5113886797193951,
+              0.7812436737136005
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 41,
+            "meanForecast": 0.7452747898796159,
+            "observed": 0.7560975609756098,
+            "wilson95": [
+              0.606563693455418,
+              0.8617514424897758
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 21,
+            "meanForecast": 0.8539839747407569,
+            "observed": 0.9047619047619048,
+            "wilson95": [
+              0.7108541613925933,
+              0.9734817912030528
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 6,
+            "meanForecast": 0.920274697821528,
+            "observed": 0.8333333333333334,
+            "wilson95": [
+              0.43649056343635395,
+              0.9699474141282697
+            ]
+          }
+        ]
+      }
+    },
+    "five_rounds": {
+      "production": {
+        "n": 140,
+        "brier": 0.2327844890582474,
+        "logLoss": 0.656837093737724,
+        "accuracy": 0.6142857142857143,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 60,
+            "meanForecast": 0.5502118025244569,
+            "observed": 0.5833333333333334,
+            "wilson95": [
+              0.45727854313239624,
+              0.6993591351212818
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 49,
+            "meanForecast": 0.6387355056053731,
+            "observed": 0.5102040816326531,
+            "wilson95": [
+              0.37467331533409215,
+              0.6442511684059913
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 26,
+            "meanForecast": 0.7430298639595654,
+            "observed": 0.8461538461538461,
+            "wilson95": [
+              0.6646841558168644,
+              0.9385006600107053
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 5,
+            "meanForecast": 0.8196319360136439,
+            "observed": 0.8,
+            "wilson95": [
+              0.3755282641185388,
+              0.9637768390302125
+            ]
+          }
+        ]
+      },
+      "recency": {
+        "n": 140,
+        "brier": 0.2358969305444368,
+        "logLoss": 0.6638092143872432,
+        "accuracy": 0.6142857142857143,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 49,
+            "meanForecast": 0.5566887892213227,
+            "observed": 0.5306122448979592,
+            "wilson95": [
+              0.39380627019919845,
+              0.6629671810210522
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 52,
+            "meanForecast": 0.6492489573040585,
+            "observed": 0.6346153846153846,
+            "wilson95": [
+              0.4987142858480117,
+              0.7519948628869816
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 21,
+            "meanForecast": 0.7377113917621926,
+            "observed": 0.6190476190476191,
+            "wilson95": [
+              0.40878295815501514,
+              0.7924923220201749
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 17,
+            "meanForecast": 0.8356233544101281,
+            "observed": 0.7647058823529411,
+            "wilson95": [
+              0.5273775411082839,
+              0.9044511092832406
+            ]
+          },
+          {
+            "range": [
+              0.9,
+              1
+            ],
+            "n": 1,
+            "meanForecast": 0.910713025396903,
+            "observed": 1.0,
+            "wilson95": [
+              0.20654329147389294,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "frozenHeadAudit": {
+    "winnerMethod": {
+      "n": 951,
+      "classes": 6,
+      "logLoss": 1.6022415169643545,
+      "accuracy": 0.37013669821240797,
+      "excludedOtherMethods": 5,
+      "scope": "Joint winner and common method, conditional on KO/TKO, submission or decision; not a venue-settled betting record."
+    },
+    "winnerMethodRoundJoint": {
+      "n": 951,
+      "logLoss": 2.183451330930601,
+      "accuracy": 0.3333333333333333,
+      "scope": "Joint winner/common method/finishing round including terminal decisions. Conditional on common decisive outcomes; DQ, no-contest and venue rules remain outside this diagnostic."
+    },
+    "duration": {
+      "bouts": 956,
+      "linePredictions": 2192,
+      "boutWeightedBrier": 0.2161840267669585,
+      "boutWeightedLogLoss": 0.6221159285448057,
+      "nonmonotoneBouts": 0,
+      "scope": "Each bout has total weight one across lines. More thresholds are not more independent fights."
+    }
+  },
+  "decision": "retain production; challenger is shadow-only",
+  "limitations": [
+    "The source combines checksum-verified UFCStats CSVs with completed official ESPN bouts; unknown results and formats remain excluded.",
+    "Physical height/reach come from available profiles, not verified fight-day snapshots.",
+    "Only decisive bouts are scored. Extension draws/no-contests mark affected history incomplete; older CSV non-decisive history was omitted by the incumbent replay and remains a limitation.",
+    "No historical exact-book odds dataset: no betting returns, CLV or market superiority claim.",
+    "Wilson intervals describe bin sampling uncertainty, not individual matchup confidence; date dependence is addressed only by the paired block bootstrap.",
+    "Bootstrap stability omits model misspecification, health and reporting errors."
+  ]
+}
