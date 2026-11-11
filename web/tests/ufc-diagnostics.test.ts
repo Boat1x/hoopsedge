@@ -19,6 +19,7 @@ describe('UFC model diagnostics',()=>{
   expect(f.diagnostics!.stability!.range[0]+r.diagnostics!.stability!.range[1]).toBeCloseTo(1,10);
   expect(f.diagnostics!.challenger!.probability+r.diagnostics!.challenger!.probability).toBeCloseTo(1,10);
   expect(f.evidence.facts.some(x=>x.label.includes('not calibrated'))).toBe(true);
+  const range=f.diagnostics!.stability!.range,p=f.probability!;const wording=p>=range[0]&&p<=range[1]?'contains the active point estimate':p<range[0]?'lies above the active point estimate':'lies below the active point estimate';expect(f.evidence.facts.find(x=>x.label.startsWith('Parameter stability'))!.value).toContain(wording);
  });
  it('refuses mismatched diagnostic artifacts and cannot manufacture history for an unknown fighter',()=>{
   const m=structuredClone(model);m.version='different-weights';expect(forecastFight(m,match,match.date).diagnostics?.stability).toBeNull();
