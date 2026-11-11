@@ -54,6 +54,9 @@ describe('shared UFC inference',()=>{
   const out=forecastFight(model,match,match.date);expect(out.reason).toBe('ready');expect(out.probability).toBeGreaterThan(0);expect(out.probability).toBeLessThan(1);
   expect(out.drivers.length).toBeGreaterThan(0);expect(out.drivers.every(d=>d.direction===(d.percentagePoints>0?'supports':'opposes'))).toBe(true);
   expect(out.evidence.facts.some(f=>f.value.includes('not a causal effect'))).toBe(true);
+  for(const d of out.drivers){const fact=out.evidence.facts.find(f=>f.label.endsWith(': '+d.label))!;
+   expect(fact.value).toContain(`Neutralizing this feature alone ${d.direction==='supports'?'lowers':'raises'} ${match.names[0]}'s`);
+  }
   expect(out.evidence.facts.some(f=>f.value.includes('not untouched prospective'))).toBe(true);
  });
 });
