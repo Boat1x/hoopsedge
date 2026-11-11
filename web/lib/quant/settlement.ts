@@ -12,8 +12,10 @@ export async function collectFinalResults(sport:CrossSport,candidates:Candidate[
   requests.set(url,[...(requests.get(url)??[]),[eventId,rows]]);
  }
  const output:FinalResult[]=[];
+ let requested=false;
  for(const [url,events]of [...requests].slice(0,12)){
-  if(output.length)await new Promise(resolve=>setTimeout(resolve,600));
+  if(requested)await new Promise(resolve=>setTimeout(resolve,600));
+  requested=true;
   try{
    const response=await fetch(url,{cache:'no-store',headers:{accept:'application/json','user-agent':'Mozilla/5.0 Slide model research'},redirect:'error',signal:AbortSignal.timeout(6000)});
    if(response.status===403||response.status===429)break;if(!response.ok)continue;
