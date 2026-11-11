@@ -9,10 +9,11 @@ import {DEMO} from '../env';
 import {freshQuote,marketKey} from '../market';
 import {materialVerified} from '../material';
 import {powerNoVig} from './math';
+import {capturedCandidates,type StoredCapture} from './capture';
 import type {Candidate,DeskData,Sport} from './types';
-export const getQuantDesk=cache(async(sport:Sport):Promise<DeskData>=>{
- const asOf=new Date().toISOString(),now=Date.now();let candidates:Candidate[]=[],warnings:string[]=[],publisher=null,performance=null;
- if(!DEMO){const sb=await supabaseServer();const results=await Promise.all(['publisher','performance'].map(kind=>sb.from('quant_reports').select('kind,report').eq('sport',sport.toLowerCase()).eq('kind',kind).order('created_at',{ascending:false}).limit(1)));for(const result of results){for(const row of result.data??[]){if(row.kind==='publisher')publisher=row.report as Record<string,unknown>;if(row.kind==='performance')performance=row.report as Record<string,unknown>;}if(result.error)warnings.push('Publisher or performance reports are temporarily unavailable.');}}
+export const getQuantDesk=cache(async(sport:Sport,loadStored=true):Promise<DeskData>=>{
+ const asOf=new Date().toISOString(),now=Date.now();let candidates:Candidate[]=[],warnings:string[]=[],publisher=null,performance=null;let capture:StoredCapture|undefined;
+ if(!DEMO&&loadStored){const sb=await supabaseServer();const results=await Promise.all(['publisher','performance','capture'].map(kind=>sb.from('quant_reports').select('id,kind,report,created_at').eq('sport',sport.toLowerCase()).eq('kind',kind).order('created_at',{ascending:false}).limit(1)));for(const result of results){for(const row of result.data??[]){if(row.kind==='capture')capture=row as unknown as StoredCapture;if(row.kind==='publisher')publisher=row.report as Record<string,unknown>;if(row.kind==='performance')performance=row.report as Record<string,unknown>;}if(result.error)warnings.push('Publisher or performance reports are temporarily unavailable.');}}
  if(sport==='NBA'){
   const slate=await getLatestSlate();
   if(!slate)warnings.push('No NBA analysis has been published.');
@@ -52,6 +53,7 @@ export const getQuantDesk=cache(async(sport:Sport):Promise<DeskData>=>{
  }else{
   try{for(const fight of await upcomingUfcResearch(DEMO))for(const side of [0,1])candidates.push({id:`ufc:${fight.eventId}:${fight.fightId}:${side}`,sport,eventId:`${fight.eventId}:${fight.fightId}`,event:fight.forecast.evidence.title,participant:fight.names[side],label:`${fight.names[side]} to win`,market:'moneyline',line:null,selection:String(side),book:null,price:null,quotedAt:null,startsAt:fight.date,modelVersion:fight.forecast.evidence.modelVersion,predictionId:`${fight.fightId}:${fight.forecast.evidence.asOf}`,asOf:fight.forecast.evidence.asOf,pModel:fight.forecast.probability===null?null:side===0?fight.forecast.probability:1-fight.forecast.probability,pPush:0,pMarket:null,samplingInterval:null,passReasons:['No verified sportsbook price is attached.',...(fight.forecast.probability===null?[fight.forecast.reason]:[])],modelContext:JSON.stringify({facts:fight.forecast.evidence.facts,limitations:fight.forecast.evidence.limitations}),source:fight.forecast.evidence.source});}catch{warnings.push('Current UFC evidence could not be verified. The UFC board remains available.');}
  }
+ if(capture&&sport!=='NBA'){const saved=capturedCandidates(capture,now),represented=new Set(saved.map(c=>c.id.split(':capture:')[0]));candidates=[...saved,...candidates.filter(c=>!represented.has(c.id))];warnings.push(`Bookmaker capture ${capture.created_at}. Unmatched selections remain unpriced.`);}
  candidates=[...new Map(candidates.map(c=>[c.id,c])).values()];
  warnings.push('Research estimates: no sport has established prospective betting profitability.');
  return {sport,asOf,candidates,warnings,publisher,performance,totalCandidates:candidates.length};

@@ -111,3 +111,13 @@ recovery execution. A proxy reservation, even an uncertain one, forbids recovery
 The server's canonical request key still prevents duplicate paid dispatch. The
 scheduled launcher never enables recovery. It uses an empty inherited environment
 and loads only the scoped publisher credential from its private local file.
+
+### Cross-sport continuation
+
+The November 10 instruction to finish the remaining platform work adds NHL and
+UFC moneylines to the same slots and shared credit caps. `publish_cross_sport.py`
+uses per-sport immutable claims and archives source responses before calling the
+server model capture endpoint. It runs before NBA prediction inside the Mac
+worker. Its settlement/evaluation requests do not buy odds. A directly invoked
+commissioning run still requires the configured host, active slot, clean committed
+source, scoped transport and available shared budget; reruns skip claimed prices.

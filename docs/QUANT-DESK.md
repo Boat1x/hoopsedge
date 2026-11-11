@@ -26,3 +26,35 @@ The Mac reconstructed 11,498 games and 268,603 player rows from the existing own
 ## Paper and risk boundaries
 
 The automatic NBA forward archive includes rejected/non-selected forecasts and original pregame receipts. The performance view reads the frozen evaluator's matching and settlement policy. Date-close drawdown is computed on the decisive-only diagnostic cohort; pushes/voids remain settlement exceptions and full-cohort ROI is withheld. A strict same-contract matcher computes an observed near-close diagnostic only when a later quote was durably recorded two to five minutes before the same scheduled start. This is not a verified final closing line. Missing matches remain unavailable; no new paid collection cadence was enabled. NHL and UFC research estimates share the desk, but cannot enter a matched-price betting cohort without verified venue quotes. The risk worksheet is an ephemeral session calculation, not an immutable paper position or wager.
+
+## NHL and UFC price capture
+
+NHL and UFC now add one two-way moneyline request each to the existing Mac slots,
+inside the shared 100-credit slot / 300-credit day / 4,000-credit reserve rules.
+The existing server key stays on Vercel. Page loads and LLM requests never buy
+odds. The canonical proxy key permits only one paid request per sport per slot,
+even if optional request flags change. Original responses and failure claims are
+retained; there is no paid retry.
+
+The matcher requires both named participants, a unique event, a compatible
+scheduled start, a known quote time and exactly two outcomes at the same book.
+NHL starts must agree within fifteen minutes; UFC card/fight estimates may differ
+within six hours, but eligibility closes before the earliest stated start.
+Ambiguous events, unsupported formats, missing times and expired quotes are
+excluded. Captured prices stay paired with their frozen model probabilities and
+capture IDs. They are not silently attached to a later forecast.
+
+Immutable database receipts determine pregame eligibility. The evaluator retains
+the first eligible venue contract, separates model versions, and compares model
+probabilities with proportional same-book no-vig probabilities. Reported unit
+returns cover all eligible sides, not a fitted or profitable selection policy.
+Correlated contracts are not independent games. Official final results must match
+the original event and start; draws, no contests, reschedules and ambiguous results
+remain unresolved rather than becoming assumed losses or wins. Source evidence
+and hashes are retained. Settlement reads are bounded and replayable without odds
+credits; paginated evaluation refuses incomplete coverage beyond its bound.
+
+NHL player thresholds remain illustrative model estimates until exact player
+markets are connected. No extra paid player-prop or derivative UFC markets are
+requested. The [provider contract](https://the-odds-api.com/liveapi/guides/v4/)
+defines the sport keys, two-way h2h responses and credit accounting used here.

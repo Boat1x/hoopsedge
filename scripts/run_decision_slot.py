@@ -109,6 +109,8 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
     try:
         step('update', cli+['update'])
         step('settlement', cli+['settle-remote', '--before', date])
+        if os.environ.get('HOOPSEDGE_LEDGER') == 'supabase':
+            step('cross_sport_capture', [py, 'scripts/publish_cross_sport.py', '--scheduled-for', identity['scheduled_for']])
         if timestamp(clock()) >= timestamp(execution.health(clock())['deadline_at']):
             execution.event(owner, 'missed_deadline', clock(), reason='Service deadline missed; per-game cutoff remains authoritative')
         step('prediction', cli+['slate', '--date', date, '--no-log'])
