@@ -25,7 +25,7 @@ The Mac reconstructed 11,498 games and 268,603 player rows from the existing own
 
 ## Paper and risk boundaries
 
-The automatic NBA forward archive includes rejected/non-selected forecasts and original pregame receipts. The performance view reads the frozen evaluator's matching and settlement policy. Date-close drawdown is computed on the decisive-only diagnostic cohort; pushes/voids remain settlement exceptions and full-cohort ROI is withheld. A strict same-contract matcher computes an observed near-close diagnostic only when a later quote was durably recorded two to five minutes before the same scheduled start. This is not a verified final closing line. Missing matches remain unavailable; no new paid collection cadence was enabled. NHL and UFC research estimates share the desk, but cannot enter a matched-price betting cohort without verified venue quotes. The risk worksheet is an ephemeral session calculation, not an immutable paper position or wager.
+The automatic NBA forward archive includes rejected/non-selected forecasts and original pregame receipts. The performance view reads the frozen evaluator's matching and settlement policy. Date-close drawdown is computed on the decisive-only diagnostic cohort; pushes/voids remain settlement exceptions and full-cohort ROI is withheld. A strict same-contract matcher computes an observed near-close diagnostic only when a later quote was durably recorded two to five minutes before the same scheduled start. This is not a verified final closing line. Missing matches remain unavailable; no new paid collection cadence was enabled. NHL and UFC estimates now enter a separate prospective cohort only when the scheduled capture verifies their venue quotes and model inputs. The risk worksheet is an ephemeral session calculation, not an immutable paper position or wager.
 
 ## NHL and UFC price capture
 
@@ -58,3 +58,13 @@ NHL player thresholds remain illustrative model estimates until exact player
 markets are connected. No extra paid player-prop or derivative UFC markets are
 requested. The [provider contract](https://the-odds-api.com/liveapi/guides/v4/)
 defines the sport keys, two-way h2h responses and credit accounting used here.
+
+## First cross-sport production capture — November 10
+
+The Mac recorded 20 NHL and 172 UFC two-way bookmaker offers at 01:53 UTC on
+November 11 (20:53 Eastern November 10), using one odds credit per sport. The
+initial evaluators admitted 20 NHL and 136 UFC contracts; 36 UFC offers lacked
+supported model inputs. All admitted contracts were pending. These counts span
+multiple venues and both sides, not independent games or chosen bets. Raw source,
+immutable model snapshots and database receipts are retained. Source commit:
+`10a6feae57440a299b8aa413b55cb83fd6c90741`.

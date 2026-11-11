@@ -75,6 +75,15 @@ saved picks. Neither the original app nor its data is deleted or redirected.
 Git contains source, not those live records. No automatic email/name matching
 is performed and **no legacy production records have been imported**.
 
+The Supabase backup supplied on November 10 was inspected without executing its
+SQL. It contains no application tables, zero Auth users/identities and zero storage
+objects. Its only nonempty COPY sections are platform migration metadata. There
+are no picks or accounts in this export to migrate. The original backup remains
+outside Git; checksums and counts are recorded in
+`docs/evidence/onlyfights-supabase-backup-2026-11-10.json`. This does not prove the
+separate original Sites/D1 database is empty; that source still needs an export
+if historical records exist there.
+
 After obtaining a backup/export and verifying which Slide user owns each legacy
 identity, use `scripts/ufc/import-onlyfights.mjs`. Input is a read-only SQLite
 backup and a JSON mapping `{ "legacy-user-id": "slide-auth-user-uuid" }` kept

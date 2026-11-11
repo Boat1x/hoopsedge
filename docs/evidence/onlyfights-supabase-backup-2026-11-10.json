@@ -1,0 +1,22 @@
+{
+  "inspected_at": "2026-11-11T01:52:00Z",
+  "source_filename": "db_cluster-06-11-2026@18-12-12.backup.gz",
+  "compressed_sha256": "e36c9f06046c492f4b23171b730cba9f0434a888d7fb51db8c7c5367ddbe65c6",
+  "decompressed_sha256": "f911ee8a680410a1dba84b2ec05b85cca9e109ce9b382ba321a3077312fb4bf6",
+  "format": "PostgreSQL plain-text cluster dump in gzip",
+  "compressed_bytes": 50394,
+  "decompressed_bytes": 331394,
+  "complete_dump_marker": true,
+  "application_tables": [],
+  "auth_users": 0,
+  "auth_identities": 0,
+  "storage_objects": 0,
+  "nonempty_copy_tables": {
+    "auth.schema_migrations": 82,
+    "realtime.schema_migrations": 91,
+    "storage.migrations": 74
+  },
+  "copy_tables": 38,
+  "insert_statements": 0,
+  "disposition": "No application records to import; no SQL from the backup executed. Original backup preserved outside Git. This inventory does not establish the state of the separate original Sites/D1 database."
+}
