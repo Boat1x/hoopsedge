@@ -10,6 +10,10 @@ export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.18" };
   public: {
     Tables: {
+      quant_reports: {
+        Row: {id:string;kind:string;sport:string;report:Json;created_at:string};
+        Insert:never;Update:never;Relationships:Rel[];
+      };
       bets: {
         Row: {
           clv: number | null; description: string; group_id: string | null; id: number; kind: string; legs: Json;

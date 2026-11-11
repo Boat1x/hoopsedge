@@ -66,6 +66,9 @@ def main():
     report_id = digest(report)
     store.append(f"{PREFIX}/reports/{args.date}/{report_id}.json.gz", gzip.compress(encoded(report), mtime=0))
     write_record(root / "forward_evaluation" / f"{report_id}.json", report)
+    if os.environ.get("HOOPSEDGE_LEDGER") == "supabase":
+        from hoopsedge.data.publisher_store import PublisherClient
+        PublisherClient().call("report", kind="performance", sport="nba", report=report)
     print(json.dumps({"report_id": report_id, "coverage": report["coverage"], "validation_status": "unvalidated"}))
 
 

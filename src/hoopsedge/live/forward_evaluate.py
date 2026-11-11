@@ -97,10 +97,21 @@ def metric_values(rows, policy):
                         "log_loss": float(-(y * np.log(clipped) + (1 - y) * np.log(1 - clipped)).mean()), "calibration": bins}
     profits = np.array([x["profit"] for x in rows])
     positive = [x for x in rows if x["positive_estimated_ev"]]
+    # Date aggregation avoids inventing an intraday settlement ordering.
+    by_date = defaultdict(float)
+    for row in rows: by_date[row["date"]] += row["profit"]
+    equity, peak, drawdown, curve = 0.0, 0.0, 0.0, []
+    for day, profit in sorted(by_date.items()):
+        equity += profit
+        peak = max(peak, equity)
+        drawdown = max(drawdown, peak-equity)
+        curve.append({"date": day, "net_units": equity})
     return {"n": len(rows), "probabilities": scores,
             "differences_vs_market": {name: {metric: scores[name][metric] - scores["market"][metric]
                                             for metric in ("brier", "log_loss")} for name in ("model", "blended")},
             "paper_returns": {"scope": "decisive outcomes only; not full-cohort ROI; not actual wagers",
+                              "max_drawdown_units": drawdown, "equity_by_date": curve,
+                              "drawdown_scope": "Date-close decisive-only equity; excludes unresolved settlements and intraday paths",
                               "stake_units": len(rows), "net_units": float(profits.sum()), "return_per_unit": float(profits.mean()),
                               "positive_ev_diagnostic": {"n": len(positive), "net_units": sum(x["profit"] for x in positive)}},
             "deployed_recommendation_strategy": {"bets": 0, "net_units": 0, "roi": None, "status": "abstains_unvalidated_model"}}

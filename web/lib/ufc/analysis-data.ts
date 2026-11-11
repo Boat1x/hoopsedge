@@ -65,3 +65,13 @@ export async function analyzeUfcFight(eventId:string,fightId:string,demo=false){
  if(demo)forecast.evidence.source='Saved demo card; not a current offer. '+forecast.evidence.source;
  return forecast;
 }
+
+/** Bounded upcoming card discovery uses the same trusted snapshot as the fight analyst. */
+export async function upcomingUfcResearch(demo=false){
+ const snapshot=demo?{events:[demoEvent as unknown as Event]}:await liveSnapshot();
+ const events=snapshot.events.filter(e=>demo||Date.parse(e.date)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+ const event=events[0];if(!event)return [];
+ return Promise.all(event.competitions.filter(c=>c.competitors?.length===2&&!c.status?.type?.completed).slice(0,16).map(async c=>{
+  try{return {eventId:event.id,fightId:c.id,date:c.startDate||c.date||event.date,names:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>f.athlete.fullName),forecast:await analyzeUfcFight(event.id,c.id,demo)}}catch{return null}
+ })).then(rows=>rows.filter(x=>x!==null));
+}

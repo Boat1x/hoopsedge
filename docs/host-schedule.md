@@ -1,4 +1,20 @@
-# Host schedule (JACOB) — replaces the GitHub cron
+# Mac publisher — active replacement for JACOB
+
+On November 10 the owner instructed: “No, do everything on this laptop.” The active principal in `config/execution.json` is now Ryan’s MacBook Pro / ryandaich1gmail.com. The existing three Eastern slots and December 7 approval end remain unchanged.
+
+The stable checkout is `~/.local/share/slide/publisher`, outside macOS-protected Documents. `com.slide.publisher` polls once a minute through launchd, dispatches only the latest authorized due slot, and never backfills earlier superseded slots or retries a claimed paid attempt. The Mac must be awake, signed in and online. Sleeping through a slot is visible as missed publication; this installer does not change power settings.
+
+- Publisher credential: `~/.config/slide/publisher-token`, mode 0600; its hash is registered with the existing ingest service and expires December 7.
+- No unattended GitHub credential or provider API key is stored on the Mac. A bounded Vercel proxy uses the existing provider key; it rejects other sports/endpoints/cadences and reserves credits before a paid attempt.
+- Shared durable claims, budgets and immutable records now use private Supabase storage. Existing forward receipts preserve their original timestamps. Source bundles upload directly to the private ledger bucket.
+- Existing 100-credit/run, 300-credit/day and 4,000-credit reserve remain enforced; no automatic paid retries. Original Windows daily accounting is halted at cutover to prevent a revived PC spending independently.
+- Install/reinstall: run `scripts/install_mac_publisher.py --checkout ~/.local/share/slide/publisher` with the prepared checkout’s Python. Read-only check: `~/.local/share/slide/publisher/.venv/bin/python ~/.local/share/slide/publisher/scripts/mac_publisher.py --health`.
+- Logs: `~/.local/state/slide/publisher.log` and `publisher-error.log`; per-slot evidence in the checkout’s `reports/executions` and the durable store. The Quant desk shows the latest server receipt, separate from page load time.
+- Pause locally: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.slide.publisher.plist`. Updates require a verified clean checkout, local tests and explicit reinstall; the unattended worker never pulls or changes source.
+
+## Historical Windows setup (superseded)
+
+### Previous host schedule
 
 From 2026-11-07 the three existing daily slots — 10:41, 17:17 and 18:41
 America/New_York — run on the JACOB PC as user Novas through Windows Task

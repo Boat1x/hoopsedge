@@ -1,0 +1,22 @@
+import {test,expect}from '@playwright/test';
+for(const theme of ['light','dark']as const)for(const width of [390,1440])test(`research ${theme} ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:1000});await page.emulateMedia({colorScheme:theme});
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/quant');await expect(page.getByRole('heading',{name:/Find the price/})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('button',{name:'Add to risk worksheet'}).click();
+ await page.getByRole('button',{name:'Portfolio (1)',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Exposure before conviction.'})).toBeVisible();
+ await expect(page.getByText('Largest event loses',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Performance',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'No settled prospective cohort yet'})).toBeVisible();
+ await page.getByRole('button',{name:'Research',exact:true}).click();
+ await page.getByLabel('Find a selection').fill('not-a-real-player');
+ await expect(page.getByRole('heading',{name:'No verified selections available'})).toBeVisible();
+ await page.getByLabel('Find a selection').fill('');
+ await page.screenshot({path:`test-results/quant-${theme}-${width}.png`,fullPage:true});
+ expect(errors).toEqual([]);
+});
+test('NHL uses modeled distributions without invented book prices',async({page})=>{await page.goto('/quant?sport=NHL');await expect(page.getByRole('button',{name:/No book price/}).first()).toBeVisible();await page.getByLabel('Find a selection').fill('shots on goal');await expect(page.locator('button[data-selected]').first()).toContainText('shots on goal');});
+test('UFC remains connected to shared Slide research',async({page})=>{await page.goto('/quant?sport=UFC');await expect(page.getByRole('navigation',{name:'Research sport'}).getByRole('link',{name:/UFC/})).toHaveAttribute('aria-current','page');await expect(page.getByRole('button',{name:/No book price/}).first()).toBeVisible();});
+test('analyst API recomputes tools and returns safe evidence without a provider key',async({page})=>{await page.goto('/quant');await page.getByRole('button',{name:'Run research analysis'}).click();await expect(page.getByText('Computed evidence available; explanation unavailable')).toBeVisible();await page.getByText('Inspect tool evidence',{exact:true}).click();await expect(page.getByText('Q2 · Price tool')).toBeVisible();});

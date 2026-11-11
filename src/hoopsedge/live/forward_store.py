@@ -9,7 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from ..data.credit_ledger import GitHubLedger
+from ..data.publisher_store import durable_ledger
 from ..config import PATHS
 from .forward import append_file, digest, encoded, file_hash, read_record
 
@@ -19,7 +19,7 @@ BRANCH = "data-odds-snapshots"
 
 class ForwardStore:
     def __init__(self, repo: str):
-        self.ledger = GitHubLedger(repo, BRANCH, 6100)
+        self.ledger = durable_ledger(repo, BRANCH, 6100)
         self.cache = PATHS.raw / "forward_cache"
         self.tree = {}
 
@@ -41,6 +41,9 @@ class ForwardStore:
         return response.json()["commit"]["committer"]["date"]
 
     def paths(self, prefix: str):
+        if hasattr(self.ledger, "paths"):
+            self.tree = self.ledger.paths(prefix)
+            return sorted(self.tree)
         url = self.ledger.base.removesuffix("/contents") + f"/git/trees/{BRANCH}"
         response = self.ledger.client.get(url, params={"recursive": "1"})
         response.raise_for_status()
@@ -97,10 +100,13 @@ class ForwardStore:
                 # Recover GitHub's commit time rather than claiming a new or earlier time.
                 prior, _ = self.ledger.read(f"{base}/receipt.json")
                 if prior is None:
-                    url = self.ledger.base.removesuffix("/contents") + "/commits"
-                    response = self.ledger.client.get(url, params={"sha": BRANCH, "path": f"{base}/manifest.json", "per_page": 1})
-                    response.raise_for_status()
-                    committed = response.json()[0]["commit"]["committer"]["date"]
+                    if hasattr(self.ledger, "created_at"):
+                        committed = self.ledger.created_at(f"{base}/manifest.json")
+                    else:
+                        url = self.ledger.base.removesuffix("/contents") + "/commits"
+                        response = self.ledger.client.get(url, params={"sha": BRANCH, "path": f"{base}/manifest.json", "per_page": 1})
+                        response.raise_for_status()
+                        committed = response.json()[0]["commit"]["committer"]["date"]
                     self.append(f"{base}/receipt.json", encoded({"capture_id": manifest["capture_id"], "stored_at": committed,
                                                                "manifest_sha256": digest(manifest)}))
             receipt = self.read(f"{base}/receipt.json")

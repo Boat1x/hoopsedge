@@ -227,7 +227,7 @@ def odds_source(use_odds_api: bool | None = None) -> str:
     forced = os.environ.get("ODDS_SOURCE", "").strip().lower()
     if forced == "espn":
         return "espn"
-    return "oddsapi" if ODDS_API_KEY else "espn"
+    return "oddsapi" if ODDS_API_KEY or os.environ.get("HOOPSEDGE_ODDS_PROXY") else "espn"
 
 
 def pregame_games(games: pd.DataFrame, at) -> pd.DataFrame:
