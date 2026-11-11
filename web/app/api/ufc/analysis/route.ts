@@ -2,9 +2,10 @@ import {getViewer} from '@/lib/data';
 import {DEMO} from '@/lib/env';
 import {readBody,sameOrigin} from '@/lib/assistant/http';
 import {analyzeUfcFight} from '@/lib/ufc/analysis-data';
-import {explainEvidence} from '@/lib/analysis/grounded';
+import {explainUfcEvidence} from '@/lib/ufc/explanation';
+import {ufcMarketEvidence} from '@/lib/ufc/market-evidence';
 import {boundedAnalysis} from '@/lib/analysis/budget';
-export const maxDuration=60;
+export const maxDuration=90;
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({error:'Open this action from Slide.'},{status:403});
  const viewer=DEMO?{userId:'demo',groups:[{}]}:await getViewer();
@@ -15,7 +16,9 @@ export async function POST(request:Request){
  try{
   return await boundedAnalysis(viewer.userId,async()=>{
    const forecast=await analyzeUfcFight(body.eventId as string,body.fightId as string,DEMO);
-   const analysis=await explainEvidence(body.question as string,forecast.evidence,request.signal);
+   const market=DEMO?[]:await ufcMarketEvidence(body.eventId as string,body.fightId as string);
+   forecast.evidence={...forecast.evidence,facts:[...forecast.evidence.facts,...market]};
+   const analysis=await explainUfcEvidence(body.question as string,forecast.evidence,request.signal);
    return Response.json({forecast,analysis},{headers:{'Cache-Control':'private, no-store'}});
   });
  }catch(error){

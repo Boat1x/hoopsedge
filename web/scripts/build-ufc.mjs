@@ -39,6 +39,7 @@ for(const name of await readdir(path.join(source,'public'))){
  let s=paths(branding(await readFile(src,'utf8')));
  if(name.endsWith('.css'))s=colors(s);
  if(name==='fighter-ai.js'){
+  s=replaceRequired(s,'&&c.competitors.filter(f=>f.winner).length===1','');
   const delegates={trainedPredict:'predict',trainedDistribution:'distribution',trainedWinner:'winner',performanceFeatures:'features',measuredStats:'measured',boutPerformance:'boutStats',applyPerformanceBout:'applyBout'};
   s=s.split('\n').filter(line=>!line.startsWith('const aiSigmoid=')&&!line.startsWith('const aiSoftmax=')).map(line=>{
     const name=coreNames.find(n=>line.startsWith('function '+n+'('));

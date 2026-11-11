@@ -32,7 +32,7 @@ async function liveSnapshot(){
   const data=await read(`${SCORE}?dates=${key(start)}-${key(end)}&limit=1000`,budget);
   if(!Array.isArray(data.events))throw Error('Fight schedule unavailable.');
   const events=(data.events as Event[]).filter(e=>!/(Contender|Road to)/i.test(e.name));
-  const bouts=events.flatMap(e=>(e.competitions??[]).filter(c=>c.status?.type?.completed&&c.competitors?.length===2&&c.competitors.filter(f=>f.winner).length===1).map(c=>({e,c}))).sort((a,b)=>a.e.date.localeCompare(b.e.date));
+  const bouts=events.flatMap(e=>(e.competitions??[]).filter(c=>c.status?.type?.completed&&c.competitors?.length===2).map(c=>({e,c}))).sort((a,b)=>a.e.date.localeCompare(b.e.date));
   // Bound work; a badly stale artifact must be rebuilt instead of triggering an unbounded request fan-out.
   if(bouts.length>80)throw Error('Fighter history needs a refreshed model artifact.');
   const core=createFighterInference(model);

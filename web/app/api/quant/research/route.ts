@@ -4,8 +4,9 @@ import {sameOrigin,readBody} from '@/lib/assistant/http';
 import {getQuantDesk} from '@/lib/quant/data';
 import {researchTools,type ResearchRequest} from '@/lib/quant/research';
 import {explainEvidence} from '@/lib/analysis/grounded';
+import {explainUfcEvidence} from '@/lib/ufc/explanation';
 import {boundedAnalysis} from '@/lib/analysis/budget';
-export const maxDuration=60;
+export const maxDuration=90;
 export async function POST(req:Request){
  if(!sameOrigin(req))return Response.json({error:'Open research from Slide.'},{status:403});
  const viewer=DEMO?{userId:'demo',groups:[{}]}:await getViewer();if(!viewer?.groups.length)return Response.json({error:'Sign in and join a group.'},{status:401});
@@ -17,7 +18,7 @@ export async function POST(req:Request){
    for(const position of body.positions as {id:string}[]){const sport=position.id.split(':')[0].toUpperCase();if(!['NBA','NHL','UFC'].includes(sport))throw Error('Portfolio selection is unavailable.');sports.add(sport as 'NBA'|'NHL'|'UFC');}
    const desks=await Promise.all([...sports].map(sport=>getQuantDesk(sport)));
    const result=researchTools(desks.flatMap(d=>d.candidates),body as unknown as ResearchRequest);
-   const analysis=await explainEvidence(body.question as string,result.evidence,req.signal);
+   const analysis=await (body.sport==='UFC'?explainUfcEvidence:explainEvidence)(body.question as string,result.evidence,req.signal);
    return Response.json({...result,analysis},{headers:{'cache-control':'private, no-store'}});
   });
  }catch(error){return Response.json({error:error instanceof Error&&/^(Selection|Invalid scenario|Portfolio|Analysis is busy)/.test(error.message)?error.message:'Research is temporarily unavailable.'},{status:503});}

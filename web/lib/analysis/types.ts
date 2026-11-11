@@ -9,4 +9,5 @@ export interface GroundedAnalysis {
   status: 'generated' | 'unavailable' | 'rejected' | 'not-configured';
   summary: ExplainedClaim[]; counterpoints: ExplainedClaim[];
   evidence: AnalysisEvidence; providerModel?: string;
+  review?: {status:'supported'|'partial'|'unavailable';omitted:number};
 }

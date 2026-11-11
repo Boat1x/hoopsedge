@@ -1,5 +1,6 @@
 import { createFighterInference } from './inference.generated';
 import type { AnalysisEvidence } from '../analysis/types';
+import {ufcDiagnostics,type UfcDiagnostics} from './diagnostics';
 
 export interface FighterState {
   name: string; statBouts: number; statsMinutes: number; lastStats: string | null; lastResult: string | null; statsGap?: boolean;
@@ -13,12 +14,12 @@ export interface FighterModel {
 }
 export interface FighterMatch { eventId:string; fightId:string; date:string; names:[string,string]; rounds:3|5; weight:number; women:boolean }
 export interface FighterDriver {label:string;direction:'supports'|'opposes';percentagePoints:number}
-export interface FighterForecast {probability:number|null;reason:string;sample:number;drivers:FighterDriver[];evidence:AnalysisEvidence}
+export interface FighterForecast {probability:number|null;reason:string;sample:number;drivers:FighterDriver[];diagnostics:UfcDiagnostics|null;evidence:AnalysisEvidence}
 export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:string):FighterForecast {
   const core=createFighterInference(model),a=model.performance[core.key(match.names[0])],b=model.performance[core.key(match.names[1])];
   const facts:AnalysisEvidence['facts']=[],add=(label:string,value:string)=>facts.push({id:`E${facts.length+1}`,label,value});
   const day=match.date.slice(0,10),sample=Math.min(a?.statBouts??0,b?.statBouts??0);
-  let reason='ready',probability:number|null=null;const drivers:FighterDriver[]=[];
+  let reason='ready',probability:number|null=null,diagnostics:UfcDiagnostics|null=null;const drivers:FighterDriver[]=[];
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(match.date))||![3,5].includes(match.rounds)||!Number.isFinite(match.weight)||match.weight<100||match.weight>300)reason='Fight date or format is unavailable.';
   else if(day<=model.training.cutoff||[a,b].some(s=>s&&(String(s.lastResult??'')>=day||String(s.lastStats??'')>=day)))reason='Historical pre-fight snapshot unavailable. Current fighter state contains later information.';
   else if(!a||!b||sample<2)reason='Not enough detailed UFC history. Both fighters need at least two detailed prior bouts.';
@@ -29,6 +30,7 @@ export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:st
     if(fa.length!==model.ownFeatureCount||fb.length!==fa.length||x.some(v=>!Number.isFinite(v)))reason='Fighter features failed validation.';
     else{
       probability=core.winner(x);
+      diagnostics=ufcDiagnostics(model,match,x,[a,b]);
       for(let j=0;j<model.ownFeatureCount;j++){
         const neutral=x.slice();neutral[j]=0;
         const delta=(probability!-core.winner(neutral))*100;
@@ -48,7 +50,14 @@ export function forecastFight(model:FighterModel,match:FighterMatch,checkedAt:st
   for(const d of selected)add(`${d.direction==='supports'?'Supports':'Cuts against'} ${match.names[0]}: ${d.label}`,`Neutralizing this fighter-difference feature alone changes the calibrated winner probability by ${(-d.percentagePoints).toFixed(2)} percentage points. Local model sensitivity, not a causal effect; correlated features mean contributions do not sum to the forecast.`);
   const t=model.winner.test;
   add('Model evaluation',`${t.n} later bouts (${t.start} to ${t.end}); accuracy ${(t.accuracy*100).toFixed(1)}%, Brier ${t.brier.toFixed(4)}, log loss ${t.logLoss.toFixed(4)}. Development holdout rerun after removing a retrospective availability feature, not untouched prospective validation. No betting profitability established.`);
+  if(diagnostics){
+    const d=diagnostics,s=d.stability;
+    add('Parameter stability, not calibrated outcome confidence',s?`Central 80% fit-stability range for ${match.names[0]}: ${(s.range[0]*100).toFixed(1)}%–${(s.range[1]*100).toFixed(1)}% across ${s.replicates} event-date bootstrap fits and calibrations. ${s.meaning}`:'Diagnostic artifact does not match the active parameters; no stability range is available.');
+    add('Input support and missing measurements',JSON.stringify({history:d.history,unusualInputs:d.unusualInputs.slice(0,8),unusualInputCount:d.unusualInputs.length,meaning:'Outside the central 99% of historical training inputs is a support warning, not a calibrated error estimate or automatic probability adjustment. Missing measurements use the model defaults.'}));
+    if(d.challenger)add('Unpromoted shadow challenger',`${d.challenger.version}: ${match.names[0]} ${(d.challenger.probability*100).toFixed(1)}%. Recency-weighted challenger is for comparison only; it does not replace the active forecast or establish a market edge.`);
+    add('Rebuilt chronological model comparison',`${d.evaluation.bouts} eligible bouts through ${d.evaluation.sourceEnd}. Recency challenger minus annual uniform baseline log loss ${d.evaluation.logLossDelta.toFixed(5)}, event-date bootstrap 95% interval [${d.evaluation.dateBlock95.map(x=>x.toFixed(5)).join(', ')}]. ${d.evaluation.decision}. Reused development history, not independent prospective validation; historical bookmaker odds are unavailable.`);
+  }
   const limitations=['Injuries, weight cuts, camp changes and unreported health are not verified.','Historical height and reach are available-profile measurements, not guaranteed fight-day snapshots.','Feature sensitivities describe associations, not causal effects or independent contributions.','Thin history and stale performance can make estimates unreliable.','Winner, method, round and combined ticket performance are different tasks; no validated joint parlay hit rate or current market edge is supplied.'];
   add('Limits and uncertainty',limitations.join(' '));
-  return {probability,reason,sample,drivers:selected,evidence:{sport:'UFC',title:`${match.names[0]} vs ${match.names[1]}`,modelVersion:model.version,asOf:checkedAt,source:`UFCStats historical performance; ESPN completed-bout updates. Snapshot through ${model.performanceCutoff}; weights trained ${model.trainedAt}.`,facts,limitations}};
+  return {probability,reason,sample,drivers:selected,diagnostics,evidence:{sport:'UFC',title:`${match.names[0]} vs ${match.names[1]}`,modelVersion:model.version,asOf:checkedAt,source:`UFCStats historical performance; ESPN completed-bout updates. Snapshot through ${model.performanceCutoff}; weights trained ${model.trainedAt}.`,facts,limitations}};
 }
