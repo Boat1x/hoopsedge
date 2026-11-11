@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 export const PUBLISHER_URL='https://lzjcijgbukodogmlszrc.supabase.co/functions/v1/publisher';
-const BOOKS='draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,hardrockbet,ballybet,betparx,bovada';
+export const BOOKS='draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,hardrockbet,ballybet,betparx,bovada';
 const MARKETS=new Set(['h2h','spreads','totals','player_points','player_rebounds','player_assists','player_steals','player_turnovers']);
 export function validateRequest(body: unknown, now=Date.now()) {
  if(!body||typeof body!=='object')throw Error('Invalid request');
@@ -26,11 +26,13 @@ export function validateRequest(body: unknown, now=Date.now()) {
  const canonical=JSON.stringify([new Date(at).toISOString(),path,/icehockey_nhl|mma_mixed_martial_arts/.test(path)?'h2h':Object.fromEntries(Object.entries(params).sort())]);
  return {path,params,scheduled_for:new Date(at).toISOString(),day,cost:markets.length,key:createHash('sha256').update(canonical).digest('hex'),headroom:slot==='10:41'?200:slot==='17:17'?100:0};
 }
-export type ProxyState={attempts:Record<string,{day:string;slot:string;cost:number}>};
-export function reserveProxy(state:ProxyState, request:ReturnType<typeof validateRequest>) {
+export type ProxyState={attempts:Record<string,{day:string;slot:string;cost:number;purpose?:string}>;halted?:string};
+export function reserveProxy(state:ProxyState, request:{key:string;day:string;scheduled_for:string;cost:number;purpose?:string}) {
+ if(state.halted)throw Error('Provider accounting halted');
  if(state.attempts[request.key])throw Error('Paid attempt already recorded');
  const attempts=Object.values(state.attempts);
+ if(request.purpose==='ufc-forward-v1'&&attempts.filter(a=>a.day===request.day&&a.purpose===request.purpose).reduce((s,a)=>s+a.cost,0)+request.cost>48)throw Error('UFC daily credit cap reached');
  if(attempts.filter(a=>a.day===request.day).reduce((s,a)=>s+a.cost,0)+request.cost>300||attempts.filter(a=>a.slot===request.scheduled_for).reduce((s,a)=>s+a.cost,0)+request.cost>100)throw Error('Credit cap reached');
- state.attempts[request.key]={day:request.day,slot:request.scheduled_for,cost:request.cost};
+ state.attempts[request.key]={day:request.day,slot:request.scheduled_for,cost:request.cost,...(request.purpose?{purpose:request.purpose}:{})};
  return state;
 }

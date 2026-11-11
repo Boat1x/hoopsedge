@@ -150,3 +150,89 @@ inference boundaries without modifying the preserved OnlyFights source.
 Reference contracts: [source mirror](https://github.com/Kairo-Angle/ufc),
 [probability calibration](https://scikit-learn.org/stable/modules/calibration.html),
 [official UFC statistics](https://statleaders.ufc.com/).
+
+## Registered forward test and closing-price coverage (November 11, 2026)
+
+The `ufc-forward-flat-v1` policy is frozen in `web/lib/ufc/forward-policy.json`.
+Its SHA-256 and an immutable database receipt are recorded **before** the first
+paid sample. Earlier captures are retained as research history and cannot be
+retroactively admitted to this policy's entry cohort. A policy change needs a new
+version; never edit thresholds after seeing that cohort's results.
+
+The dedicated Mac LaunchAgent `com.slide.ufc-forward` polls the authenticated
+`/api/publisher/ufc` endpoint every five minutes. The server selects six-hour UTC
+baseline buckets for cards within seven days, and five-minute buckets within 90
+minutes of the earliest known official or matched sportsbook start. Schedule-only
+polls avoid fetching fighter histories or paid prices when no sample is due.
+The ten-book, moneyline-only request reserves one credit atomically in the shared
+publisher ledger before its sole paid attempt. Its raw response, hash and quota
+receipt are archived before a capture is published. Duplicate workers/restarts
+cannot repeat that paid bucket. Provider refusal or uncertain quota accounting
+halts the shared paid ledger for inspection; automatic retries cannot spend more.
+
+Limits: 48 credits/day for this sampler, inside the existing shared 300/day cap,
+with a 4,000-credit reserve. The existing three publisher slots retain their
+cadence. Activation ends December 7, 2026 at midnight Eastern. The Mac must remain
+awake, signed in and online; no sleep settings are changed. Failed/overdue
+heartbeats, missing close windows and changed schedules are visible. A failed
+capture retains its reservation/source archive; do not replay it as a fresh entry.
+
+The first timely, durable paired-book snapshot freezes **one observation per
+bout**, including passes. Stable fighter IDs, event identity and schedule are
+required. The market benchmark uses fixed bookmaker priority (FanDuel, DraftKings,
+BetMGM, Caesars, BetRivers, Fanatics, then lexical order), independent of outcome.
+The paper policy selects the best captured qualifying price, one unit per bout,
+maximum three per card. Entry requires five detailed prior bouts on the thinner
+side, no input-range warnings, at least three percentage points over the same-book
+power no-vig probability, at least 5% model EV after a 1% stake cost, and positive
+EV at the lower bootstrap fit-stability bound. These are **unvalidated fixed
+research assumptions**. Fit stability is not calibrated outcome confidence.
+
+Closing metrics require the same fighter pair, provider event, sportsbook and
+schedule. They use the last observed pregame quote within ten minutes before the
+two-minute guard (2–12 minutes before the earlier trusted scheduled start).
+This is a **scheduled-start closing proxy**, not proof of the sportsbook's final
+closing line, actual bout start, price availability or a fill. Positive decimal
+price ratio means the recorded entry paid more than the proxy. Missing or stale
+samples are excluded, not filled from a later quote. Changed schedules remain
+unresolved. Legacy slot captures can supply closing evidence but cannot become
+registered entries.
+
+Official, identified decisive results produce one Brier/log-loss observation per
+bout and a paired primary/shadow score on exactly the same frozen bouts. Explicit
+draw/no-contest evidence refunds the paper stake without friction. Unknown,
+conflicting, replaced-fighter or rescheduled results stay unresolved. Recent
+results are checked again for seven days; a correction conflict is held for
+review. Paper settlement does not certify a particular bookmaker's rules.
+Returns include the declared friction; drawdown is measured at event-date
+resolution. This is neither live betting P&L nor proof of profitability.
+
+The UFC Performance view shows this registered cohort rather than presenting
+correlated venue/side counts as independent trials. Model/LLM evidence includes
+the frozen paper decision and closing status. If generation or citation review
+fails, a labeled **computed model summary** renders only server-authored model
+facts and tool arithmetic. It is never presented as a reviewed AI narrative.
+
+Install after merging and deploying from the clean stable checkout:
+
+```sh
+python scripts/install_ufc_forward.py --checkout /Users/ryandaich1gmail.com/.local/share/slide/publisher
+```
+
+Read-only server health: `scripts/mac_ufc_forward.py --health`. Read-only-provider
+settlement refresh: `scripts/mac_ufc_forward.py --evaluate`. Worker receipts/logs
+live under `~/.local/state/slide/ufc-forward*`; the scoped publisher credential stays
+in its existing private file. No provider key is installed on the laptop.
+
+Remaining validation requires elapsed events: enough independent forward cards,
+fresh same-book closing coverage, calibrated probability assessment and stable
+cost-adjusted results across model versions. Method/round/totals heads remain
+experimental without a registered priced forward cohort or verified sportsbook
+settlement. No automatic wagers or bankroll recommendation are enabled.
+
+Forward score reports also retain ten-bin calibration counts, mean predictions,
+observed rates and Wilson sampling intervals. Paired log-loss differences compare
+models on identical bouts; deterministic 2,000-resample intervals keep whole cards
+together and are withheld until at least ten cards and thirty bouts. These are
+descriptive sampling diagnostics; repeated fighters and model misspecification
+still limit their interpretation.

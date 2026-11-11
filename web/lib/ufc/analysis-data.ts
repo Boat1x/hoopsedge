@@ -72,6 +72,14 @@ export async function upcomingUfcResearch(demo=false){
  const events=snapshot.events.filter(e=>demo||Date.parse(e.date)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
  const event=events[0];if(!event)return [];
  return Promise.all(event.competitions.filter(c=>c.competitors?.length===2&&!c.status?.type?.completed).slice(0,16).map(async c=>{
-  try{return {eventId:event.id,fightId:c.id,date:c.startDate||c.date||event.date,names:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>f.athlete.fullName),forecast:await analyzeUfcFight(event.id,c.id,demo)}}catch{return null}
+  try{return {eventId:event.id,fightId:c.id,date:c.startDate||c.date||event.date,names:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>f.athlete.fullName),fighterIds:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>String(f.id)),forecast:await analyzeUfcFight(event.id,c.id,demo)}}catch{return null}
  })).then(rows=>rows.filter(x=>x!==null));
+}
+
+/** Cheap schedule-only poll; never fetch fighter histories merely to check cadence. */
+export async function upcomingUfcSchedule(now=Date.now()){
+ const key=(at:number)=>new Date(at).toISOString().slice(0,10).replaceAll('-','');
+ const data=await read(`${SCORE}?dates=${key(now-86400000)}-${key(now+7*86400000)}&limit=1000`);
+ if(!Array.isArray(data.events))throw Error('Fight schedule unavailable.');
+ return (data.events as Event[]).filter(e=>!/(Contender|Road to)/i.test(e.name)).flatMap(e=>(e.competitions??[]).filter(c=>!c.status?.type?.completed&&c.competitors?.length===2).map(c=>({sport:'UFC' as const,startsAt:c.startDate||c.date||e.date})));
 }

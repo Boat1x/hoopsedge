@@ -1,6 +1,6 @@
 import {decimalOdds} from './math';
 import {contractKey,eligibleCapture,type StoredCapture,type CapturedOffer} from './capture';
-export interface FinalResult {schema:'slide-final-result-v1';sport:'NHL'|'UFC';eventId:string;startsAt:string;winnerSelection:string;observedAt:string;sourceUrl:string;sourceSha256:string;sourceEvidence?:unknown}
+export interface FinalResult {schema:'slide-final-result-v1';sport:'NHL'|'UFC';eventId:string;startsAt:string;winnerSelection:string;winnerAthleteId?:string;outcome?:'decisive'|'draw'|'no-contest';observedAt:string;sourceUrl:string;sourceSha256:string;sourceEvidence?:unknown}
 /** First eligible record per venue contract. Repeated captures cannot select a winner retroactively. */
 export function evaluateCrossSport(captures:StoredCapture[],results:FinalResult[]){
  const resultMap=new Map<string,FinalResult[]>();for(const r of results){const key=r.sport+':'+r.eventId;resultMap.set(key,[...(resultMap.get(key)??[]),r]);}

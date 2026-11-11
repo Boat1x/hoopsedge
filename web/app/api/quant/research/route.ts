@@ -1,3 +1,4 @@
+import {ufcForwardEvidence} from '@/lib/ufc/forward-evidence';
 import {getViewer} from '@/lib/data';
 import {DEMO} from '@/lib/env';
 import {sameOrigin,readBody} from '@/lib/assistant/http';
@@ -18,6 +19,7 @@ export async function POST(req:Request){
    for(const position of body.positions as {id:string}[]){const sport=position.id.split(':')[0].toUpperCase();if(!['NBA','NHL','UFC'].includes(sport))throw Error('Portfolio selection is unavailable.');sports.add(sport as 'NBA'|'NHL'|'UFC');}
    const desks=await Promise.all([...sports].map(sport=>getQuantDesk(sport)));
    const result=researchTools(desks.flatMap(d=>d.candidates),body as unknown as ResearchRequest);
+   if(body.sport==='UFC')result.evidence.facts.push(ufcForwardEvidence(desks.find(d=>d.sport==='UFC')?.performance?.ufc_forward,result.selected.eventId));
    const analysis=await (body.sport==='UFC'?explainUfcEvidence:explainEvidence)(body.question as string,result.evidence,req.signal);
    return Response.json({...result,analysis},{headers:{'cache-control':'private, no-store'}});
   });

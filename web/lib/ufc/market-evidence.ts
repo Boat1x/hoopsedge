@@ -1,3 +1,4 @@
+import {ufcForwardEvidence} from './forward-evidence';
 import 'server-only';
 import {supabaseServer} from '../supabase/server';
 import {capturedCandidates,type StoredCapture} from '../quant/capture';
@@ -17,6 +18,8 @@ export function capturedFightEvidence(row:StoredCapture|undefined,eventId:string
 }
 export async function ufcMarketEvidence(eventId:string,fightId:string){
  try{const sb=await supabaseServer();const {data,error}=await sb.from('quant_reports').select('id,created_at,report').eq('sport','ufc').eq('kind','capture').order('created_at',{ascending:false}).limit(1);
- if(error)throw Error('Unavailable');return capturedFightEvidence(data?.[0]as unknown as StoredCapture|undefined,eventId,fightId);
+ if(error)throw Error('Unavailable');
+ const latest=await sb.from('quant_reports').select('report').eq('sport','ufc').eq('kind','performance').order('created_at',{ascending:false}).limit(1);
+ return [...capturedFightEvidence(data?.[0]as unknown as StoredCapture|undefined,eventId,fightId),ufcForwardEvidence(latest.error?null:(latest.data?.[0]?.report as Record<string,unknown>|undefined)?.ufc_forward,`${eventId}:${fightId}`)];
  }catch{return [{id:'P1',label:'Verified market coverage',value:'The captured market report is unavailable. Do not infer current prices, an edge, or market movement.'}]}
 }
