@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS: { href: string; label: string; wide?: string; icon: () => React.JSX.Element }[] = [
   { href: "/", label: "Board", icon: BoardIcon },
   { href: "/picks", label: "Picks", icon: PicksIcon },
+  { href: "/quant", label: "Quant", icon: BetsIcon },
   { href: "/ask", label: "Ask", wide: "Ask Slide", icon: AskIcon },
   { href: "/bets", label: "Bets", icon: BetsIcon },
   { href: "/you", label: "You", icon: YouIcon },

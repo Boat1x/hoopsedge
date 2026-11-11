@@ -163,3 +163,13 @@ def test_capture_uses_existing_responses_and_includes_non_selected_predictions(t
     missing = f.capture(tmp_path, [(leg, .5)], {"g": simulation()}, [], ctx, now=NOW)
     excluded = f.read_record(tmp_path / "forward" / missing["capture_id"] / "predictions-0000.json.gz")[0]
     assert not excluded["eligible"] and "missing_frozen_calibration_configuration" in excluded["exclusion_reasons"]
+
+
+def test_drawdown_uses_date_close_and_preserves_joint_event_loss():
+    from hoopsedge.live.forward_evaluate import metric_values
+    rows=[{'date':day,'p':{'model':.5,'market':.5,'blended':.5},'y':int(profit>0),
+           'profit':profit,'positive_estimated_ev':False}for day,profit in
+          [('2026-11-03',1),('2026-11-03',1),('2026-11-04',-1),('2026-11-04',-1),('2026-11-05',1)]]
+    report=metric_values(rows,POLICY)['paper_returns']
+    assert report['max_drawdown_units']==2
+    assert [r['net_units']for r in report['equity_by_date']]==[2,0,1]

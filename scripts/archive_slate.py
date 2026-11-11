@@ -8,7 +8,7 @@ import sys
 import tarfile
 
 from hoopsedge.config import PATHS
-from hoopsedge.data.credit_ledger import GitHubLedger
+from hoopsedge.data.publisher_store import durable_ledger
 from hoopsedge.live.records import verify_record
 
 date = sys.argv[1]
@@ -37,8 +37,12 @@ blob = buffer.getvalue()
 if len(blob) > 30_000_000:
     raise RuntimeError("Archive exceeds bootstrap storage limit; configure object storage before publishing")
 key = f"{date}-{run_id}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.tar.gz"
-GitHubLedger(repo, "data-odds-snapshots", 6100).archive(key, blob)
-meta["source_archive"] = {"url": f"https://github.com/{repo}/blob/data-odds-snapshots/raw/{key}",
-                          "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
+ledger = durable_ledger(repo, "data-odds-snapshots", 6100)
+if hasattr(ledger, "archive_bundle"):
+    meta["source_archive"] = ledger.archive_bundle(blob)
+else:
+    ledger.archive(key, blob)
+    meta["source_archive"] = {"url": f"https://github.com/{repo}/blob/data-odds-snapshots/raw/{key}",
+                              "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
 (root / "publication_reference.json").write_text(json.dumps({k: meta[k] for k in ("record_manifest", "source_archive") if k in meta}, indent=2))
 print(json.dumps(meta["source_archive"]))

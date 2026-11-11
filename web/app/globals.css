@@ -1699,3 +1699,6 @@ main.with-slip {
 .model-explanation dt { font-weight: 650; font-size: .8rem; }
 .model-explanation dd { margin: .25rem 0 0; font-size: .85rem; color: var(--ink-2); line-height: 1.5; }
 .evidence-refs, .model-explanation-note { color: var(--ink-3); font-size: .75rem; }
+
+/* Shared research desk is a first-class destination on every sports board. */
+.tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }

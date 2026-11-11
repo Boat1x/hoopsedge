@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 from hoopsedge.config import PATHS
-from hoopsedge.data.credit_ledger import GitHubLedger
+from hoopsedge.data.publisher_store import durable_ledger
 from hoopsedge.live.execution import Execution, authorize, timestamp
 from hoopsedge.live.forward import utcnow
 from hoopsedge.live.records import canonical, digest
@@ -41,7 +41,7 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
     started = clock()
     identity = authorize(config, args.scheduled_for, args.origin, platform.node(), started) if not args.health else None
     code_commit = verified_code_commit(PATHS.root, args.origin) if not args.health else None
-    ledger = ledger or GitHubLedger(args.repo, 'data-odds-snapshots', 0, scope='daily-execution-v1')
+    ledger = ledger or durable_ledger(args.repo, 'data-odds-snapshots', 0, scope='daily-execution-v1')
     execution = Execution(ledger, args.scheduled_for)
     directory = PATHS.reports/'executions'/execution.key.split('/')[-1]
     directory.mkdir(parents=True, exist_ok=True)
@@ -51,6 +51,9 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
         (directory/'health.json').write_bytes(blob)
         if not args.health:
             ledger.archive(f'{execution.key}/health/{digest(blob)}.json', blob)
+        if os.environ.get("HOOPSEDGE_LEDGER") == "supabase":
+            from hoopsedge.data.publisher_store import PublisherClient
+            PublisherClient().call("report", kind="publisher", sport="nba", report=value)
         print(json.dumps(value))
         return value
     if args.health: return health()

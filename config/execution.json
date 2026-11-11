@@ -1,9 +1,9 @@
 {
   "activation": {
-    "approved_by": "Novas",
-    "reference": "User approval 2026-11-06 22:30 EST: run the existing three daily slots on the JACOB host instead of GitHub Actions (no GitHub spending); no added cadence, slots or paid budget",
-    "host": "JACOB",
-    "user": "Novas",
+    "approved_by": "Ryan",
+    "reference": "User approval 2026-11-10: do everything on this laptop; move the existing publisher from JACOB to Ryan\u2019s MacBook Pro, preserving cadence and caps",
+    "host": "Ryans-MacBook-Pro.local",
+    "user": "ryandaich1gmail.com",
     "source_permission_reference": "Existing authorized daily pipeline only; no extra monitoring or postcompute source collection",
     "slot_policy": "daily-existing-slots",
     "max_start_delay_seconds": 14400,

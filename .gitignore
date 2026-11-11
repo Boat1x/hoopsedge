@@ -64,3 +64,6 @@ private-imports/
 *.sqlite-wal
 .vercel/
 outputs/ufc-*.png
+
+# Supabase CLI local metadata
+supabase/.temp/

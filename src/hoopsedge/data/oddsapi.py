@@ -92,7 +92,8 @@ class OddsAPI:
     def __init__(self, api_key: str | None = None, regions: str = "us", cache_dir: Path | None = None,
                  cache_ttl_s: int = 300, archive_dir: Path | None = None, bookmakers: str | None = None):
         self.key = api_key or ODDS_API_KEY
-        if not self.key:
+        self.proxy = os.environ.get("HOOPSEDGE_ODDS_PROXY")
+        if not self.key and not self.proxy:
             raise RuntimeError("ODDS_API_KEY is not set")
         self.regions = regions
         self.bookmakers = bookmakers if bookmakers is not None else LIVE_BOOKMAKERS
@@ -113,8 +114,8 @@ class OddsAPI:
         self.daily_budget = None
         if os.environ.get('HOOPSEDGE_EXECUTION_SLOT'):
             from .daily_budget import DailyBudget, SCOPE
-            from .credit_ledger import GitHubLedger
-            self.daily_budget = DailyBudget(GitHubLedger(os.environ['GITHUB_REPOSITORY'],
+            from .publisher_store import durable_ledger
+            self.daily_budget = DailyBudget(durable_ledger(os.environ['GITHUB_REPOSITORY'],
                 'data-odds-snapshots', 300, scope=SCOPE), os.environ['HOOPSEDGE_EXECUTION_SLOT'])
             self.max_credits = min(self.max_credits, 100)
             self.floor = max(self.floor, 4000)
@@ -185,7 +186,12 @@ class OddsAPI:
             request_key = hashlib.sha256(json.dumps([self.daily_budget.scheduled_for, path, params], sort_keys=True).encode()).hexdigest()
             self.daily_budget.reserve(request_key, cost_bound, self.quota.__dict__, requested_at)
         try:
-            r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
+            if self.proxy:
+                r = self.client.post(self.proxy, json={"path": path, "params": params,
+                    "scheduled_for": os.environ.get("HOOPSEDGE_EXECUTION_SLOT")},
+                    headers={"x-hoopsedge-token": os.environ["HOOPSEDGE_INGEST_TOKEN"]}, timeout=60)
+            else:
+                r = self.client.get(f"{BASE}{path}", params={"apiKey": self.key, **params})
         except httpx.HTTPError as exc:
             raise RuntimeError(f"The Odds API transport failed ({type(exc).__name__}); no retry") from None
         h = r.headers

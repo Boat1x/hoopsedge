@@ -7,5 +7,6 @@ export default function SportNav({ sport }: { sport: Sport }) {
     {SPORTS.map(item => item.id === 'UFC'
       ? <a key={item.id} href={item.href} aria-current={sport === item.id ? 'page' : undefined}>{item.id} <span>{item.label}</span></a>
       : <Link key={item.id} href={item.href} aria-current={sport === item.id ? 'page' : undefined}>{item.id} <span>{item.label}</span></Link>)}
+    <Link href="/quant">Quant <span>Research desk</span></Link>
   </nav>;
 }
