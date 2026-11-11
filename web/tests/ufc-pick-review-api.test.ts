@@ -1,0 +1,16 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+const mocks=vi.hoisted(()=>({viewer:vi.fn(),forecast:vi.fn(),history:vi.fn(),desk:vi.fn()}));
+vi.mock('server-only',()=>({}));vi.mock('@/lib/ufc/news-context',()=>({getUfcNewsContext:async()=>({status:'unavailable',articles:[],meaning:'test'})}));vi.mock('@/lib/env',()=>({DEMO:false}));
+vi.mock('@/lib/data',()=>({getViewer:mocks.viewer}));
+vi.mock('@/lib/ufc/analysis-data',()=>({analyzeUfcFight:mocks.forecast}));
+vi.mock('@/lib/quant/data',()=>({getQuantDesk:mocks.desk}));
+vi.mock('@/lib/ufc/review-history',()=>({getReviewHistory:mocks.history}));
+import {GET,POST} from '@/app/api/ufc/pick-review/route';
+const body={eventId:'100',picks:[{fightId:'200',athleteId:'1',opponentId:'2',method:null,round:null,lock:false}]};
+const req=(b:unknown=body,origin='http://localhost')=>new Request('http://localhost/api/ufc/pick-review',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(b)});
+beforeEach(()=>{vi.clearAllMocks();mocks.viewer.mockResolvedValue({userId:'qa',groups:[{}]});mocks.history.mockResolvedValue({records:[],tickets:[]});mocks.desk.mockResolvedValue({candidates:[]});mocks.forecast.mockResolvedValue({probability:.6,sample:8,reason:'ready',fighterIds:['1','2'],match:{names:['Alpha','Beta'],rounds:3},quality:[{score:60},{score:40}]})});
+it('requires membership and same origin before reading personal history',async()=>{expect((await POST(req(body,'https://evil.test'))).status).toBe(403);expect(mocks.history).not.toHaveBeenCalled();mocks.viewer.mockResolvedValue(null);expect((await POST(req())).status).toBe(401);expect((await GET()).status).toBe(401);expect(mocks.history).not.toHaveBeenCalled()});
+it('rejects duplicate fights, excess picks and invalid method/round combinations',async()=>{for(const picks of [[],[body.picks[0],body.picks[0]],[{...body.picks[0],method:'Decision',round:1}],[{...body.picks[0],athleteId:'../secrets'}],Array(17).fill(body.picks[0])])expect((await POST(req({...body,picks}))).status).toBe(400);expect(mocks.forecast).not.toHaveBeenCalled()});
+it('recomputes advice from server data and ignores posted prices, history and probabilities',async()=>{const r=await POST(req({...body,probability:1,history:{wins:1000},price:999})),d=await r.json();expect(r.status).toBe(200);expect(d.picks[0].probability).toBe(.6);expect(d.picks[0].price).toBeNull();expect(d.history.coverage.settled).toBe(0);expect(mocks.forecast).toHaveBeenCalledWith('100','200',false);expect(r.headers.get('cache-control')).toBe('private, no-store')});
+it('does not fabricate trends during an outage or recommend a mismatched fighter',async()=>{mocks.history.mockRejectedValue(Error('offline'));const r=await POST(req({...body,picks:[{...body.picks[0],athleteId:'99'}]})),d=await r.json();expect(d.history).toBeNull();expect(d.historyError).toBeTruthy();expect(d.picks[0].error).toBeTruthy()});
+it('withholds unsupported round calls',async()=>{const d=await (await POST(req({...body,picks:[{...body.picks[0],method:'Submission',round:5}]}))).json();expect(d.picks[0].error).toBeTruthy()});

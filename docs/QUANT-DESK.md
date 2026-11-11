@@ -68,3 +68,42 @@ supported model inputs. All admitted contracts were pending. These counts span
 multiple venues and both sides, not independent games or chosen bets. Raw source,
 immutable model snapshots and database receipts are retained. Source commit:
 `10a6feae57440a299b8aa413b55cb83fd6c90741`.
+
+## Event-first price research and personal UFC review
+
+The Research tab requires an event selection. It groups the exact participant,
+market, stat, side and threshold, then shows one offer per selection. Current,
+valid prices rank before historical prices, by decimal payout. A next-best
+button cycles through books and updates the selected research contract, including
+its price, no-vig estimate and captured forecast identity. Same-price ties sort
+by book name. The desk does not claim a stale quote is currently available.
+Changing events, selections or probability stress invalidates an in-flight
+explanation. The original offer's price is removed from NBA display labels so
+another book never inherits the wrong quoted odds in its title.
+
+The UFC card makes no personal-review requests until the user clicks Review my
+picks. Edits discard the prior advice. Server-side matchup identity, predictions
+and current exact-contract quotes supply the review; posted probabilities and
+history are ignored. Winner risk bands are descriptive (below 50%, 50–65%,
+65%+), not safety ratings. Finish/round requirements are explicitly separate.
+
+Quant → UFC → Your patterns reads the complete private UFC ledger and saved
+parlay plans through `v1/me/review`. It categorizes missed winner, finish and
+round calls without triple-counting one miss. Ticket settlement uses original
+saved legs and verified event snapshots, not the user's subsequently edited
+prediction. Unsupported prop settlement, late-saved plans and missing results
+stay unknown. Repeated fighter selections are grouped within the same event;
+sole misses require every other leg to be resolved. Cash wager imports are not
+present, so no actual betting ROI or dollar-loss attribution is reported.
+
+The performance index is descriptive, independent of wins/losses: 45% striking
+balance, 20% smoothed accuracy balance, 20% takedown balance, 15% knockdown balance
+over at most five prior detailed bouts. It requires two detailed bouts and
+withholds known incomplete histories. A score of 50 is neutral recorded exchange
+balance, not a percentile or win probability. Opponent-strength adjustment and
+prospective score validation remain research work.
+
+Deployment includes both the Next web app and the existing `ufc-api` Edge
+Function (new read-only `me/review` endpoint). No schema migration is required.
+If the Edge Function has not been updated, current matchup review remains
+available but personal history reports unavailable rather than inventing trends.

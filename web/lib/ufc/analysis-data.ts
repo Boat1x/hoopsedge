@@ -1,6 +1,7 @@
 import 'server-only';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {performanceQuality} from './performance-quality';
 import {createFighterInference} from './inference.generated';
 import {forecastFight,type FighterModel,type FighterMatch} from './model';
 import demoEvent from '../../fixtures/ufc-event.json';
@@ -63,7 +64,7 @@ export async function analyzeUfcFight(eventId:string,fightId:string,demo=false){
  const match:FighterMatch={eventId,fightId,date,names,rounds:fight.format!.regulation!.periods as 3|5,weight,women:weightName.startsWith('w ')||weightName.includes('women')};
  const forecast=forecastFight(snapshot.model,match,snapshot.checkedAt);
  if(demo)forecast.evidence.source='Saved demo card; not a current offer. '+forecast.evidence.source;
- return forecast;
+ return {...forecast,match,fighterIds:[...fight.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>String(f.id)),quality:match.names.map(name=>performanceQuality(snapshot.model.performance[createFighterInference(snapshot.model).key(name)]))};
 }
 
 /** Bounded upcoming card discovery uses the same trusted snapshot as the fight analyst. */
