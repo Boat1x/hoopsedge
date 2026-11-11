@@ -17,10 +17,14 @@ export async function explainUfcEvidence(question:string,evidence:AnalysisEviden
  const analysis=await explainEvidence(question,evidence,signal);if(analysis.status!=='generated')return analysis;
  const fallback=():GroundedAnalysis=>({...analysis,status:'rejected',summary:[],counterpoints:[],review:{status:'unavailable',omitted:analysis.summary.length+analysis.counterpoints.length}});
  const claims=[...analysis.summary.map((c,i)=>({id:`s${i}`,text:c.text,evidence:evidence.facts.filter(f=>c.evidenceIds.includes(f.id))})),...analysis.counterpoints.map((c,i)=>({id:`c${i}`,text:c.text,evidence:evidence.facts.filter(f=>c.evidenceIds.includes(f.id))}))];
+ const started=performance.now(),model=process.env.ANTHROPIC_MODEL||ANALYSIS_MODEL;
  try{
-  const client=new Anthropic({timeout:12000,maxRetries:0});const response=await client.messages.create({model:process.env.ANTHROPIC_MODEL||ANALYSIS_MODEL,max_tokens:600,system:SYSTEM,output_config:{format:{type:'json_schema',schema}},messages:[{role:'user',content:JSON.stringify({claims})}]},{signal});
-  if(response.stop_reason!=='end_turn')return fallback();
+  // Sonnet 5.5 defaults to adaptive thinking, which can consume a short output
+  // budget before returning verdicts. Use its supported bounded text-only mode.
+  // https://platform.claude.com/docs/en/build-with-claude/thinking#configuring-thinking
+  const client=new Anthropic({timeout:20000,maxRetries:0});const response=await client.messages.create({model,max_tokens:1200,system:SYSTEM,output_config:{format:{type:'json_schema',schema},...(model===ANALYSIS_MODEL?{effort:'medium' as const}:{})},...(model===ANALYSIS_MODEL?{thinking:{type:'between_tools' as const}}:{}),messages:[{role:'user',content:JSON.stringify({claims})}]},{signal});
+  if(response.stop_reason!=='end_turn'){console.warn('ufc.analysis.review',{status:'unavailable',reason:'incomplete-output',stopReason:response.stop_reason,ms:Math.round(performance.now()-started),outputTokens:response.usage?.output_tokens});return fallback()}
   const raw=JSON.parse(response.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
   const result=reviewedExplanation(analysis,raw);console.info('ufc.analysis.review',{status:result?.review?.status??'rejected',omitted:result?.review?.omitted??claims.length});return result??fallback();
- }catch{signal?.throwIfAborted();console.warn('ufc.analysis.review',{status:'unavailable'});return fallback()}
+ }catch(error){signal?.throwIfAborted();console.warn('ufc.analysis.review',{status:'unavailable',reason:error instanceof SyntaxError?'invalid-json':'provider-error',providerStatus:typeof error==='object'&&error&&'status'in error?Number(error.status):null,ms:Math.round(performance.now()-started)});return fallback()}
 }
