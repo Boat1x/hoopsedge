@@ -70,3 +70,28 @@ test('UFC model assistant resolves server evidence and remains usable on mobile'
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.locator('.slide-ai-panel').screenshot({path:'../outputs/ufc-model-analysis-mobile.png'});
 });
+
+test('existing SharpSports connection carries exact parlay to a sportsbook slip',async({page})=>{
+ await page.setViewportSize({width:390,height:844});let posts=0;
+ await page.route('**/api/ufc/betplace',async route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{configured:true,liveEnabled:true,status:'connected'}});
+  posts++;const payload=route.request().postDataJSON();expect(payload.legs).toHaveLength(2);expect(payload.legs.every((l:{market:string;fighters:string[];fighter:string})=>l.market==='Moneyline'&&l.fighters.includes(l.fighter))).toBe(true);
+  await route.fulfill({json:{status:'available',books:[{id:'fd',name:'FanDuel',estimatedDecimal:3.4,legs:payload.legs,url:'https://ui.sharpsports.io/place/parlay/fd?marketSelection=MRKT_test1%2CMRKT_test2'}]}});
+ });
+ await page.goto('/ufc');await expect(page.locator('#feed-status')).toContainText('4 announced fights');
+ await page.locator('.fight').nth(0).locator('button.fighter').first().click();await page.locator('.fight').nth(1).locator('button.fighter').last().click();await page.locator('#build').click();
+ await page.evaluate(()=>{const fn=window as unknown as {eval:(s:string)=>void};fn.eval('showTicketReview([parlays.find(p=>p.legs.length===2&&p.legs.every(l=>l.market===\"Moneyline\"))])')});
+ await expect(page.getByRole('status').filter({hasText:'SharpSports transfer is enabled'})).toBeVisible();expect(posts).toBe(0);
+ await page.getByRole('button',{name:'Find sportsbooks for this ticket'}).click();
+ await expect(page.getByRole('link',{name:'Open FanDuel betslip'})).toHaveAttribute('href','https://ui.sharpsports.io/place/parlay/fd?marketSelection=MRKT_test1%2CMRKT_test2');
+ await expect(page.locator('#ticket-review')).toContainText('No wager has been placed.');expect(posts).toBe(1);
+ await page.locator('#ticket-review').screenshot({path:'../outputs/ufc-sportsbook-transfer-mobile.png'});
+});
+test('missing provider setup never exposes transfer links and status can be checked again',async({page})=>{
+ let ready=false,posts=0;await page.route('**/api/ufc/betplace',route=>{if(route.request().method()==='POST')posts++;return route.fulfill({json:ready?{configured:true,liveEnabled:true,status:'connected'}:{configured:false,liveEnabled:false,status:'setup_required'}})});
+ await page.goto('/ufc');await expect(page.locator('#feed-status')).toContainText('4 announced fights');
+ await page.locator('.fight').nth(0).locator('button.fighter').first().click();await page.locator('.fight').nth(1).locator('button.fighter').last().click();await page.locator('#build').click();
+ await page.evaluate(()=>{(window as unknown as {eval:(s:string)=>void}).eval('showTicketReview([parlays[0]])')});
+ await expect(page.locator('#ticket-review')).toContainText('Sportsbook transfer is not set up');await expect(page.locator('#ticket-review a[href*="ui.sharpsports.io"]')).toHaveCount(0);expect(posts).toBe(0);
+ ready=true;await page.getByRole('button',{name:'Check connection again'}).click();await expect(page.getByRole('button',{name:'Find sportsbooks for this ticket'})).toBeVisible();
+});
