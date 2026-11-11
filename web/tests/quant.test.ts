@@ -14,5 +14,6 @@ describe('bounded publisher proxy',()=>{
  const body={path:'/sports/basketball_nba/odds',params:{markets:'h2h,totals',regions:'us'},scheduled_for:'2026-11-10T23:41:00Z'};
  const now=Date.parse('2026-11-11T00:00:00Z');
  it('allows the existing slot and rejects history/extra markets or credentials',()=>{expect(validateRequest(body,now).cost).toBe(2);expect(()=>validateRequest({...body,path:'/historical/sports/basketball_nba/odds'},now)).toThrow();expect(()=>validateRequest({...body,params:{apiKey:'secret'}},now)).toThrow();expect(()=>validateRequest({...body,scheduled_for:'2026-11-10T23:42:00Z'},now)).toThrow();});
+ it('accepts the actual NBA model input request, including spreads used only for minutes',()=>{expect(validateRequest({...body,params:{markets:'h2h,spreads,totals',bookmakers:'draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,hardrockbet,ballybet,betparx,bovada',oddsFormat:'american',includeLinks:'true',includeSids:'true',includeBetLimits:'true'}},now).cost).toBe(3);});
  it('retains failed-attempt reservations and enforces caps',()=>{const r=validateRequest(body,now);const state=reserveProxy({attempts:{}},r);expect(()=>reserveProxy(state,r)).toThrow('already');state.attempts.other={slot:r.scheduled_for,day:r.day,cost:98};expect(()=>reserveProxy(state,{...r,key:'new'})).toThrow('cap');});
 });

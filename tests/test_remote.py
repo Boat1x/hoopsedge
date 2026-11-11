@@ -143,3 +143,29 @@ def test_slate_payload_shape(tmp_path, monkeypatch):
     (d / "all_priced.csv").write_text("")
     empty = pd.read_csv(io.BytesIO(gzip.decompress(remote.candidates_file("2026-11-02"))))
     assert len(empty) == 0 and list(empty.columns) == ["prices_at", "selected"]
+
+
+def test_settlement_indexes_referenced_games_and_reuses_identical_legs(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(remote, 'PATHS', SimpleNamespace(processed=tmp_path))
+    games = pd.DataFrame([dict(game_id=g, completed=True, margin=4, total_pts=210) for g in ('g','unrelated')])
+    players = pd.DataFrame([dict(game_id=g, athlete_id='p', status='played', pts=20, oreb=1, dreb=3,
+        ast=4, fg3m=2, stl=1, blk=0, tov=2) for g in ('g','unrelated')])
+    games.to_parquet(tmp_path/'games.parquet'); players.to_parquet(tmp_path/'player_games.parquet')
+    base = dict(game_id='g',market='player',selection='over',line=19.5,stat='pts',athlete_id='p',price=-110)
+    rows = [dict(base,id='a',book='One'),dict(base,id='b',book='Two'),dict(base,id='c',line=20.5),
+            dict(base,id='d',athlete_id='dnp'),dict(base,id='e',game_id='missing')]
+    seen=[]; original=remote._leg_result
+    def outcome(row,g,p):
+        assert set(g.game_id) <= {'g'} and set(p.game_id) <= {'g'}
+        seen.append(row)
+        return original(row,g,p)
+    monkeypatch.setattr(remote,'_leg_result',outcome)
+    class Ingest:
+        def call(self, action, **payload):
+            if action == 'pending': return dict(picks=rows,parlays=[dict(id='parlay',legs=[base,base])],bets=[])
+            assert payload['parlays'] == [dict(id='parlay',result=1)]
+            assert {r['id']:r['result'] for r in payload['picks']} == dict(a=1,b=1,c=-1,d=0)
+            return {'ok':True}
+    assert remote.settle_remote('2026-11-10',Ingest())['ok']
+    assert len(seen) == 4

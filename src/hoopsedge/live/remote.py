@@ -424,11 +424,26 @@ def settle_remote(before: str | None = None, ingest: Ingest | None = None) -> di
     closing = pd.read_parquet(P / "closing.parquet") if (P / "closing.parquet").exists() else pd.DataFrame(
         columns=["game_id"])
 
+    # Thousands of venue/line rows previously scanned the entire player history
+    # for every settlement. Index only referenced games and reuse identical legs.
+    pending_legs = list(pending.get("picks", [])) + [leg for kind in ("parlays", "bets")
+        for item in pending.get(kind, []) for leg in (item.get("legs") or [])]
+    ids = {str(leg.get("game_id")) for leg in pending_legs}
+    game_groups = {str(key): rows for key, rows in games.loc[games.game_id.astype(str).isin(ids)].groupby("game_id")}
+    player_groups = {str(key): rows for key, rows in pg.loc[pg.game_id.astype(str).isin(ids)].groupby("game_id")}
+    empty_games, empty_players = games.iloc[:0], pg.iloc[:0]
+    outcome_cache = {}
     def leg_result(leg: dict) -> int | None:
-        try:
-            return _leg_result(_ns(leg), games, pg)
-        except Exception:
-            return None
+        try: row = _ns(leg)
+        except (KeyError, TypeError, ValueError): return None
+        key = tuple(getattr(row, field, None) for field in ("game_id", "market", "selection", "line", "stat", "athlete_id"))
+        if key not in outcome_cache:
+            try:
+                gid = str(leg.get("game_id"))
+                outcome_cache[key] = _leg_result(row, game_groups.get(gid, empty_games), player_groups.get(gid, empty_players))
+            except Exception:
+                outcome_cache[key] = None
+        return outcome_cache[key]
 
     picks_out = []
     for p in pending.get("picks", []):

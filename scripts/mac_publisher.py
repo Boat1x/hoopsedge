@@ -25,7 +25,8 @@ def due_slot(now, attempted):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--health',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--health',action='store_true');parser.add_argument('--recover-unsent',action='store_true');args=parser.parse_args()
+    if args.health and args.recover_unsent: parser.error('--health cannot perform recovery')
     state=Path.home()/'.local/state/slide';state.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=(state/'publisher.lock').open('a')
     try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -52,15 +53,16 @@ def main():
     if args.health:
         print(json.dumps({'server':health,'root':str(ROOT),'clock_bound_seconds':bound,'activation_end':config['activation']['end'],'scheduler':'launchd, three existing Eastern slots'}));return
     attempted={p.stem for p in state.glob('*.attempt')}
-    scheduled=due_slot(now,attempted)
+    scheduled=due_slot(now,set() if args.recover_unsent else attempted)
     if not scheduled:return
     authorize(config,scheduled,'host',platform.node(),now.isoformat())
     # Verify source before marking an attempt. No runtime pull or self-modification.
     from run_decision_slot import verified_code_commit
     commit=verified_code_commit(ROOT,'host')
     marker=state/(execution_id(scheduled)+'.attempt')
+    if args.recover_unsent: marker=marker.with_suffix('.recovery-attempt')
     with marker.open('x')as f:json.dump({'scheduled_for':scheduled,'commit':commit,'started_at':now.isoformat()},f)
-    result=subprocess.run([sys.executable,str(ROOT/'scripts/run_decision_slot.py'),'--scheduled-for',scheduled,'--origin','host'],cwd=ROOT)
+    result=subprocess.run([sys.executable,str(ROOT/'scripts/run_decision_slot.py'),'--scheduled-for',scheduled,'--origin','host']+(['--recover-unsent']if args.recover_unsent else []),cwd=ROOT)
     if result.returncode:raise SystemExit(result.returncode)
 
 if __name__=='__main__':main()

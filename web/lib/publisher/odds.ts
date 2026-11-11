@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 export const PUBLISHER_URL='https://lzjcijgbukodogmlszrc.supabase.co/functions/v1/publisher';
 const BOOKS='draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,hardrockbet,ballybet,betparx,bovada';
-const MARKETS=new Set(['h2h','totals','player_points','player_rebounds','player_assists','player_steals','player_turnovers']);
+const MARKETS=new Set(['h2h','spreads','totals','player_points','player_rebounds','player_assists','player_steals','player_turnovers']);
 export function validateRequest(body: unknown, now=Date.now()) {
  if(!body||typeof body!=='object')throw Error('Invalid request');
  const {path,params,scheduled_for}=body as {path:string;params:Record<string,string>;scheduled_for:string};
