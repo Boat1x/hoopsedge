@@ -173,3 +173,17 @@ def test_drawdown_uses_date_close_and_preserves_joint_event_loss():
     report=metric_values(rows,POLICY)['paper_returns']
     assert report['max_drawdown_units']==2
     assert [r['net_units']for r in report['equity_by_date']]==[2,0,1]
+
+
+def test_closing_window_never_substitutes_a_different_contract_or_poststart_quote():
+    import copy
+    from hoopsedge.live.forward_evaluate import closing_quote_diagnostics
+    original=prediction();original['start_utc']='2026-11-03T23:00:00Z';original['snapshot_at']='2026-11-03T22:00:00Z'
+    original['leg'].update(book_key='book-a',quoted_at='2026-11-03T22:00:00Z',price=110)
+    late=copy.deepcopy(original);late['snapshot_at']='2026-11-03T22:57:00Z';late['leg'].update(quoted_at='2026-11-03T22:56:00Z',price=100)
+    report=closing_quote_diagnostics([original],[late])['by_model_version']['model-a']
+    assert report['matched']==1 and report['mean_price_ratio']==pytest.approx(.05)
+    for field,value in [('line',201.5),('book_key','other'),('selection','under'),('quoted_at','2026-11-03T23:00:00Z')]:
+        wrong=copy.deepcopy(late);wrong['leg'][field]=value
+        report=closing_quote_diagnostics([original],[wrong])['by_model_version']['model-a']
+        assert report['matched']==0 and report['mean_price_ratio']is None
