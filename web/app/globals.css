@@ -1702,3 +1702,5 @@ main.with-slip {
 
 /* Shared research desk is a first-class destination on every sports board. */
 .tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+.slip-leg-picker{margin:12px 0}.slip-leg-picker>.btn{width:100%;min-height:44px}.slip-leg-options{padding:12px 0}.slip-leg-options label{display:block;margin:10px 0}.slip-leg-options input,.slip-leg-options select{display:block;width:100%;min-height:44px;font-size:16px;margin-top:5px}.slip-leg-choice-list{max-height:320px;overflow:auto;overscroll-behavior:contain}.slip-leg-choice{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px;text-align:left;border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:8px;margin:6px 0}.slip-leg-choice small{display:block;font-size:11px;margin-top:5px}.slip-leg-choice:disabled{opacity:.5;cursor:default}

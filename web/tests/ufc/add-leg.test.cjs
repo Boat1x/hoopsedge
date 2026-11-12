@@ -1,0 +1,16 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const elements=new Map();const element=id=>{if(!elements.has(id))elements.set(id,{value:id==='stake'?'10':id==='leg-market'?'all':'',textContent:'',innerHTML:'',close(){this.closed=true},scrollIntoView(){},querySelector(){return {focus(){}}}});return elements.get(id)};
+const ctx=vm.createContext({document:{},$:element,parlayCard:()=>'<article></article>',ticketCard:()=>'<article></article>',renderResults(){},filteredParlays(){return ctx.parlays},parlays:[],outsideParlays:[],picks:{0:{side:0},1:{side:0}},roster:Array.from({length:4},(_,i)=>[[`F${i}`,'Left'],[`F${i}`,'Right'],'',3]),fullname:f=>f.join(' '),markets:(fight,p,type)=>({fight,side:p.side,label:'Fighter '+fight,market:type==='ml'?'Moneyline':type,d:2,source:'Test'}),prettyOdds:d=>d==null?'Unpriced':'+'+Math.round((d-1)*100),saved:new Set(),labForecastCache:new Map(),updateOddsBounds(){}});
+vm.runInContext(fs.readFileSync('public/ufc-assets/add-leg.js','utf8'),ctx);vm.runInContext('renderResults=()=>{}',ctx);
+ctx.parlays.push({id:0,d:4,legs:[{fight:0,side:0,market:'Moneyline',d:2},{fight:1,side:0,market:'Moneyline',d:2}]});
+vm.runInContext('legEditorTicket=structuredCloneTicket=JSON.parse(JSON.stringify(parlays[0]));legEditorChoices=legEditorMarkets()',ctx);
+assert.equal(vm.runInContext('legEditorChoices.length',ctx),88);
+vm.runInContext('chooseAddedLeg(0)',ctx);assert.equal(ctx.parlays.length,1,'duplicate blocked');
+vm.runInContext('chooseAddedLeg(44)',ctx);assert.equal(ctx.parlays.length,2);const edited=ctx.parlays[1];assert.equal(edited.d,8);assert.equal(edited.legs.length,3);assert.equal(ctx.parlays[0].legs.length,2);assert.equal(Object.keys(ctx.picks).length,2);assert.equal(edited.legs[2].selection.side,0);
+ctx.saved.add(edited.id);vm.runInContext(`removeAddedLeg(${edited.id},2)`,ctx);assert.equal(edited.d,4);assert.equal(edited.legs.length,2);assert.equal(ctx.saved.has(edited.id),false);vm.runInContext(`removeAddedLeg(${edited.id},0)`,ctx);assert.equal(edited.legs.length,2);
+vm.runInContext('legEditorChoices=[{fight:3,d:null}];legEditorTicket=parlays[0];chooseAddedLeg(0)',ctx);assert.equal(ctx.parlays.length,2);
+vm.runInContext("legEditorChoices=legEditorMarkets();legEditorTicket=parlays[0];renderLegChoices()",ctx);assert.match(element('leg-choices').innerHTML,/Already in this parlay/);element('leg-search').value='nothing matches';vm.runInContext('renderLegChoices()',ctx);assert.match(element('leg-choices').innerHTML,/No matching/);
+assert.match(vm.runInContext('parlayCard(parlays[0],10)',ctx),/Add leg/);assert.match(vm.runInContext('ticketCard(parlays[0])',ctx),/Add leg/);
+assert.equal(vm.runInContext("ticketSelection({fight:2,side:1,market:'By KO / TKO / DQ · Round 2'}).round",ctx),2);
+assert.equal(vm.runInContext("ticketSelection({fight:2,side:1,market:'By Submission'}).method",ctx),'Submission');
+console.log('PASS: both card types, market enumeration, duplicate and missing-price blocking, independent edits, odds/payout multiplier, removal/minimum, search, selection metadata.');
