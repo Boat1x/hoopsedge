@@ -18,3 +18,17 @@ test('personal patterns are requested only on demand',async({page})=>{
  await page.getByRole('button',{name:'Review my UFC history',exact:true}).click();await expect(page.getByText('Your history starts when you save predictions and parlay plans on the UFC card.')).toBeVisible();
  await expect(page.getByText('Saved predictions and parlay plans only; sportsbook wagers and cash profit are not connected.')).toBeVisible();expect(requests).toBe(1);
 });
+test('factor evidence and local CSV review remain usable on a phone',async({page})=>{
+ await page.setViewportSize({width:390,height:1000});let reviewRequests=0;
+ page.on('request',r=>{if(r.url().includes('/api/ufc/pick-review'))reviewRequests++});
+ await page.goto('/quant?sport=UFC');await page.getByRole('button',{name:'Factors',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'What has lined up with winning?'})).toBeVisible();await expect(page.getByRole('cell',{name:/Age on fight day/})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:'test-results/ufc-factors-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'Your patterns',exact:true}).click();
+ const csv='ticket_id,event,selection,market,odds,stake,currency,placed_at,ticket_result,leg_result,amount_returned\na,UFC Test,Fighter A,Moneyline,+120,10,USD,2026-11-01T18:00:00Z,lost,lost,0\na,UFC Test,Fighter B,Moneyline,-110,10,USD,2026-11-01T18:00:00Z,lost,won,0\n';
+ await page.getByLabel('Bet history CSV').setInputFiles({name:'bets.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await expect(page.getByText('1 tickets · 2 legs')).toBeVisible();await expect(page.getByText('USD: 1 settled tickets · 10.00 staked · reported net -10.00')).toBeVisible();expect(reviewRequests).toBe(0);
+ await page.screenshot({path:'test-results/ufc-upload-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'Clear imported history'}).click();await expect(page.getByText('1 tickets · 2 legs')).toHaveCount(0);
+});

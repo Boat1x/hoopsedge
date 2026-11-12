@@ -1,3 +1,4 @@
+import {getUfcNewsContext} from '@/lib/ufc/news-context';
 import {getViewer} from '@/lib/data';
 import {DEMO} from '@/lib/env';
 import {readBody,sameOrigin} from '@/lib/assistant/http';
@@ -17,7 +18,9 @@ export async function POST(request:Request){
   return await boundedAnalysis(viewer.userId,async()=>{
    const forecast=await analyzeUfcFight(body.eventId as string,body.fightId as string,DEMO);
    const market=DEMO?[]:await ufcMarketEvidence(body.eventId as string,body.fightId as string);
-   forecast.evidence={...forecast.evidence,facts:[...forecast.evidence.facts,...market]};
+   const news=!DEMO&&forecast.match?await getUfcNewsContext(forecast.match.names,forecast.match.date):null;
+   const newsFacts=news?.articles.map((a,i)=>({id:`NEWS${i+1}`,label:'Recent public headline · context only',value:`${a.title} · ${a.url} · Published ${a.publishedAt}; observed ${a.observedAt}. Headline context only, not verified injury information or a model probability adjustment.`}))??[];
+   forecast.evidence={...forecast.evidence,facts:[...forecast.evidence.facts,...market,...newsFacts]};
    const analysis=await explainUfcEvidence(body.question as string,forecast.evidence,request.signal);
    return Response.json({forecast,analysis},{headers:{'Cache-Control':'private, no-store'}});
   });

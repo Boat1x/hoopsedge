@@ -1,0 +1,1230 @@
+{
+  "schema": "ufc-factor-audit-v1",
+  "sourceEnd": "2025-09-06",
+  "sourceHashes": {
+    "ufc_event_details.csv": "bc257c6fd46cc75c3c9f1865feafb6c8cfc3a2f82206e1cfda8cc77b7a26f7cf",
+    "ufc_fight_results.csv": "b8ccfb6f9319141aebc39c9a666f6abd18898e05915947cb5482044be5953175",
+    "ufc_fight_stats.csv": "97e3553d64bc845835d9f85b1b600c72083941f7e55d0f32d18d827ba9658334",
+    "ufc_fighter_tott.csv": "50a6755c7627a75270a0fee75e99137628f08519ed13019e252331af44ad0369"
+  },
+  "n": 4287,
+  "eventDates": 634,
+  "earlierN": 3421,
+  "laterN": 866,
+  "features": [
+    {
+      "key": "age",
+      "label": "Age on fight day",
+      "group": "physical",
+      "n": 4207,
+      "correlation": -0.18823299522271786,
+      "dateBlock95": [
+        -0.2179785244719268,
+        -0.15353172681181862
+      ],
+      "earlier": -0.1750180532030088,
+      "later": -0.24298224564607782,
+      "missingPairs": 80,
+      "profileTimingLimit": true
+    },
+    {
+      "key": "win_rate",
+      "label": "UFC win rate",
+      "group": "record",
+      "n": 4287,
+      "correlation": 0.17430134670826636,
+      "dateBlock95": [
+        0.14504584121212113,
+        0.19976763646780632
+      ],
+      "earlier": 0.16164175031540576,
+      "later": 0.22543382635713238,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "recent_strike_margin",
+      "label": "Recent striking advantage",
+      "group": "form",
+      "n": 4287,
+      "correlation": 0.17229788466181284,
+      "dateBlock95": [
+        0.13858278320863807,
+        0.2006469163047607
+      ],
+      "earlier": 0.16335805178216323,
+      "later": 0.2052538401374569,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "total_absorbed",
+      "label": "Total strikes absorbed per minute",
+      "group": "defense",
+      "n": 4287,
+      "correlation": -0.1558225118777729,
+      "dateBlock95": [
+        -0.18508929113833125,
+        -0.12671372726286048
+      ],
+      "earlier": -0.15206290417962898,
+      "later": -0.16995139418643726,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "recent_win_rate",
+      "label": "Recent winning form",
+      "group": "form",
+      "n": 4287,
+      "correlation": 0.15553578110548483,
+      "dateBlock95": [
+        0.1257947164139368,
+        0.18785725107095938
+      ],
+      "earlier": 0.14633342093316057,
+      "later": 0.1891390746149329,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "opponent_strength",
+      "label": "Past results adjusted for opponent quality",
+      "group": "opposition",
+      "n": 4287,
+      "correlation": 0.15394450083461256,
+      "dateBlock95": [
+        0.12595758296867943,
+        0.18123456063027474
+      ],
+      "earlier": 0.15372589089911243,
+      "later": 0.1543836976339704,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "strikes_absorbed",
+      "label": "Strikes absorbed per minute",
+      "group": "defense",
+      "n": 4287,
+      "correlation": -0.1291341259482821,
+      "dateBlock95": [
+        -0.16147874394964581,
+        -0.09957713292210665
+      ],
+      "earlier": -0.1186652199740626,
+      "later": -0.16513207467869026,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "takedown_rate",
+      "label": "Takedowns per 15 minutes",
+      "group": "grappling",
+      "n": 4287,
+      "correlation": 0.11443199082023482,
+      "dateBlock95": [
+        0.08629573360347409,
+        0.14475977085639677
+      ],
+      "earlier": 0.10360741000130233,
+      "later": 0.1560637529292319,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "recent_takedown_rate",
+      "label": "Recent takedown pace",
+      "group": "form",
+      "n": 4287,
+      "correlation": 0.10796867051265042,
+      "dateBlock95": [
+        0.08033438768886368,
+        0.13867916469501732
+      ],
+      "earlier": 0.09667604547448408,
+      "later": 0.15119667494204747,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "striking_defense",
+      "label": "Strikes avoided",
+      "group": "defense",
+      "n": 4287,
+      "correlation": 0.10280362494971387,
+      "dateBlock95": [
+        0.07180882661471878,
+        0.13137526319095105
+      ],
+      "earlier": 0.11028738537400205,
+      "later": 0.0702840637807902,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "recent_control",
+      "label": "Recent time controlling the fight",
+      "group": "form",
+      "n": 4287,
+      "correlation": 0.1005709892614718,
+      "dateBlock95": [
+        0.07130909696236712,
+        0.13237898024211675
+      ],
+      "earlier": 0.08979981510657761,
+      "later": 0.14005047234055903,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "control_share",
+      "label": "Time controlling the fight",
+      "group": "grappling",
+      "n": 4287,
+      "correlation": 0.09951386530801086,
+      "dateBlock95": [
+        0.07235858656858143,
+        0.1332098084003498
+      ],
+      "earlier": 0.08967689704587328,
+      "later": 0.13666324123770307,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "opponent_control",
+      "label": "Time controlled by the opponent",
+      "group": "defense",
+      "n": 4287,
+      "correlation": -0.0961057120202859,
+      "dateBlock95": [
+        -0.12583520542125312,
+        -0.06714715520868697
+      ],
+      "earlier": -0.09606532146163468,
+      "later": -0.09599606157288225,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "striking_accuracy",
+      "label": "Striking accuracy",
+      "group": "striking",
+      "n": 4287,
+      "correlation": 0.08532459879325585,
+      "dateBlock95": [
+        0.05653207188914443,
+        0.1129768301074443
+      ],
+      "earlier": 0.06029494242690617,
+      "later": 0.19780850283990942,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "knockdowns_absorbed",
+      "label": "Knockdowns absorbed per 15 minutes",
+      "group": "durability",
+      "n": 4287,
+      "correlation": -0.08058566066221805,
+      "dateBlock95": [
+        -0.11123512631671287,
+        -0.05334868714599947
+      ],
+      "earlier": -0.09670109796818276,
+      "later": -0.017075847063258175,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "ko_losses",
+      "label": "Knockout loss history",
+      "group": "durability",
+      "n": 4287,
+      "correlation": -0.07766538218876826,
+      "dateBlock95": [
+        -0.1086258994764076,
+        -0.044432361960513436
+      ],
+      "earlier": -0.08299601809129348,
+      "later": -0.05811504604703798,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "ground_share",
+      "label": "Striking on the ground",
+      "group": "style",
+      "n": 4287,
+      "correlation": 0.0742984125740236,
+      "dateBlock95": [
+        0.04347868841258232,
+        0.10450037495635575
+      ],
+      "earlier": 0.060739281220516854,
+      "later": 0.13363727625064176,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "reach",
+      "label": "Reach",
+      "group": "physical",
+      "n": 3995,
+      "correlation": 0.07424797343826274,
+      "dateBlock95": [
+        0.040921148395387685,
+        0.102155809879623
+      ],
+      "earlier": 0.07404575817413148,
+      "later": 0.07591657053354173,
+      "missingPairs": 292,
+      "profileTimingLimit": true
+    },
+    {
+      "key": "total_output",
+      "label": "Total strikes landed per minute",
+      "group": "striking",
+      "n": 4287,
+      "correlation": 0.0711164561915948,
+      "dateBlock95": [
+        0.036123258690808416,
+        0.1019106377027758
+      ],
+      "earlier": 0.06326527211487969,
+      "later": 0.09946665488593873,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "takedown_defense",
+      "label": "Takedowns defended",
+      "group": "defense",
+      "n": 4287,
+      "correlation": 0.06634153989273965,
+      "dateBlock95": [
+        0.03300370765775614,
+        0.09804244087818674
+      ],
+      "earlier": 0.054354813623186636,
+      "later": 0.11609597888018669,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "takedown_accuracy",
+      "label": "Takedown accuracy",
+      "group": "grappling",
+      "n": 4287,
+      "correlation": 0.05665700124790962,
+      "dateBlock95": [
+        0.030554548162765077,
+        0.08772103934597748
+      ],
+      "earlier": 0.04683504864135073,
+      "later": 0.09724868973260495,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "striking_output",
+      "label": "Strikes landed per minute",
+      "group": "striking",
+      "n": 4287,
+      "correlation": 0.0550441519547637,
+      "dateBlock95": [
+        0.023092282585933186,
+        0.08072882505060829
+      ],
+      "earlier": 0.06427137881391758,
+      "later": 0.02533052367542742,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "decision_wins",
+      "label": "Decision win history",
+      "group": "record",
+      "n": 4287,
+      "correlation": 0.05194574054722178,
+      "dateBlock95": [
+        0.01838926284042341,
+        0.08560476322145957
+      ],
+      "earlier": 0.061451112022592264,
+      "later": 0.016836841764268043,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "sub_wins",
+      "label": "Submission win history",
+      "group": "grappling",
+      "n": 4287,
+      "correlation": 0.04883697016112221,
+      "dateBlock95": [
+        0.021394780085048127,
+        0.07747633988709207
+      ],
+      "earlier": 0.035895095314901856,
+      "later": 0.09893966317852522,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "distance_share",
+      "label": "Striking at distance",
+      "group": "style",
+      "n": 4287,
+      "correlation": -0.04682686442708774,
+      "dateBlock95": [
+        -0.07765316763579218,
+        -0.01854072796300708
+      ],
+      "earlier": -0.03367340550859262,
+      "later": -0.10523965075003014,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "sub_losses",
+      "label": "Submission loss history",
+      "group": "durability",
+      "n": 4287,
+      "correlation": -0.04654428535696062,
+      "dateBlock95": [
+        -0.07972663313576814,
+        -0.017127171310336618
+      ],
+      "earlier": -0.04227645361823429,
+      "later": -0.06526814071963699,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "height",
+      "label": "Height",
+      "group": "physical",
+      "n": 4098,
+      "correlation": 0.04633130191831493,
+      "dateBlock95": [
+        0.010930133469136568,
+        0.07627224572807251
+      ],
+      "earlier": 0.038654212626694974,
+      "later": 0.08497782827254294,
+      "missingPairs": 189,
+      "profileTimingLimit": true
+    },
+    {
+      "key": "ko_wins",
+      "label": "Knockout win history",
+      "group": "power",
+      "n": 4287,
+      "correlation": 0.041654585604170506,
+      "dateBlock95": [
+        0.008116519830042317,
+        0.06692973614690419
+      ],
+      "earlier": 0.03178252578606081,
+      "later": 0.08147885442592108,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "experience",
+      "label": "UFC experience",
+      "group": "experience",
+      "n": 4287,
+      "correlation": -0.03991411367669782,
+      "dateBlock95": [
+        -0.07061732437206188,
+        -0.007327117548826673
+      ],
+      "earlier": -0.018287796425243343,
+      "later": -0.11922381341332483,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "inactivity",
+      "label": "Time since last fight",
+      "group": "activity",
+      "n": 4287,
+      "correlation": -0.03516568692330129,
+      "dateBlock95": [
+        -0.06335662407075415,
+        -0.007590227142017467
+      ],
+      "earlier": -0.02266836754488529,
+      "later": -0.08824682654280243,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "submission_attempts",
+      "label": "Submission attempts per 15 minutes",
+      "group": "grappling",
+      "n": 4287,
+      "correlation": 0.029490031318864594,
+      "dateBlock95": [
+        8.739343607194251e-05,
+        0.06232858575953285
+      ],
+      "earlier": 0.020907297113135794,
+      "later": 0.06856890874771789,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "head_share",
+      "label": "Strikes aimed at the head",
+      "group": "style",
+      "n": 4287,
+      "correlation": 0.021747478399306765,
+      "dateBlock95": [
+        -0.0033755835529865434,
+        0.05135966990188763
+      ],
+      "earlier": 0.015290881660313624,
+      "later": 0.046648752283272296,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "leg_share",
+      "label": "Strikes aimed at the legs",
+      "group": "style",
+      "n": 4287,
+      "correlation": -0.020651181716788876,
+      "dateBlock95": [
+        -0.05039484295025418,
+        0.006159018788543731
+      ],
+      "earlier": -0.0135729452138043,
+      "later": -0.04859716478088841,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "observed_minutes",
+      "label": "Minutes with performance data",
+      "group": "experience",
+      "n": 4287,
+      "correlation": -0.016448205549599876,
+      "dateBlock95": [
+        -0.04641410474060987,
+        0.016388170951670826
+      ],
+      "earlier": 0.009922082062088122,
+      "later": -0.11593038968409235,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "control_coverage",
+      "label": "Control-time data coverage",
+      "group": "evidence",
+      "n": 4287,
+      "correlation": 0.0160924856383951,
+      "dateBlock95": [
+        -0.00842281961786052,
+        0.04583332701128712
+      ],
+      "earlier": 0.018007819029490165,
+      "later": null,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "knockdown_rate",
+      "label": "Knockdowns per 15 minutes",
+      "group": "power",
+      "n": 4287,
+      "correlation": 0.01151533230301585,
+      "dateBlock95": [
+        -0.01976661064969349,
+        0.04248775016009065
+      ],
+      "earlier": 0.004988224318290738,
+      "later": 0.03794178547047009,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "body_share",
+      "label": "Strikes aimed at the body",
+      "group": "style",
+      "n": 4287,
+      "correlation": -0.009598398230349196,
+      "dateBlock95": [
+        -0.037847001780075655,
+        0.015021624237821982
+      ],
+      "earlier": -0.007751582520970928,
+      "later": -0.01664128914027015,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    },
+    {
+      "key": "stats_coverage",
+      "label": "Share of bouts with detailed stats",
+      "group": "evidence",
+      "n": 4287,
+      "correlation": null,
+      "dateBlock95": null,
+      "earlier": null,
+      "later": null,
+      "missingPairs": 0,
+      "profileTimingLimit": false
+    }
+  ],
+  "relatedFactors": [
+    {
+      "a": "Takedowns per 15 minutes",
+      "b": "Recent takedown pace",
+      "r": 0.9089843118083604
+    },
+    {
+      "a": "Time controlling the fight",
+      "b": "Recent time controlling the fight",
+      "r": 0.8989730562291517
+    },
+    {
+      "a": "UFC experience",
+      "b": "Minutes with performance data",
+      "r": 0.8943991387421625
+    },
+    {
+      "a": "UFC win rate",
+      "b": "Past results adjusted for opponent quality",
+      "r": 0.8178615897776178
+    },
+    {
+      "a": "Striking at distance",
+      "b": "Striking on the ground",
+      "r": -0.8176400368304156
+    },
+    {
+      "a": "Takedowns per 15 minutes",
+      "b": "Time controlling the fight",
+      "r": 0.7691198948936826
+    },
+    {
+      "a": "Recent takedown pace",
+      "b": "Recent time controlling the fight",
+      "r": 0.744947450990604
+    },
+    {
+      "a": "Strikes aimed at the head",
+      "b": "Strikes aimed at the legs",
+      "r": -0.7413361308864173
+    },
+    {
+      "a": "UFC win rate",
+      "b": "Recent winning form",
+      "r": 0.7290631420971153
+    },
+    {
+      "a": "Strikes absorbed per minute",
+      "b": "Total strikes absorbed per minute",
+      "r": 0.7272731976692677
+    },
+    {
+      "a": "Takedowns per 15 minutes",
+      "b": "Recent time controlling the fight",
+      "r": 0.6940670790943196
+    },
+    {
+      "a": "Time controlling the fight",
+      "b": "Recent takedown pace",
+      "r": 0.6883226389626299
+    },
+    {
+      "a": "Time controlling the fight",
+      "b": "Striking on the ground",
+      "r": 0.6798847206583639
+    },
+    {
+      "a": "Strikes aimed at the head",
+      "b": "Strikes aimed at the body",
+      "r": -0.6713371340989907
+    },
+    {
+      "a": "Time controlling the fight",
+      "b": "Striking at distance",
+      "r": -0.6695114662159994
+    },
+    {
+      "a": "Strikes landed per minute",
+      "b": "Total strikes landed per minute",
+      "r": 0.6587596893262928
+    },
+    {
+      "a": "Submission attempts per 15 minutes",
+      "b": "Submission win history",
+      "r": 0.6567098518206341
+    }
+  ],
+  "baseline": {
+    "n": 866,
+    "brier": 0.22273815285124302,
+    "logLoss": 0.6362450673482811,
+    "accuracy": 0.6397228637413395,
+    "favoriteCalibration": [
+      {
+        "range": [
+          0.5,
+          0.6
+        ],
+        "n": 453,
+        "meanForecast": 0.5469036625475555,
+        "observed": 0.5827814569536424,
+        "wilson95": [
+          0.5368623441421431,
+          0.6273083443415676
+        ]
+      },
+      {
+        "range": [
+          0.6,
+          0.7
+        ],
+        "n": 288,
+        "meanForecast": 0.6415773240527091,
+        "observed": 0.6527777777777778,
+        "wilson95": [
+          0.5961075436012974,
+          0.705425890974171
+        ]
+      },
+      {
+        "range": [
+          0.7,
+          0.8
+        ],
+        "n": 110,
+        "meanForecast": 0.7392036349537799,
+        "observed": 0.8181818181818182,
+        "wilson95": [
+          0.7357842649287114,
+          0.8791051955145714
+        ]
+      },
+      {
+        "range": [
+          0.8,
+          0.9
+        ],
+        "n": 15,
+        "meanForecast": 0.8365136209565591,
+        "observed": 0.8,
+        "wilson95": [
+          0.5481406466534955,
+          0.9295257935638959
+        ]
+      }
+    ]
+  },
+  "ablations": [
+    {
+      "group": "physical",
+      "removed": [
+        "age",
+        "height",
+        "reach"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.22948810466072472,
+        "logLoss": 0.6506979064970185,
+        "accuracy": 0.6177829099307159,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 539,
+            "meanForecast": 0.5471396798411079,
+            "observed": 0.5677179962894249,
+            "wilson95": [
+              0.5255616058782362,
+              0.6089159286364363
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 274,
+            "meanForecast": 0.6411791081507918,
+            "observed": 0.6678832116788321,
+            "wilson95": [
+              0.6101333135361773,
+              0.7209906074317411
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 50,
+            "meanForecast": 0.7341491349370155,
+            "observed": 0.86,
+            "wilson95": [
+              0.738135428014719,
+              0.9304925473797714
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 3,
+            "meanForecast": 0.810394525012723,
+            "observed": 1.0,
+            "wilson95": [
+              0.43849391955098227,
+              1
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.01445283914873752,
+        "dateBlock95": [
+          -0.02297642829724785,
+          -0.004978380444878858
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    },
+    {
+      "group": "striking",
+      "removed": [
+        "striking_accuracy",
+        "striking_output",
+        "total_output"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.2237797730686726,
+        "logLoss": 0.6384600008536311,
+        "accuracy": 0.6362586605080831,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 475,
+            "meanForecast": 0.547937408080606,
+            "observed": 0.5810526315789474,
+            "wilson95": [
+              0.5362051855724574,
+              0.6245995565385036
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 283,
+            "meanForecast": 0.6419273429511091,
+            "observed": 0.6501766784452296,
+            "wilson95": [
+              0.5929368977682846,
+              0.7033938994382573
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 94,
+            "meanForecast": 0.7369194414610138,
+            "observed": 0.8404255319148937,
+            "wilson95": [
+              0.7532737570410223,
+              0.9008447365240871
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 14,
+            "meanForecast": 0.8274607513599258,
+            "observed": 0.8571428571428571,
+            "wilson95": [
+              0.600580922361363,
+              0.9599069262620787
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.0022149335053500284,
+        "dateBlock95": [
+          -0.005589406649480465,
+          0.001296918664170081
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    },
+    {
+      "group": "defense",
+      "removed": [
+        "opponent_control",
+        "strikes_absorbed",
+        "striking_defense",
+        "takedown_defense",
+        "total_absorbed"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.226065537960057,
+        "logLoss": 0.6429221305092886,
+        "accuracy": 0.6189376443418014,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 479,
+            "meanForecast": 0.5498206693333538,
+            "observed": 0.5469728601252609,
+            "wilson95": [
+              0.5021959490635335,
+              0.5910023172001853
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 275,
+            "meanForecast": 0.6431378997584285,
+            "observed": 0.6581818181818182,
+            "wilson95": [
+              0.600286503299927,
+              0.7117185920660442
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 96,
+            "meanForecast": 0.741845759124637,
+            "observed": 0.8333333333333334,
+            "wilson95": [
+              0.7462882947885028,
+              0.8947270735549533
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 16,
+            "meanForecast": 0.825930149876367,
+            "observed": 0.8125,
+            "wilson95": [
+              0.5699064013154177,
+              0.9340852122641324
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.0066770631610075125,
+        "dateBlock95": [
+          -0.012555785703543671,
+          -0.0008484340245301559
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    },
+    {
+      "group": "grappling",
+      "removed": [
+        "control_share",
+        "sub_wins",
+        "submission_attempts",
+        "takedown_accuracy",
+        "takedown_rate"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.22329450762404127,
+        "logLoss": 0.6374123603214904,
+        "accuracy": 0.6385681293302541,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 463,
+            "meanForecast": 0.5488315026380887,
+            "observed": 0.5809935205183585,
+            "wilson95": [
+              0.5355644159958057,
+              0.6250896473952887
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 289,
+            "meanForecast": 0.6429616671508473,
+            "observed": 0.657439446366782,
+            "wilson95": [
+              0.6009802827693674,
+              0.7097679169399634
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 99,
+            "meanForecast": 0.7419383791025526,
+            "observed": 0.8181818181818182,
+            "wilson95": [
+              0.7308102684012943,
+              0.8817823011425481
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 15,
+            "meanForecast": 0.8341985549831927,
+            "observed": 0.8666666666666667,
+            "wilson95": [
+              0.6211750079348376,
+              0.9626395301086407
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.0011672929732093685,
+        "dateBlock95": [
+          -0.005305368593592781,
+          0.0028586950762808302
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    },
+    {
+      "group": "recent_form",
+      "removed": [
+        "recent_control",
+        "recent_strike_margin",
+        "recent_takedown_rate",
+        "recent_win_rate"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.22253996920177208,
+        "logLoss": 0.6358691942605084,
+        "accuracy": 0.6466512702078522,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 432,
+            "meanForecast": 0.5453683500899688,
+            "observed": 0.5833333333333334,
+            "wilson95": [
+              0.5363075361368683,
+              0.6288900952962029
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 305,
+            "meanForecast": 0.6402701558141188,
+            "observed": 0.6622950819672131,
+            "wilson95": [
+              0.607492555443737,
+              0.7130601162170754
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 111,
+            "meanForecast": 0.7377409535636172,
+            "observed": 0.8198198198198198,
+            "wilson95": [
+              0.7380178281850375,
+              0.8802250385113511
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 18,
+            "meanForecast": 0.8335793923765419,
+            "observed": 0.8333333333333334,
+            "wilson95": [
+              0.6077750036164076,
+              0.9416352959953425
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": 0.00037587308777273123,
+        "dateBlock95": [
+          -0.0015455829981395478,
+          0.002368507912623497
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    },
+    {
+      "group": "opponent_rating",
+      "removed": [
+        "opponent_strength"
+      ],
+      "reduced": {
+        "n": 866,
+        "brier": 0.22400924927347868,
+        "logLoss": 0.6391030456930826,
+        "accuracy": 0.6385681293302541,
+        "favoriteCalibration": [
+          {
+            "range": [
+              0.5,
+              0.6
+            ],
+            "n": 453,
+            "meanForecast": 0.5461654506328245,
+            "observed": 0.5761589403973509,
+            "wilson95": [
+              0.5301985813307416,
+              0.6208384520742721
+            ]
+          },
+          {
+            "range": [
+              0.6,
+              0.7
+            ],
+            "n": 300,
+            "meanForecast": 0.639391887539099,
+            "observed": 0.6733333333333333,
+            "wilson95": [
+              0.6183611701576165,
+              0.7239224407765018
+            ]
+          },
+          {
+            "range": [
+              0.7,
+              0.8
+            ],
+            "n": 100,
+            "meanForecast": 0.7338654005210872,
+            "observed": 0.8,
+            "wilson95": [
+              0.7111690380734977,
+              0.8666340774409013
+            ]
+          },
+          {
+            "range": [
+              0.8,
+              0.9
+            ],
+            "n": 13,
+            "meanForecast": 0.8346295834950053,
+            "observed": 0.7692307692307693,
+            "wilson95": [
+              0.49743126004873084,
+              0.918206209075343
+            ]
+          }
+        ]
+      },
+      "delta": {
+        "metric": "challenger minus baseline log loss; lower is better",
+        "difference": -0.0028579783448015516,
+        "dateBlock95": [
+          -0.007104780779378311,
+          0.0017437369166767986
+        ],
+        "eventDates": 111,
+        "replicates": 1000
+      },
+      "meaning": "Full model minus model without this group; negative log-loss difference favors including the group. Reused historical evaluation, not a confirmed betting edge."
+    }
+  ],
+  "signals": {
+    "accepted": 0,
+    "exclusions": {},
+    "matchedBoutPairs": {},
+    "status": "No pre-fight news/social archive supplied; sentiment and news do not enter inference."
+  },
+  "unavailableFactors": [
+    "Timestamped pre-fight news and social sentiment",
+    "Certified fight-day height, reach and measured weigh-in weight",
+    "Historical birthplace/residence, travel and venue-location observations",
+    "Reliable fight-date stance/style labels"
+  ],
+  "limits": [
+    "One independently oriented row per eligible bout; no mirrored double-counting.",
+    "Each feature correlation is exploratory, not a causal effect or an independent contribution. No significance claims after searching many factors.",
+    "Intervals resample event dates but do not remove repeated-fighter dependence.",
+    "Chronological tests reuse previously inspected history. No new model replaces production.",
+    "Physical measurements use available profiles; missing-profile pairs are excluded from their displayed correlations.",
+    "A late-collected headline cannot be used as historical pre-fight sentiment even if it was published earlier.",
+    "Country is a category, not a numeric ranking; no ethnicity or race is inferred."
+  ]
+}
