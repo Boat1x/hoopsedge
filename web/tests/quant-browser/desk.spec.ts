@@ -2,7 +2,7 @@ import {test,expect}from '@playwright/test';
 for(const theme of ['light','dark']as const)for(const width of [390,1440])test(`research ${theme} ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({colorScheme:theme});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/quant');await expect(page.getByRole('heading',{name:/Find the price/})).toBeVisible();
+ await page.goto('/quant');await expect(page.getByRole('heading',{name:/Your event/})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Choose an event to begin'})).toBeVisible();await page.getByLabel('Event',{exact:true}).selectOption({index:1});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByRole('button',{name:'Add to risk worksheet'}).click();
