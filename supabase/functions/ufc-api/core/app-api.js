@@ -54,6 +54,17 @@ export function createAppAPI({database,identify,eventService,config=()=>({}),leg
    const id=crypto.randomUUID().replaceAll('-','');await track(u.userId,payload.event,payload.picks,true,event);await db().prepare('INSERT INTO app_shares (id,owner_id,event_id,payload,verified_eligible,cutoff,created_at) VALUES (?,?,?,?,?,?,?)').bind(id,u.userId,payload.event,JSON.stringify(payload),eligible?1:0,cutoff,now()).run();return reply(shareJSON(await getShare(id)),201);
   }
   const sm=path.match(/^shares\/([a-zA-Z0-9_-]{12,40})(\/tail)?$/);if(sm){const s=await getShare(sm[1]),u=await identify(request);if(u&&await blocked(u.userId,s.owner_id))throw appError('Card not found.',404);if(!sm[2]&&method==='GET')return reply(shareJSON(s));if(sm[2]&&method==='POST'){if(!u)throw appError('Sign in to tail picks.',401);if(u.userId===s.owner_id)throw appError('These are already your picks.',409);if(await db().prepare('SELECT share_id FROM app_tails WHERE user_id=? AND share_id=?').bind(u.userId,s.id).first())return reply({alreadyTailed:true,...await readDraft(u.userId,s.event_id)});const b=await body(),old=await readDraft(u.userId,s.event_id);if(old.draft&&b.replace!==true)throw appError('Replace your saved picks for this card?',409,'confirm_replace');if(old.revision!==(b.revision??0))throw appError('A newer save exists. Reload first.',409,'save_conflict');const tailed=draftPayload(JSON.parse(s.payload));await saveDraft(u.userId,s.event_id,tailed,old.revision);await track(u.userId,s.event_id,tailed.picks);await db().prepare('INSERT OR IGNORE INTO app_tails (user_id,share_id,created_at) VALUES (?,?,?)').bind(u.userId,s.id,now()).run();return reply({tailed:true,...await readDraft(u.userId,s.event_id)});}}
+  // Full private history for personal review. Saved ticket legs stay as originally selected, never joined to a later edited pick.
+  if(path==='me/review'&&method==='GET'){
+   const u=await user();await backfillPublishedShares(db(),clock());await gradePredictions(db(),{userId:u.userId,eventService,now:clock()});
+   const [records,tickets,snapshots]=await Promise.all([
+    db().prepare('SELECT * FROM app_predictions WHERE user_id=? ORDER BY cutoff DESC,fight_id').bind(u.userId).all(),
+    db().prepare('SELECT id,event_id,payload,created_at FROM app_tickets WHERE user_id=? ORDER BY created_at DESC').bind(u.userId).all(),
+    db().prepare('SELECT event_id,payload FROM app_event_snapshots WHERE event_id IN (SELECT event_id FROM app_tickets WHERE user_id=?)').bind(u.userId).all()
+   ]);
+   const events=new Map(snapshots.results.map(r=>[r.event_id,JSON.parse(r.payload)]));
+   return reply({records:records.results.map(predictionJSON),tickets:tickets.results.map(r=>({id:r.id,ticket:JSON.parse(r.payload),createdAt:r.created_at,snapshot:events.get(r.event_id)||null}))});
+  }
   if(path==='me/record'&&method==='GET'){const u=await user();return reply({...await recordReply(u.userId,false),scope:'Every pick saved to your account before its fight started. Hypothetical units assume 1 unit per pick at the moneyline when you picked; no wager is recorded.'});}
   const rm=path.match(/^records\/([a-z][a-z0-9_]{2,19})$/);if(rm&&method==='GET'){
    const p=await db().prepare('SELECT user_id FROM profiles WHERE username=?').bind(rm[1]).first();if(!p)throw appError('Creator not found.',404);const u=await identify(request);if(u&&await blocked(u.userId,p.user_id))throw appError('Creator not found.',404);

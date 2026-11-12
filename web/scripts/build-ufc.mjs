@@ -30,7 +30,7 @@ shell=shell.replace('<header>','<header class="ufc-toolbar">').replace('<main cl
 shell=shell.replace('Build your fight night.','Your fight night.').replace('Pick winners. Add a method or round. Build your parlays.','Research the card, make your calls, and keep your picks together.');
 shell=shell.replace('<span>Slide Picks · Know the number before you pick.</span>','<span>Slide Picks · NBA · NHL · UFC</span>');
 shell=replaceRequired(shell,'<script src="/ufc-assets/fighter-ai.js','<script src="/ufc-assets/model-core.js"></script><script src="/ufc-assets/fighter-ai.js');
-shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script></body>');
+shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script><script src="/ufc-assets/pick-review.js?v=1"></script></body>');
 await writeFile(path.join(web,'lib/ufc/shell.html'),shell);
 for(const name of await readdir(path.join(source,'public'))){
  if(!/\.(js|css|json|png)$/.test(name))continue;
