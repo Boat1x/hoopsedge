@@ -1,0 +1,9 @@
+{
+  "pca_components_80_percent": 32,
+  "pca_components_90_percent": 46,
+  "style_training_unique_fighters": 963,
+  "style_silhouette": 0.10971330939750595,
+  "correlation_clusters": 74,
+  "heldout_style_pairs": 1024,
+  "note": "Unsupervised descriptive clusters; outcome, odds and held-out profiles excluded from cluster fitting."
+}

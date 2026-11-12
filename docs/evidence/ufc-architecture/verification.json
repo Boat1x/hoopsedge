@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "bouts": 1801,
+  "event_dates": 162,
+  "years": {
+    "2023": 438,
+    "2024": 470,
+    "2025": 480,
+    "2026": 413
+  },
+  "checks": [
+    "unique eligible bout cohort",
+    "source labels and prices",
+    "metric recomputation",
+    "three-seed averaging",
+    "frozen blend reconstruction",
+    "baseline matches earlier study",
+    "recorded internal early-stop ordering",
+    "training ends before final diagnostic year"
+  ],
+  "neural_rounding_tolerance": 2e-07,
+  "interpretation": "Descriptive reuse of inspected historical outcomes; no new independent test."
+}

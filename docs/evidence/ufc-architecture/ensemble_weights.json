@@ -1,0 +1,10 @@
+{
+  "market_recalibrated": 0.8503998287350966,
+  "stats_catboost": 0.0,
+  "stats_mlp": 1.0986948261994158e-18,
+  "stats_tabm": 0.0,
+  "market_catboost": 1.6911105885542695e-17,
+  "market_mlp": 0.027808483435726068,
+  "market_tabm": 0.10451552611900052,
+  "market_offset": 0.01727616171017679
+}

@@ -1,0 +1,31 @@
+{
+  "headline": "No demonstrated predictive edge beyond the closing market",
+  "development_bouts": 3451,
+  "final_bouts": 1801,
+  "final_event_dates": 162,
+  "compact_vs_raw_closing": {
+    "cohort": "primary",
+    "model": "market_compact_logistic",
+    "reference": "p_close",
+    "n": 1801,
+    "event_dates": 162,
+    "delta_log_loss": -0.0018996784478801329,
+    "ci_low": -0.005935350585934261,
+    "ci_high": 0.002443037523207924,
+    "bootstrap_fraction_improved": 0.8235
+  },
+  "compact_vs_recalibrated": {
+    "cohort": "primary",
+    "model": "market_compact_logistic",
+    "reference": "market_recalibrated",
+    "n": 1801,
+    "event_dates": 162,
+    "delta_log_loss": -1.5856576014980616e-05,
+    "ci_low": -0.00386184100990924,
+    "ci_high": 0.003996285513302927,
+    "bootstrap_fraction_improved": 0.508
+  },
+  "feature_count": 131,
+  "requested_variables": 397,
+  "production_changed": false
+}

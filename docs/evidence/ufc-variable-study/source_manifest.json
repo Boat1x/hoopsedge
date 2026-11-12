@@ -1,0 +1,64 @@
+{
+  "repository": "https://github.com/nlbair/ufc-data",
+  "commit": "a9c65430b3c5cb6e6351940f36e03b2adeb908d0",
+  "version": "0.1.1",
+  "verified_at_utc": "2026-11-11T22:10:51.289965+00:00",
+  "files": [
+    {
+      "path": "data/ufc_all_fights_wide.csv",
+      "file": "ufc_all_fights_wide.csv",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/data/ufc_all_fights_wide.csv",
+      "bytes": 11337448,
+      "sha256": "d63add2ae5c5bafafab56c5cddde9620ec7501cca48ca912d35565f73e31dd61"
+    },
+    {
+      "path": "data/id_crosswalk_all.csv",
+      "file": "id_crosswalk_all.csv",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/data/id_crosswalk_all.csv",
+      "bytes": 1585852,
+      "sha256": "449523ce63c7cb17d8b1915cc39c2c031115cf00c4e72f56647433e8a29f571b"
+    },
+    {
+      "path": "codebook/codebook_fights_wide.csv",
+      "file": "codebook_fights_wide.csv",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/codebook/codebook_fights_wide.csv",
+      "bytes": 70808,
+      "sha256": "b259c136363aa348d20aaab204bf4166344911edc9e3e5098f74d0cd8721dca3"
+    },
+    {
+      "path": "codebook/codebook_other_files.csv",
+      "file": "codebook_other_files.csv",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/codebook/codebook_other_files.csv",
+      "bytes": 2172,
+      "sha256": "034a25b62272087e9be214d68b23779e7a6a129efd7fe169a48c2135e54cfaf4"
+    },
+    {
+      "path": "README.md",
+      "file": "README.md",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/README.md",
+      "bytes": 4558,
+      "sha256": "29f0965d241aeffd87e4e07bcc677e5f66e0114ff480bf5cc928d6b1fe50626e"
+    },
+    {
+      "path": "METHODS.md",
+      "file": "METHODS.md",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/METHODS.md",
+      "bytes": 3461,
+      "sha256": "193493dea65dcadba40d8cde3bbd2985fb7cc42596d2c0ced3c754560ca878fd"
+    },
+    {
+      "path": "SOURCES.md",
+      "file": "SOURCES.md",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/SOURCES.md",
+      "bytes": 805,
+      "sha256": "3399f91f5bf2eb176f0c97ab766167895690932f4a8c5af494e704b742ce47a5"
+    },
+    {
+      "path": "LICENSE",
+      "file": "LICENSE",
+      "url": "https://raw.githubusercontent.com/nlbair/ufc-data/a9c65430b3c5cb6e6351940f36e03b2adeb908d0/LICENSE",
+      "bytes": 663,
+      "sha256": "5ed51b0df12f057ea2a3770ad75046686c89c65a3365ee81d09859c357054cb3"
+    }
+  ]
+}

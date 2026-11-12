@@ -1,0 +1,12 @@
+{
+  "source_hashes_verified": 8,
+  "feature_rows": 6743,
+  "candidate_features": 131,
+  "unique_heldout_bouts": 1965,
+  "primary_heldout_bouts": 1801,
+  "primary_event_dates": 162,
+  "history_timing_verified": true,
+  "score_columns_recomputed": 16,
+  "saved_model_year_predictions_recomputed": 28,
+  "local_report_links_verified": 14
+}

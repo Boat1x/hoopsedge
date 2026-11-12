@@ -1,0 +1,24 @@
+{
+  "status": "passed with documented test-process isolation",
+  "variable_study_tests": {
+    "command": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 .venv/bin/python -m pytest tests/test_ufc_variable_study.py -q",
+    "passed": 10
+  },
+  "architecture_tests": {
+    "command": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 .venv/bin/python -m unittest discover -s tests -p 'test_ufc_architecture_research.py' -v",
+    "passed": 6
+  },
+  "benchmark": "completed all development folds and 2023\u20132026 annual diagnostics",
+  "data_verification": "verification.json passed; float32 neural round-trip tolerance 2e-7",
+  "browser": {
+    "desktop_width": 1200,
+    "mobile_width": 390,
+    "mobile_document_width": 375,
+    "loaded_chart": true,
+    "final_console_errors": 0
+  },
+  "runtime_limitation": "Combined pytest execution stalled in a PyTorch/OpenMP native call after LightGBM; terminated. Both test suites pass in separate processes. Full benchmark completed. Stack sample retained locally.",
+  "production_changes": false,
+  "python": "3.12.13 (main, Mar  3 2026, 12:39:30) [Clang 21.0.0 (clang-2100.0.123.102)]",
+  "platform": "macOS-26.6.2-arm64-arm-64bit"
+}

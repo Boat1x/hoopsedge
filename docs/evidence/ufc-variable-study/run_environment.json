@@ -1,0 +1,15 @@
+{
+  "python": "3.12.13",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "code_sha256": {
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/package.py": "b9b85ec1b47f1b473a41ba86a7a654561c6da5066bd0c8ca9c3d33e8825569ad",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/run.py": "a6fcf279d40cc53e1171ff0ea1e80b5dfa0c34cb2b92b6e25953d559745a4350",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/models.py": "d84252b76494b3259b49d9de5078813954b30061d27417b8afbb9d6c405ab677",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/diagnostics.py": "c2cc46cef63557ea71e383f848ebe990e94420c5ee82323ca31d35468c7b0cdd",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/verify.py": "837e8cf8665408282ea015ba7dc73d1b86aadd4a9dbab0ea997514dcbc51e416",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/report.py": "12cc2bdebedfc07fbcdf22fedacd42d760e618da6f00730ebc598109856153ec",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/data.py": "53b1243268cc4856f24d99db666e367c72026d9999cadfb374b68017a8da8e12",
+    "/Users/ryandaich1gmail.com/Documents/ChatGPT/Slide/scripts/ufc/variable_study/inventory.py": "625627d20f780b6f37953aa06b79a23b30d14177268fb5b66d802c71c1851282"
+  },
+  "seed": 20261111
+}

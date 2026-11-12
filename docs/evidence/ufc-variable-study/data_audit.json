@@ -1,0 +1,28 @@
+{
+  "raw_rows": 6743,
+  "raw_columns": 496,
+  "start": "2013-02-16",
+  "end": "2026-10-10",
+  "decisive": 6618,
+  "draws": 50,
+  "no_contests": 75,
+  "original_f1_win_rate": 0.5766092475067996,
+  "odds_missing": 38,
+  "closing_formula_max_rounding_error": 4.9998391246974805e-05,
+  "commit": "a9c65430b3c5cb6e6351940f36e03b2adeb908d0",
+  "undated_p4p_inputs_masked": [
+    {
+      "fight_id": "636fd144716a3084",
+      "side": 1
+    },
+    {
+      "fight_id": "faf19712bd7ea41e",
+      "side": 2
+    }
+  ],
+  "reconstructed_features": 131,
+  "zero_variance_development_features": [
+    "d_missing_age",
+    "d_missing_height_cm"
+  ]
+}

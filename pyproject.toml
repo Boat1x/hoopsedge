@@ -22,6 +22,15 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 report = ["matplotlib>=3.8"]
+research = [
+  "statsmodels==0.15.0",
+  "torch==2.15.0",
+  "catboost==1.2.10",
+  "tabm==0.0.3",
+  "rtdl-num-embeddings==0.0.12",
+  "matplotlib==3.11.2",
+  "markdown==3.10.2",
+]
 
 [project.scripts]
 hoopsedge = "hoopsedge.cli:app"
