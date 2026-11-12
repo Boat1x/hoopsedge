@@ -27,7 +27,7 @@ ARTIFACT = {"version": POLICY["modelVersion"], "features": FEATURES, "mode": "sh
 def capture():
     cs = []
     for pid, name, p in [("11", "Alpha", .6), ("22", "Beta", .4)]:
-        cs.append({"id": "candidate:"+pid, "eventId": "100:200", "participantId": pid, "participant": name,
+        cs.append({"id": "candidate:"+pid, "eventId": "100:200", "participantId": pid, "participant": name, "sport":"UFC", "market":"moneyline", "line":None,
                    "modelVersion": "incumbent", "pModel": p, "pPush": 0, "startsAt": "2026-11-14T22:00:00Z", "asOf": "2026-11-12T00:01:00Z"})
     offers = [{"candidateId": "candidate:11", "eventId": "provider-id", "bookKey": "fanduel", "book": "FanDuel", "price": -150, "oppositePrice": 130,
                "quotedAt": "2026-11-12T00:00:00Z", "cutoffAt": "2026-11-14T21:58:00Z"}]

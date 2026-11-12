@@ -11,7 +11,7 @@ import subprocess
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--checkout", type=Path, required=True); args = p.parse_args()
-    root = args.checkout.resolve(); policy = json.loads((root/"config/ufc-market-shadow-v1.json").read_text())
+    root = args.checkout.resolve(); policy = json.loads((root/"config/ufc-market-shadow-v2.json").read_text())
     if platform.node() != policy["host"] or policy["mode"] != "shadow-only" or policy["automaticPromotion"] is not False:
         raise ValueError("Authorized host and shadow-only policy required")
     py = root/".venv/bin/python"; worker = root/"scripts/ufc_market_shadow.py"

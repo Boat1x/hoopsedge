@@ -1,43 +1,77 @@
 """Pure prospective-entry and settlement rules. One observation per bout."""
 from collections import Counter
 import math
+import re
 
 import numpy as np
 
-from .model import predict, digest
+from .model import predict, digest, market_probability
 from .sources import timestamp
 
 
 def probability(p): return not isinstance(p, bool) and isinstance(p, (int,float)) and math.isfinite(p) and 0 < p < 1
 
 
-def eligible_entries(capture, registration, policy, now):
+def eligible_entries(capture, registration, policy, now, diagnostics=None):
+    """Reject malformed contracts locally; keep a reason for every offered bout."""
+    def reject(eid, cs, reason):
+        if diagnostics is not None:
+            diagnostics.append({"eventId": eid, "fighters": [c.get("participant", "Unknown") for c in cs], "reason": reason})
     report = capture.get("report", {})
-    created = timestamp(capture["created_at"])
-    if report.get("schema") != "slide-market-capture-v1" or report.get("sport") != "UFC": return []
-    if not timestamp(registration["created_at"]) <= created <= now < timestamp(policy["activeUntil"]): return []
-    if now-created > policy["maximumCaptureLagSeconds"]: return []
-    computed, received = timestamp(report["computedAt"]), timestamp(report["receivedAt"])
-    if not received <= computed+1 or not computed <= created+1 or created-computed > 120 or computed-received > 120: return []
+    if not isinstance(report, dict): report = {}
+    groups = {}
+    estimates = report.get("estimates")
+    for c in estimates if isinstance(estimates, list) else []:
+        if isinstance(c, dict): groups.setdefault(str(c.get("eventId") or "unknown"), []).append(c)
+    raw_offers = report.get("offers")
+    valid_objects = [o for o in raw_offers if isinstance(o, dict)] if isinstance(raw_offers, list) else []
+    try:
+        created = timestamp(capture["created_at"])
+        computed, received = timestamp(report["computedAt"]), timestamp(report["receivedAt"])
+        reason = None
+        if report.get("schema") != "slide-market-capture-v1" or report.get("sport") != "UFC": reason = "unsupported_capture"
+        elif not re.fullmatch(r"[a-f0-9]{64}", report.get("sourceSha256", "")): reason = "invalid_source_hash"
+        elif created < timestamp(registration["created_at"]): reason = "capture_before_revision_registration"
+        elif created > now: reason = "future_capture"
+        elif now >= timestamp(policy["activeUntil"]): reason = "sampling_expired"
+        elif now-created > policy["maximumCaptureLagSeconds"]: reason = "waiting_for_fresh_capture"
+        elif not received <= computed+1 or not computed <= created+1 or created-computed > 120 or computed-received > 120: reason = "invalid_capture_receipt_times"
+    except (KeyError, ValueError, TypeError, AttributeError): reason = "malformed_capture"
+    if reason:
+        for eid, cs in groups.items(): reject(eid, cs, reason)
+        return []
     entries = []
-    for eid in sorted({c["eventId"] for c in report.get("estimates", [])}):
-        cs = sorted([c for c in report["estimates"] if c["eventId"] == eid], key=lambda c:c.get("participantId", ""))
-        if len(cs) != 2 or not all(c.get("participantId") for c in cs) or cs[0]["participantId"] == cs[1]["participantId"]: continue
-        if any(c.get("pPush") != 0 or not probability(c.get("pModel")) for c in cs) or abs(sum(c["pModel"] for c in cs)-1) > 1e-8: continue
-        if cs[0]["modelVersion"] != cs[1]["modelVersion"]: continue
-        if any(timestamp(c["asOf"]) > computed+1 for c in cs): continue
-        starts = timestamp(cs[0]["startsAt"])
-        if timestamp(cs[1]["startsAt"]) != starts or not now+policy["guardSeconds"] < starts <= now+policy["maximumHorizonDays"]*86400: continue
+    for eid, original_cs in sorted(groups.items()):
+        cs = sorted(original_cs, key=lambda c:str(c.get("participantId", "")))
+        reason = None
+        try:
+            if len(cs) != 2 or not all(c.get("participantId") and c.get("id") for c in cs) or cs[0]["participantId"] == cs[1]["participantId"]: reason = "missing_stable_fighter_pair"
+            elif not re.fullmatch(r"\d+:\d+", eid) or any(c.get("sport") != "UFC" or c.get("market") != "moneyline" or c.get("line") is not None for c in cs): reason = "unsupported_market"
+            elif any(c.get("pPush") != 0 or not probability(c.get("pModel")) for c in cs) or abs(sum(c["pModel"] for c in cs)-1) > 1e-8: reason = "incumbent_unavailable_or_not_complementary"
+            elif not cs[0].get("modelVersion") or cs[0]["modelVersion"] != cs[1].get("modelVersion"): reason = "incumbent_version_mismatch"
+            elif any(timestamp(c["asOf"]) > computed+1 for c in cs): reason = "future_incumbent"
+            else:
+                starts = timestamp(cs[0]["startsAt"])
+                if timestamp(cs[1]["startsAt"]) != starts: reason = "schedule_mismatch"
+                elif not now+policy["guardSeconds"] < starts <= now+policy["maximumHorizonDays"]*86400: reason = "outside_entry_window"
+        except (KeyError, ValueError, TypeError, AttributeError): reason = "malformed_fighter_pair"
+        if reason:
+            reject(eid, cs, reason); continue
         offers = []
-        for o in report.get("offers", []):
+        for o in valid_objects:
             if o.get("candidateId") != cs[0]["id"]: continue
-            opposite = [other for other in report["offers"] if other.get("candidateId") == cs[1]["id"] and other.get("bookKey") == o.get("bookKey") and other.get("eventId") == o.get("eventId") and other.get("price") == o.get("oppositePrice") and other.get("oppositePrice") == o.get("price") and other.get("cutoffAt") == o.get("cutoffAt") and other.get("quotedAt") == o.get("quotedAt")]
+            opposite = [other for other in valid_objects if other.get("candidateId") == cs[1]["id"] and other.get("bookKey") == o.get("bookKey") and other.get("eventId") == o.get("eventId") and other.get("price") == o.get("oppositePrice") and other.get("oppositePrice") == o.get("price") and other.get("cutoffAt") == o.get("cutoffAt") and other.get("quotedAt") == o.get("quotedAt")]
             if len(opposite) != 1: continue
-            quoted, cutoff = timestamp(o["quotedAt"]), timestamp(o["cutoffAt"])
+            try:
+                market_probability(o["price"], o["oppositePrice"])
+                quoted, cutoff = timestamp(o["quotedAt"]), timestamp(o["cutoffAt"])
+                if not o.get("bookKey") or not o.get("eventId"): continue
+            except (KeyError, ValueError, TypeError, AttributeError): continue
             if not quoted <= received+1 or now-quoted > policy["maximumQuoteAgeSeconds"]: continue
             if not max(now, created, computed, received, quoted) < min(cutoff, starts-policy["guardSeconds"]): continue
             offers.append(o)
-        if not offers: continue
+        if not offers:
+            reject(eid, cs, "no_fresh_valid_paired_book"); continue
         priority = policy["bookPriority"]
         offers.sort(key=lambda o:(priority.index(o["bookKey"]) if o["bookKey"] in priority else 99, o["bookKey"]))
         entries.append({"candidates": cs, "offer": offers[0], "captureId": capture["id"], "captureCreatedAt": capture["created_at"],
@@ -51,6 +85,7 @@ def forecast(entry, artifact, features, evidence, registration, policy, computed
     return {"schema": "ufc-market-shadow-forecast-v1", "policyHash": digest(policy), "modelVersion": artifact["version"],
             "modelHash": digest(artifact), "registrationPath": registration["path"], "registeredAt": registration["created_at"],
             "codeCommit": code_commit, "eventId": cs[0]["eventId"], "cardId": cs[0]["eventId"].split(":")[0],
+            "policyVersion": policy["version"],
             "fighterIds": [c["participantId"] for c in cs], "fighterNames": [c["participant"] for c in cs],
             "startsAt": cs[0]["startsAt"], "computedAt": computed_at, "cutoffAt": o["cutoffAt"],
             "secondsToStart": timestamp(cs[0]["startsAt"])-timestamp(computed_at),
@@ -98,7 +133,7 @@ def evaluate(records, settlements, captures, policy, now):
             status = "invalid_time_contract"
         changes = False
         for capture in captures:
-            if timestamp(capture["created_at"]) < timestamp(f["captureCreatedAt"]): continue
+            if not timestamp(f["captureCreatedAt"]) <= timestamp(capture["created_at"]) <= now: continue
             pair = [c for c in capture["report"].get("estimates", []) if c["eventId"] == eid]
             if pair and (len(pair) != 2 or {c.get("participantId") for c in pair} != set(f["fighterIds"]) or any(timestamp(c["startsAt"]) != timestamp(f["startsAt"]) for c in pair)): changes = True
         finals = [r["report"] for r in settlements if r["report"].get("sport") == "UFC" and r["report"].get("eventId") == eid and timestamp(r["report"]["observedAt"]) <= now]
@@ -110,17 +145,18 @@ def evaluate(records, settlements, captures, policy, now):
             elif finals:
                 r = finals[0]
                 source = r.get("sourceUrl", "").startswith("https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?")
-                import re
                 if not source or not re.fullmatch("[a-f0-9]{64}", r.get("sourceSha256", "")) or timestamp(r["observedAt"]) < timestamp(f["startsAt"]): status = "invalid_result_evidence"
                 elif r.get("outcome") in ("draw", "no-contest"): status = "void"
                 elif r.get("outcome", "decisive") == "decisive" and r.get("winnerAthleteId") in f["fighterIds"]:
-                    status = "decisive"; y = int(r["winnerAthleteId"] == f["fighterIds"][0]); rows.append({**f, "y": y})
+                    status = "decisive"; y = int(r["winnerAthleteId"] == f["fighterIds"][0]); rows.append({**f, "y": y, "policyVersion": record.get("policyVersion", f.get("policyVersion", "unversioned"))})
                 else: status = "unresolved_identity"
         decisions.append({"eventId": eid, "fighters": f["fighterNames"], "status": status, "y": y,
                           "probability": f["probability"], "incumbentProbability": f["incumbentProbability"],
                           "calibratedMarketProbability": f["calibratedMarketProbability"], "frozenAt": record["created_at"]})
+        decisions[-1].update(policyVersion=record.get("policyVersion", f.get("policyVersion", "unversioned")), sourcePath=record.get("path"), startsAt=f["startsAt"])
     return {"schema": "ufc-market-shadow-evaluation-v1", "mode": "shadow-only", "automaticPromotion": False,
-            "coverage": {"frozen": len(records), "decisive": len(rows), "cards": len({r["cardId"] for r in rows}), "statuses": dict(Counter(d["status"] for d in decisions))},
+            "coverage": {"frozen": len(records), "frozenCards": len({r["forecast"]["cardId"] for r in records}), "decisive": len(rows), "cards": len({r["cardId"] for r in rows}), "statuses": dict(Counter(d["status"] for d in decisions))},
+            "byRevision": {version: {"frozen": sum(d["policyVersion"] == version for d in decisions), "scores": {key:scores([r for r in rows if r["policyVersion"] == version],key) for key in ["probability", "incumbentProbability", "marketProbability", "calibratedMarketProbability"]}} for version in sorted({d["policyVersion"] for d in decisions})},
             "scores": {k:scores(rows,k) for k in ["probability", "incumbentProbability", "marketProbability", "calibratedMarketProbability"]},
             "paired": {k:paired(rows,k) for k in ["incumbentProbability", "marketProbability", "calibratedMarketProbability"]},
             "decisions": decisions, "limitations": [policy["interval"], policy["horizon"], "Conditional decisive-winner scoring; no betting returns or automatic promotion."]}

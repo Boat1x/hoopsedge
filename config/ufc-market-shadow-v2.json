@@ -1,0 +1,92 @@
+{
+  "version": "ufc-market-shadow-v2",
+  "modelVersion": "ufc-market-offset-1.0.0",
+  "mode": "shadow-only",
+  "automaticPromotion": false,
+  "activeUntil": "2026-12-07T05:00:00Z",
+  "host": "Ryans-MacBook-Pro.local",
+  "pollSeconds": 300,
+  "maximumCaptureLagSeconds": 600,
+  "maximumQuoteAgeSeconds": 1200,
+  "guardSeconds": 120,
+  "maximumHorizonDays": 7,
+  "minimumObservedPriorBouts": 2,
+  "bookPriority": [
+    "fanduel",
+    "draftkings",
+    "betmgm",
+    "williamhill_us",
+    "betrivers",
+    "fanatics"
+  ],
+  "entry": "First eligible fresh capture created after durable shadow registration; one frozen observation per official bout. Never backfill old captures.",
+  "horizon": "First fresh quote within seven days, with actual seconds-to-start recorded; historically closing-trained calibration transfer is unvalidated.",
+  "prices": "Existing sampler captures only. Zero added paid odds requests. Same-book paired proportional no-vig normalization matches training.",
+  "primaryMetric": "Paired shadow-minus-calibrated-market log loss on identical decisive bouts",
+  "comparators": [
+    "same-capture incumbent",
+    "same-book raw market",
+    "same-book calibrated market"
+  ],
+  "interval": "Descriptive 2000-resample whole-card bootstrap, withheld below 10 cards and 30 decisive bouts; no repeated-look significance claim.",
+  "review": "Review at activation expiry; small or inconclusive samples remain inconclusive. Any production promotion requires a separate decision and deployment.",
+  "settlement": "Official stable-identity decisive result only. Draw/no-contest void from binary scoring. Conflicting results, identity or schedule changes remain unresolved.",
+  "betting": "No selections, staking, wagers, or automatic promotion. Existing incumbent forecasts and paper policy remain unchanged.",
+  "revisionReason": "Keep the same fitted model; isolate input failures from scoring, validate input contracts, retain all v1 forecasts, and resolve two stale physical-profile birth dates against ESPN identity and pinned historical age.",
+  "predecessors": [
+    {
+      "prefix": "raw/ufc-market-shadow-v1",
+      "registrationHash": "c392cd27923d7b0c80856cea1aa8c29bd48f8bb0ee8b2eb7648f7e01490f93c2",
+      "forecasts": [
+        {
+          "path": "raw/ufc-market-shadow-v1/forecasts/d969d55519cdd6b636e168f0252fea875aee369472544fcb1cd1cfaf7e383e22.json",
+          "createdAt": "2026-11-12T00:01:42.764231+00:00",
+          "hash": "edf6914c25c3e562f8f0a0557ef98085b6c185e9ac40328ef3d382fc108b6968"
+        },
+        {
+          "path": "raw/ufc-market-shadow-v1/forecasts/be512dc7a37ebc659a9ca723410209f825a30e69e3db6df85684377bc4e489b8.json",
+          "createdAt": "2026-11-12T00:01:44.809852+00:00",
+          "hash": "8cc9361b5a87bf464ed73df60bcc7cf2e9b52f2491c241d00a3e273ea04c26a7"
+        },
+        {
+          "path": "raw/ufc-market-shadow-v1/forecasts/65af4018917db2f4a11cfadf241a5c0e676e6cb6049df336abf4d81dee5ab1e3.json",
+          "createdAt": "2026-11-12T00:01:46.308695+00:00",
+          "hash": "38b16e4019546ceb5592c932cb827220b276ee3a530fae5c0f092f60cd893a32"
+        },
+        {
+          "path": "raw/ufc-market-shadow-v1/forecasts/fe9519def01dd504073ef2fa1c5bcf89a67931bfa9c6009eade76da50f986438.json",
+          "createdAt": "2026-11-12T00:01:47.958479+00:00",
+          "hash": "4f0666c9dcf03c6fbbc6656199af428843b954a541880237fd079a80c112fcd1"
+        },
+        {
+          "path": "raw/ufc-market-shadow-v1/forecasts/88f2555abbcc4653201e74c3be67017890d4740fb6bd8094092b1266c90e382f.json",
+          "createdAt": "2026-11-12T00:01:49.581589+00:00",
+          "hash": "645c28330c13b0828200db8f1eea781ca8ee2fa6f85467be877c0e5d462ba343"
+        }
+      ]
+    }
+  ],
+  "identityReviews": {
+    "7674b836ce0698a0": {
+      "espnId": "5149815",
+      "name": "Yousri Belgaroui",
+      "previousDob": "1987-07-07",
+      "verifiedDob": "1992-06-02",
+      "sourceUrl": "https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/athletes/5149815?lang=en&region=us",
+      "sourceBodyHash": "b9c5baeb6314a4315966a5f7dd7e030d2f0c335cc5a0d07f52d78be5ec63d9df",
+      "sourceReceivedAt": "2026-11-11T23:52:02.678414+00:00",
+      "reason": "Pinned historical fight ages agree with this ESPN DOB; the separate legacy physical profile does not. Future inference only; no rewritten forecasts or model refit."
+    },
+    "64d47ef881a437a4": {
+      "espnId": "5144068",
+      "name": "Cesar Almeida",
+      "previousDob": "1988-03-23",
+      "verifiedDob": "1988-03-28",
+      "sourceUrl": "https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/athletes/5144068?lang=en&region=us",
+      "sourceBodyHash": "725990c11450d20ec2cb5ab385c1fda4f1dc55d44de20ef49c13fb63bd526847",
+      "sourceReceivedAt": "2026-11-11T23:52:03.067091+00:00",
+      "reason": "Pinned historical fight ages agree with this ESPN DOB; the separate legacy physical profile does not. Future inference only; no rewritten forecasts or model refit."
+    }
+  },
+  "identityEvidenceHash": "24ce3f61801fc2bb7618c0315df537419182163284d8421064399cbed1020715"
+}

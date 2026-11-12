@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import time
@@ -61,22 +62,38 @@ class SourceCache:
     def close(self): self.client.close()
 
 
-def match_state(base, names, dob=None):
+def match_state(base, names, dob=None, *, reviews=None, espn_id=None):
     candidates = set()
     for name in names: candidates.update(base["aliases"].get(norm(name), []))
+    if len(candidates) > 1 and dob:
+        matching = {key for key in candidates if base["states"][key].get("dob") == dob}
+        if len(matching) == 1: candidates = matching
     if len(candidates) == 1:
         identity = next(iter(candidates)); s = base["states"][identity]
-        if dob and s.get("dob") and dob != s["dob"]: raise ValueError("Fighter DOB identity conflict")
+        review = (reviews or {}).get(identity)
+        if review and dob:
+            if not s.get("ageAnchor"): raise ValueError("Reviewed identity requires historical age evidence")
+            if review["espnId"] != espn_id or review["verifiedDob"] != dob or review["previousDob"] != s.get("dob") or norm(review["name"]) not in [norm(n) for n in names]:
+                raise ValueError("Reviewed fighter identity no longer matches")
+        elif dob and s.get("dob") and dob != s["dob"]: raise ValueError("Fighter DOB identity conflict")
         if dob and s.get("ageAnchor"):
             anchor = s["ageAnchor"]
             age = (date.fromisoformat(anchor["date"])-date.fromisoformat(dob)).days/365.25
-            if abs(age-anchor["age"]) > .03: raise ValueError("Fighter age identity conflict")
+            if abs(age-anchor["age"]) > (.006 if review else .03): raise ValueError("Fighter age identity conflict")
         return identity
-    if len(candidates) > 1 and dob:
-        matching = [key for key in candidates if base["states"][key].get("dob") == dob]
-        if len(matching) == 1: return matching[0]
     if candidates: raise ValueError("Ambiguous historical fighter identity")
     return None
+
+
+def elapsed_minutes(status):
+    period, clock = status.get("period"), status.get("clock")
+    if isinstance(period, bool) or not isinstance(period, (int, float)) or not math.isfinite(period) or period != int(period) or not 1 <= period <= 5:
+        raise ValueError("Invalid completed round")
+    if isinstance(clock, bool) or not isinstance(clock, (int, float)) or not 0 <= clock <= 300:
+        raise ValueError("Invalid elapsed round clock")
+    minutes = ((period-1)*300+clock)/60
+    if minutes <= 0: raise ValueError("Invalid completed exposure")
+    return minutes
 
 
 def get_athlete(cache, athlete_id, expected_name):
@@ -108,6 +125,7 @@ def prepare(base, cache):
             if key in seen: raise ValueError("Duplicate official bout")
             seen.add(key)
             ids = [str(f["id"]) for f in fs]; names = [f["athlete"]["fullName"] for f in fs]
+            if len(set(ids)) != 2 or any(not re.fullmatch(r"\d{1,16}", pid) for pid in ids): raise ValueError("Invalid official fighter identifiers")
             starts = bout.get("startDate") or bout.get("date") or event["date"]
             schedule[key] = {"fighterIds": ids, "names": names, "startsAt": starts,
                              "division": division_key(bout.get("type", {}).get("abbreviation", "")),
@@ -130,10 +148,10 @@ def prepare(base, cache):
             winners = [f.get("winner") is True for f in fs]
             details = " ".join(d.get("type", {}).get("text", "") for d in bout.get("details", [])).lower()
             outcomes = (["W", "L"] if winners[0] else ["L", "W"]) if sum(winners) == 1 else ["NC", "NC"] if "no contest" in details or "no-contest" in details else ["D", "D"] if "draw" in details else ["?", "?"]
-            period, clock = bout.get("status", {}).get("period"), bout.get("status", {}).get("clock")
-            minutes = ((period-1)*300+clock)/60 if isinstance(period,(float,int)) and isinstance(clock,(float,int)) else 0
+            minutes = 0
             stats = None
             try:
+                minutes = elapsed_minutes(bout.get("status", {}))
                 stats = [parse_stats(cache.get(f"{CORE}/events/{eid}/competitions/{bid}/competitors/{pid}/statistics?lang=en&region=us", ttl=21600 if (day-date.fromisoformat(event_day)).days < 7 else 365*86400)) for pid in ids]
                 validate_stats(stats, minutes)
             except (ValueError, httpx.HTTPError): stats = None
@@ -147,7 +165,7 @@ def prepare(base, cache):
             "historyEnd": max(by_day, default=base["sourceEnd"]), "updatedBouts": sum(map(len, by_day.values()))}
 
 
-def matchup_features(base, snapshot, cache, candidates):
+def matchup_features(base, snapshot, cache, candidates, *, reviews=None, minimum_history=2):
     event = snapshot["schedule"].get(candidates[0]["eventId"])
     if not event or event["completed"]: raise ValueError("Pregame official bout unavailable")
     if set(event["fighterIds"]) != {c["participantId"] for c in candidates}: raise ValueError("Fighter replacement or identity change")
@@ -159,13 +177,13 @@ def matchup_features(base, snapshot, cache, candidates):
     for c in candidates:
         pid, name = c["participantId"], c["participant"]
         names, dob = get_athlete(cache, pid, name)
-        identity = match_state(base, [name, *names], dob)
+        identity = match_state(base, [name, *names], dob, reviews=reviews, espn_id=pid)
         mapped = snapshot["mapping"].get(pid)
         if identity and mapped and identity != mapped: raise ValueError("Historical ID conflict")
         identity = identity or mapped
         if not identity or identity not in snapshot["states"]: raise ValueError("No verified observed UFC history")
         s = snapshot["states"][identity]
-        if s["n"] < 2: raise ValueError("Fewer than two observed prior bouts")
+        if s["n"] < minimum_history: raise ValueError("Insufficient observed prior bouts")
         age = round((date.fromisoformat(day)-date.fromisoformat(dob)).days/365.25, 2)
         # The training source retains a fighter's rank when moving divisions.
         # Preserve that behavior; withhold ambiguous multi-division ranks.
@@ -175,5 +193,6 @@ def matchup_features(base, snapshot, cache, candidates):
         rank = next(iter(ranks), None)
         pp.append(profile(s, base["prior"], day, age, rank))
         evidence.append({"espnId": pid, "historyId": identity, "name": name, "dob": dob, "priorBouts": s["n"],
-                         "lastResult": s["lastDate"], "rank": rank, "rankBoardDate": snapshot["rankings"]["date"]})
+                         "lastResult": s["lastDate"], "rank": rank, "rankBoardDate": snapshot["rankings"]["date"],
+                         "identityReviewHash": digest(reviews[identity]) if identity in (reviews or {}) else None})
     return differences(*pp), evidence
