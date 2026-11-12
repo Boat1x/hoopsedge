@@ -64,8 +64,6 @@
 .desk[data-sport=UFC]{--sport-neon:#c5ff00;--sport-text:#4c6900}
 .intro h1 span{color:var(--sport-text)}
 .sports a[aria-current],.tabs button[aria-pressed=true]{border-color:var(--sport-neon)}
-.sports a::before{content:'';width:5px;height:5px;border-radius:50%;background:#ff6a00;flex-shrink:0}
-.sports a[data-sport=NHL]::before{background:#087fff}.sports a[data-sport=UFC]::before{background:#b7ed00}
 .add button,.primary{color:#101409;background:var(--sport-neon);border-color:var(--sport-neon)}
 .desk[data-sport=NHL] .add button,.desk[data-sport=NHL] .primary{color:white;background:#0058d8;border-color:#0058d8}
 .appearance{display:flex;justify-content:flex-end;gap:18px;margin:-16px 0 18px}
