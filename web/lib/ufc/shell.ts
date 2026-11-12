@@ -7,7 +7,7 @@ export function ufcShell(template:string, viewerId:string, demo:boolean) {
   const data=JSON.stringify({viewerId,demo}).replace(/</g,'\\u003c');
   return template.replace('<!--SLIDE_BOOTSTRAP-->',`<script>window.SLIDE_UFC=${data};const SLIDE_VIEWER_ID=window.SLIDE_UFC.viewerId;</script>`)
     .replace('<!--SLIDE_HEADER-->',header)
-    .replace('<!--SLIDE_SPORTS-->',`<nav class="slide-sports" aria-label="Sport">${sports}</nav>`)
+    .replace('<!--SLIDE_SPORTS-->',`<nav class="slide-sports" aria-label="Sport">${sports}<a href="/markets">Odds <span>Market watch</span></a></nav>`)
     .replace('<!--SLIDE_DEMO-->',demo?'<div class="slide-demo">UFC demo · Saved fight card · Not current offers · Nothing is saved to an account</div>':'')
     .replace('<!--SLIDE_VIEWER-->',escape(viewerId));
 }

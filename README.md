@@ -66,6 +66,7 @@ pytest
 | Board | Tonight's games on an LED board: the model's projected score, total and win chance in amber, the book's line in white, who's out |
 | Game | Game lines, then every player and stat with DraftKings' line and prices where it posts one (the model's fair line where it doesn't), the blended over chance and the better side's edge; sort by edge |
 | Picks | Bets that clear the 2% edge floor, the model's parlays (one tap loads them into the slip), and the slate's best-priced lines |
+| UFC market watch | `/markets`: compares existing UFC bookmaker captures, shows price history and flags fresh market gaps. Adds zero odds requests; see [coverage and cadence](docs/MARKET-WATCH.md). |
 | Ask | Team-scoped parlay search with exact leg counts and stake/return or profit targets. Team aliases resolve to current simulation rosters. Payout filters match full-ticket sportsbook quotes only. Numeric chat replies are rendered from typed calculations, never accepted by matching an LLM number against unrelated values. Markdown is rendered safely. General conversation needs `ANTHROPIC_API_KEY`; deterministic requests do not. |
 | Bets | Your record, profit, ROI and closing-line value; the group leaderboard |
 | You | Bankroll and Kelly fraction, groups and their invite links |
