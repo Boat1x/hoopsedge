@@ -43,18 +43,18 @@ export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnable
     <div className="ask">
       <AskChat chatEnabled={chatEnabled} scopeKey={scopeKey} date={date} games={games} />
       {date && <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
-      <Builder date={date} onLoad={(legs) => loadIntoSlip(slip, legs)} canLoad={slip != null && !slip.retained && slip.date === date} /></details>}
+      <Builder date={date} onLoad={(legs,addLeg) => loadIntoSlip(slip, legs,addLeg)} canLoad={slip != null && !slip.retained && slip.date === date} /></details>}
     </div>
   );
 }
 
-async function loadIntoSlip(slip: ReturnType<typeof useMaybeSlip>, legs: SlipLeg[]) {
+async function loadIntoSlip(slip: ReturnType<typeof useMaybeSlip>, legs: SlipLeg[], addLeg=false) {
   if (!slip) return;
   if (slip.legs.length && !window.confirm(`Replace your current ${slip.legs.length} legs with the displayed ${legs.length}-leg candidate?`)) return;
   try {
     const r=await fetch('/api/chat/slip',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:slip.date,modelRun:legs[0]?.source_run??slip.packRun,quoteSnapshot:slip.quoteSnapshotId,legs})});
     const j=await r.json();if(!r.ok)throw new Error(j.error);
-    if(slip.replace(j.legs))slip.setOpen(true);
+    if(slip.replace(j.legs)){slip.setOpen(true);if(addLeg)slip.setLegPickerOpen(true)}
   }catch(e){window.alert((e as Error).message);}
 }
 
@@ -63,7 +63,7 @@ const gamesOf = (legs: SlipLeg[]) => [...new Set(legs.map((l) => l.game_id))];
 
 // ------------------------------------------------------------------ builder (no chat needed)
 
-function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipLeg[]) => void; canLoad: boolean }) {
+function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipLeg[],addLeg?:boolean) => void; canLoad: boolean }) {
   const slip = useMaybeSlip();
   const mode = slip?.mode ?? "explore";
   const verified = mode === "verified";
@@ -204,7 +204,7 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
   );
 }
 
-function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
+function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; onLoad: (legs: SlipLeg[],addLeg?:boolean) => void }) {
   return (
     <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className={`built-card${p.recommended ? "" : " miss"}`}>
@@ -232,16 +232,16 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
         <p className="hint">No recommendation: calibration or edge requirements have not been met.</p>
       )}
       {canLoad && (
-        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
+        <><button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
           Put in slip
-        </button>
+        </button><button type="button" className="btn small" onClick={()=>{onLoad(p.slip_legs,true)}}>＋ Add leg</button></>
       )}
     </article>
     </HideIfStarted>
   );
 }
 
-function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: boolean; onLoad: (legs: SlipLeg[]) => void }) {
+function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: boolean; onLoad: (legs: SlipLeg[],addLeg?:boolean) => void }) {
   return (
     <HideIfStarted gameIds={gamesOf(p.slip_legs)}>
     <article className="built-card miss">
@@ -265,9 +265,9 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
         </span>
       </div>
       {canLoad && (
-        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:'',book:null,book_key:null,quoted_at:null,pickId:null})))}>
+        <><button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:'',book:null,book_key:null,quoted_at:null,pickId:null})))}>
           Explore in slip
-        </button>
+        </button><button type="button" className="btn small" onClick={()=>onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:"",book:null,book_key:null,quoted_at:null,pickId:null})),true)}>＋ Add leg</button></>
       )}
     </article>
     </HideIfStarted>

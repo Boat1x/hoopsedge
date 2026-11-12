@@ -53,7 +53,7 @@ export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLe
     return <span className="hint">A game in it has started or tips off within two minutes</span>;
   }
   return (
-    <button
+    <><button
       type="button"
       className="btn small quiet"
       onClick={() => {
@@ -62,6 +62,6 @@ export function LoadParlay({ date, legs, teams }: { date: string; legs: ParlayLe
       }}
     >
       {loaded ? "In slip" : "Price it in the slip"}
-    </button>
+    </button><button type="button" className="btn small" onClick={()=>{if(slip.replace(slipLegs)){slip.setOpen(true);slip.setLegPickerOpen(true)}}}>＋ Add leg</button></>
   );
 }

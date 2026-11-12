@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { SlipLegPicker } from "./SlipLegPicker";
 import { useSlip } from "@/components/SlipProvider";
 import { TicketAnalysis } from "@/components/TicketAnalysis";
 import { MarketComparison } from "@/components/MarketComparison";
@@ -182,6 +183,7 @@ export default function GlobalSlip() {
       </button>
       {s.open && (
         <div className="gslip-body">
+          <SlipLegPicker />
           {s.retained && <p className="note">Saved selections — {s.date}. <button type="button" onClick={s.startNew}>Start a new slip for {s.viewedDate}</button></p>}
           {legs.length === 0 ? (
             <p className="note">
