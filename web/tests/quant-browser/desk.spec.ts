@@ -32,3 +32,21 @@ test('UFC forward page and computed analyst fallback stay explicit',async({page}
  await expect(page.getByText('Computed model summary · AI explanation unavailable')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('appearance overrides the device and persists while switching sport accents',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});await page.goto('/quant');
+ await page.getByRole('button',{name:'Light',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ expect(await page.locator('html').evaluate(el=>getComputedStyle(el).colorScheme)).toBe('light');
+ await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ const accents:string[]=[];
+ for(const sport of ['NBA','NHL','UFC']){
+  await page.getByRole('navigation',{name:'Research sport'}).getByRole('link',{name:new RegExp(sport)}).click();
+  await expect(page.locator('[data-sport]').first()).toHaveAttribute('data-sport',sport);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  accents.push(await page.locator('[data-sport]').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--sport-neon').trim()));
+ }
+ expect(new Set(accents).size).toBe(3);
+ await page.getByRole('button',{name:'Dark',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.getByRole('button',{name:'Auto',exact:true}).click();await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+});

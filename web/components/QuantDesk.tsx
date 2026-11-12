@@ -16,6 +16,9 @@ const time=(v:string|null)=>v?new Date(v).toLocaleString('en-US',{timeZone:'Amer
 type Report={n:number;pending:number;probabilities:Record<string,{brier:number;log_loss:number;calibration:{n:number;predicted:number|null;observed:number|null}[]}>|null;paper_returns:{net_units:number;return_per_unit:number;max_drawdown_units?:number;equity_by_date?:{date:string;net_units:number}[]}|null};
 export default function QuantDesk({data,bankroll:initialBankroll,initialView='Research'}:{data:DeskData;bankroll:number;initialView?:string}){
  const [tab,setTab]=useState(initialView),[query,setQuery]=useState(''),[event,setEvent]=useState(''),[id,setId]=useState(data.candidates.find(c=>c.pModel!==null&&c.startsAt&&Date.parse(c.startsAt)>Date.now()+120000)?.id??data.candidates[0]?.id??''),[shift,setShift]=useState(0),[stake,setStake]=useState(10),[question,setQuestion]=useState('What supports this estimate, what could invalidate it, and should this remain a pass?'),[analysis,setAnalysis]=useState<GroundedAnalysis|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [theme,setTheme]=useState<'light'|'dark'|'system'>('system');
+ useEffect(()=>{try{const saved=localStorage.getItem('slide-theme');if(saved==='light'||saved==='dark'){setTheme(saved);document.documentElement.dataset.theme=saved}}catch{}},[]);
+ function changeTheme(value:'light'|'dark'|'system'){setTheme(value);if(value==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=value;try{if(value==='system')localStorage.removeItem('slide-theme');else localStorage.setItem('slide-theme',value)}catch{}}
  const analysisRequest=useRef(0);
  const {positions,setPositions,bankroll:savedBankroll,setBankroll}=useQuantPortfolio();
  const bankroll=savedBankroll??initialBankroll;
@@ -32,10 +35,11 @@ export default function QuantDesk({data,bankroll:initialBankroll,initialView='Re
  const performance=data.performance,versions=Object.entries((performance?.singles_by_model_version??{})as Record<string,Report>);
  async function ask(){if(!selected)return;const request=++analysisRequest.current;setBusy(true);setError('');setAnalysis(null);try{const r=await fetch('/api/quant/research',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sport:data.sport,candidateId:selected.id,question,shift:shift/100,bankroll,positions:positions.map(p=>({id:p.candidate.id,stake:p.stake}))})});const body=await r.json();if(!r.ok)throw Error(body.error);if(request===analysisRequest.current)setAnalysis(body.analysis);}catch(e){if(request===analysisRequest.current)setError(e instanceof Error?e.message:'Research unavailable.');}finally{setBusy(false);}}
  function choose(c:Candidate){analysisRequest.current++;setId(c.id);setShift(0);setAnalysis(null);setError('');}
- return <div className={styles.desk}>
+ return <div className={styles.desk} data-sport={data.sport}>
+  <div className={styles.appearance} role="group" aria-label="Appearance">{(['light','dark','system']as const).map(value=><button key={value} aria-pressed={theme===value} onClick={()=>changeTheme(value)}>{value==='light'?'Light':value==='dark'?'Dark':'Auto'}</button>)}</div>
   <header className={styles.intro}><div><div className={styles.eyebrow}>SLIDE / QUANTITATIVE RESEARCH</div><h1>Your event. <span>Your best price.</span></h1><p>Pick your sport. Choose your matchup. Compare one sportsbook at a time.</p></div><div className={styles.status}><span className={styles.dot}/>Paper research<span>Validation in progress</span><small>No automatic wagers</small></div></header>
   <nav className={styles.tabs} aria-label="Research views">{['Research','Portfolio',...(data.sport==='UFC'?['Your patterns']:[]),'Performance'].map(t=><button key={t} onClick={()=>setTab(t)} aria-pressed={tab===t}>{t}{t==='Portfolio'&&positions.length>0?` (${positions.length})`:''}</button>)}</nav>
-  <div className={styles.stepLabel}><span>01</span> Pick your sport</div><nav className={styles.sports} aria-label="Research sport">{(['NBA','NHL','UFC']as const).map(s=><Link key={s} href={`/quant?sport=${s}`} aria-current={s===data.sport?'page':undefined}>{s}<span>{s==='NBA'?'Simulation & prices':s==='NHL'?'Scoring & workload':'Fighter matchups'}</span></Link>)}</nav>
+  <div className={styles.stepLabel}><span>01</span> Pick your sport</div><nav className={styles.sports} aria-label="Research sport">{(['NBA','NHL','UFC']as const).map(s=><Link key={s} data-sport={s} href={`/quant?sport=${s}`} aria-current={s===data.sport?'page':undefined}>{s}<span>{s==='NBA'?'Simulation & prices':s==='NHL'?'Scoring & workload':'Fighter matchups'}</span></Link>)}</nav>
 
 
   {tab==='Research'&&<>
