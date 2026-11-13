@@ -24,7 +24,7 @@ let shell=branding(await readFile(path.join(source,'app/shell.html'),'utf8'));
 shell=shell.replace(/<link rel="icon"[^>]+>/,'<link rel="icon" href="/icon.svg">').replace(/<link href="https:\/\/fonts.googleapis.com[^>]+>/,'<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">');
 shell=shell.replace(/<style>([\s\S]*?)<\/style>/,(_,css)=>'<style>'+colors(css.replace(/:root\{[^}]+\}/,''))+'</style>');
 shell=shell.replace(/((?:href|src)=")((?:lab|social|beta)\.css|[a-z-]+\.js)/g,'$1/ufc-assets/$2');
-shell=shell.replace('</head>','<link rel="stylesheet" href="/ufc-assets/slide.css"></head>').replace('<body>','<body><!--SLIDE_BOOTSTRAP--><!--SLIDE_DEMO--><!--SLIDE_HEADER--><div class="slide-sports-wrap"><!--SLIDE_SPORTS--></div>');
+shell=shell.replace('</head>','<meta name="theme-color" content="#122238"><link rel="stylesheet" href="/ufc-assets/slide.css"></head>').replace('<body>','<body><!--SLIDE_BOOTSTRAP--><!--SLIDE_DEMO--><!--SLIDE_HEADER--><div class="slide-sports-wrap"><!--SLIDE_SPORTS--></div>');
 shell=shell.replace(/<div class="logo wordmark"[\s\S]*?<\/div>/,'');
 shell=shell.replace('<header>','<header class="ufc-toolbar">').replace('<main class="wrap">','<main class="wrap" id="slide-ufc-main">');
 shell=shell.replace('Build your fight night.','Your fight night.').replace('Pick winners. Add a method or round. Build your parlays.','Research the card, make your calls, and keep your picks together.');

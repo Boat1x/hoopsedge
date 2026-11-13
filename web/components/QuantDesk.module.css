@@ -72,7 +72,7 @@
 :global(:root[data-theme=dark]) .desk{--sport-text:#ff8a3d}
 :global(:root[data-theme=dark]) .desk[data-sport=NHL]{--sport-text:#4fa4ff}
 :global(:root[data-theme=dark]) .desk[data-sport=UFC]{--sport-text:#c5ff00}
-@media(prefers-color-scheme:dark){:global(:root:not([data-theme=light])) .desk{--sport-text:#ff8a3d}:global(:root:not([data-theme=light])) .desk[data-sport=NHL]{--sport-text:#4fa4ff}:global(:root:not([data-theme=light])) .desk[data-sport=UFC]{--sport-text:#c5ff00}}
+:global(:root:not([data-theme=light])) .desk{--sport-text:#ff8a3d}:global(:root:not([data-theme=light])) .desk[data-sport=NHL]{--sport-text:#4fa4ff}:global(:root:not([data-theme=light])) .desk[data-sport=UFC]{--sport-text:#c5ff00}
 @media(max-width:520px){.appearance{margin:-10px 0 20px;justify-content:flex-start}.appearance button{min-height:40px}}
 
 .intro h1 span{text-decoration:underline;text-decoration-color:var(--sport-neon);text-decoration-thickness:2px;text-underline-offset:8px}
