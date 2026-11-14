@@ -40,7 +40,47 @@ function savedExposureMarkup(list){
  return `<div class="exposure exposure-${level}" role="status"><h2>Exposure check</h2>${notes.join('')}${stakeLine}${bars?`<h3>Legs shared across saved parlays</h3><ul class="exposure-list">${bars}</ul>`:''}</div>`;
 }
 
-function updateSavedLinks(){const n=saved.size;$('savedcount').textContent=n?'('+n+')':'';const jump=$('saved-jump');if(jump)jump.textContent='Saved parlays'+(n?' ('+n+')':'')+' →'}
+// Saved parlays stay on this device per card, keyed by fight id, so a reload or a card switch brings them back.
+let savedRestoredCard=null;
+function savedStoreKey(id){return 'slide-ufc:'+SLIDE_VIEWER_ID+':saved-parlays:'+id}
+function savedLegType(l){return l.selectionType||(/^Over /.test(l.market)?'over':/^Under /.test(l.market)?'under':/Round \d/.test(l.market)?'round':l.market.startsWith('By ')?'method':'ml')}
+function persistSavedParlays(){
+ // Never write while a card is loading: its saved set is empty until restoreSavedParlays runs.
+ if(savedRestoredCard===null||savedRestoredCard!==currentCard.id)return;
+ const rows=savedTickets().map(p=>({category:p.category,edited:!!p.edited,server:typeof betaTicketIds!=='undefined'?betaTicketIds.get(p.id)??null:null,legs:p.legs.map(l=>({fightId:currentFights[l.fight]?.id??null,type:savedLegType(l),selection:ticketSelection(l),label:l.label,market:l.market}))})).filter(r=>r.legs.every(l=>l.fightId));
+ try{if(rows.length)localStorage.setItem(savedStoreKey(currentCard.id),JSON.stringify(rows));else localStorage.removeItem(savedStoreKey(currentCard.id))}catch{}
+}
+function restoreSavedParlays(){
+ let rows=[];try{rows=JSON.parse(localStorage.getItem(savedStoreKey(currentCard.id))||'[]')}catch{}
+ if(!Array.isArray(rows))rows=[];
+ for(const r of rows){
+  if(!Array.isArray(r?.legs)||r.legs.length<2)continue;
+  const legs=[];
+  for(const s of r.legs){
+   const i=currentFights.findIndex(f=>f.id===s?.fightId),sel=s?.selection;
+   if(i<0||!sel||![0,1].includes(sel.side)||!['ml','method','round','over','under'].includes(s.type))break;
+   let leg={...markets(i,sel,s.type),selection:{...sel},selectionType:s.type};
+   // A moved totals line is a different bet: keep what was saved and leave it unpriced.
+   if(typeof s.market==='string'&&leg.market!==s.market)leg={...leg,label:String(s.label??leg.label),market:s.market,d:null,source:'Line moved since you saved'};
+   legs.push(leg);
+  }
+  if(legs.length!==r.legs.length)continue;
+  const p={id:savedKeptId++,category:typeof r.category==='string'?r.category:'Moneyline',edited:!!r.edited,legs};
+  p.d=legs.every(l=>Number.isFinite(l.d)&&l.d>1)?legs.reduce((v,l)=>v*l.d,1):null;
+  const match=[...parlays,...outsideParlays].find(q=>savedSameLegs(p,q));
+  const id=match?match.id:p.id;if(!match)parlays.push(p);
+  saved.add(id);
+  if(r.server&&typeof betaTicketIds!=='undefined'&&!betaTicketIds.has(id))betaTicketIds.set(id,r.server);
+ }
+ savedRestoredCard=currentCard.id;
+ updateSavedLinks();renderSavedView();
+}
+if(typeof loadCard==='function'){
+ const savedOriginalLoad=loadCard;
+ loadCard=async function(e,records){savedRestoredCard=null;await savedOriginalLoad(e,records);if(currentCard.id===e.id&&!liveLoading&&savedRestoredCard===null)restoreSavedParlays()};
+}
+
+function updateSavedLinks(){persistSavedParlays();const n=saved.size;$('savedcount').textContent=n?'('+n+')':'';const jump=$('saved-jump');if(jump)jump.textContent='Saved parlays'+(n?' ('+n+')':'')+' →'}
 function renderSavedView(){
  const box=$('savedview');if(!box||box.classList.contains('hidden'))return;
  const list=savedTickets(),stake=Math.max(0,Number($('stake')?.value)||0);

@@ -77,3 +77,54 @@ test('adding a leg to a saved parlay saves the edited version in its place',()=>
  assert.equal(ctx.saved.has(edited.id),true,'edited version is saved');
  assert.equal(edited.legs.length,3);
 });
+
+function storage(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),map:m}}
+function cardContext(store,extra={}){
+ const fights=[{id:'f0'},{id:'f1'},{id:'f2'},{id:'f3'}];
+ const ctx=load({localStorage:store,SLIDE_VIEWER_ID:'me',currentCard:{id:'card1',name:'Test card'},currentFights:fights,liveLoading:false,
+  ticketSelection:l=>l.selection?{...l.selection}:{side:l.side,method:l.market.startsWith('By KO')?'KO / TKO':null,round:null},
+  markets:(i,p,type)=>({fight:i,side:p.side,label:'F'+i+'-'+p.side,market:type==='ml'?'Moneyline':type==='method'?'By KO / TKO / DQ':type==='over'?'Over 1.5 rounds':'Moneyline',d:2,source:'Test'}),
+  loadCard:async e=>{ctx.currentCard={id:e.id,name:e.name};ctx.parlays=[];ctx.saved.clear()},...extra});
+ return ctx;
+}
+
+test('saved parlays come back after a reload',async()=>{
+ const store=storage();
+ const a=cardContext(store);
+ await vm.runInContext("loadCard({id:'card1',name:'Test card'},[])",a);
+ a.parlays.push(ticket(1,leg(0,'F0-0'),leg(1,'F1-1','Moneyline',1)),ticket(2,leg(0,'F0-0'),leg(2,'F2-0','By KO / TKO / DQ')));
+ vm.runInContext('toggleSaved(1);toggleSaved(2)',a);
+ assert.equal(JSON.parse(store.getItem('slide-ufc:me:saved-parlays:card1')).length,2);
+
+ const b=cardContext(store);
+ await vm.runInContext("loadCard({id:'card1',name:'Test card'},[])",b);
+ assert.equal(b.saved.size,2);
+ const restored=vm.runInContext('savedTickets()',b);
+ assert.deepEqual(JSON.parse(JSON.stringify(restored.map(p=>p.legs.map(l=>l.label+' '+l.market)))),[['F0-0 Moneyline','F1-1 Moneyline'],['F0-0 Moneyline','F2-0 By KO / TKO / DQ']]);
+ assert.equal(restored[0].d,4);
+
+ await vm.runInContext("loadCard({id:'card1',name:'Test card'},[])",b);
+ assert.equal(b.saved.size,2,'reloading the same card does not duplicate');
+ vm.runInContext('toggleSaved(savedTickets()[0].id)',b);
+ assert.equal(JSON.parse(store.getItem('slide-ufc:me:saved-parlays:card1')).length,1,'unsaving is remembered');
+});
+
+test('loading a card never wipes its stored parlays, and other cards stay separate',async()=>{
+ const store=storage();store.setItem('slide-ufc:me:saved-parlays:card1',JSON.stringify([{category:'Moneyline',legs:[{fightId:'f0',type:'ml',selection:{side:0},label:'F0-0',market:'Moneyline'},{fightId:'f1',type:'ml',selection:{side:0},label:'F1-0',market:'Moneyline'}]}]));
+ const ctx=cardContext(store,{loadCard:async e=>{ctx.currentCard={id:e.id};ctx.saved.clear();vm.runInContext('renderResults()',ctx)}});
+ await vm.runInContext("loadCard({id:'card2'},[])",ctx);
+ assert.equal(ctx.saved.size,0);
+ assert.ok(store.getItem('slide-ufc:me:saved-parlays:card1'),'card1 untouched');
+});
+
+test('drops tickets whose fight left the card and flags a moved line',async()=>{
+ const store=storage();store.setItem('slide-ufc:me:saved-parlays:card1',JSON.stringify([
+  {legs:[{fightId:'gone',type:'ml',selection:{side:0}},{fightId:'f1',type:'ml',selection:{side:0}}]},
+  {legs:[{fightId:'f0',type:'over',selection:{side:0},label:'F0 vs F0',market:'Over 2.5 rounds'},{fightId:'f1',type:'ml',selection:{side:0},label:'F1-0',market:'Moneyline'}]},
+  {legs:'bad'},null]));
+ const ctx=cardContext(store);
+ await vm.runInContext("loadCard({id:'card1'},[])",ctx);
+ const list=vm.runInContext('savedTickets()',ctx);
+ assert.equal(list.length,1);
+ assert.equal(list[0].legs[0].market,'Over 2.5 rounds');assert.equal(list[0].legs[0].d,null);assert.equal(list[0].d,null);
+});
