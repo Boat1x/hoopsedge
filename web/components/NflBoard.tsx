@@ -50,7 +50,7 @@ export default function NflBoard({ slate, view = "board", picks, gameId }: { sla
       <div className={styles.sync}><span>{slate.source === "demo" ? "Demo" : "ESPN schedule & results"}</span><small>Updated {new Date(freshAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</small>
         <button type="button" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh"}</button></div>
     </header>
-    <nav className={styles.tabs} aria-label="NFL workspace">{VIEWS.map(tab => <Link key={tab.id} href={href(slate.date, tab.id)} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>)}</nav>
+    <nav className={styles.tabs} aria-label="NFL workspace">{VIEWS.map(tab => <Link key={tab.id} href={href(slate.date, tab.id)} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>)}<Link href={`/advisor?sport=NFL&date=${slate.date}`}>Build with Slide</Link></nav>
     <div className={styles.weekbar}>
       <Link href={href(addDays(slate.weekStart, -7), view)} aria-label="Previous NFL week">←</Link>
       <div><strong>{phase}{actualWeek.length === 1 ? `Week ${actualWeek[0]} · ` : ""}{dateLabel(slate.weekStart)} – {dateLabel(slate.weekEnd)}</strong><small>{slate.games.length} {slate.games.length === 1 ? "game" : "games"}{currentWeek === slate.weekStart ? " · This week" : ""}</small></div>

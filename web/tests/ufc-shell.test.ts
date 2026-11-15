@@ -11,5 +11,5 @@ it('gives UFC the same functional navigation while preserving sport and market d
   ]);
   expect(root.querySelector('a[aria-label="Slide Picks home"]')?.getAttribute('href')).toBe('/');
   expect([...root.querySelectorAll('nav[aria-label="Sport"] a')].map(link => link.getAttribute('href')))
-    .toEqual(['/nba', '/nhl', '/nfl', '/ufc', '/markets']);
+    .toEqual(['/nba', '/nhl', '/nfl', '/ufc', '/advisor?sport=UFC', '/markets']);
 });

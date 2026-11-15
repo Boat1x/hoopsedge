@@ -129,7 +129,7 @@
 .skeletonScore { height: 7rem; background: var(--panel); border-radius: var(--r-sm); }
 .loadingText { color: var(--ink-2); font-size: .85rem; line-height: 1.6; }
 .boardTabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.boardTabs button { flex: 1; min-height: 48px; padding: .75rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.boardTabs button,.boardTabs a { flex: 1; min-height: 48px; padding: .75rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 650; white-space: nowrap; cursor: pointer; text-decoration:none; }
 .boardTabs button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--led); }
 .refreshRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--ink-2); font-size: .75rem; line-height: 1.5; }
 .refreshRow button { flex-shrink: 0; }

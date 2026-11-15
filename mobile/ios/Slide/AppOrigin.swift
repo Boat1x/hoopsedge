@@ -88,14 +88,14 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "/"
         case .picks: sport?.picksPath(preserving: currentURL) ?? "/?view=picks"
-        case .research: sport?.researchPath(preserving: currentURL) ?? "/?view=research"
+        case .research: currentURL.path == "/advisor" ? "/advisor" : (sport?.researchPath(preserving: currentURL) ?? "/?view=research")
         case .you: "/you"
         }
     }
     static func active(for url: URL) -> MainTab? {
         let view = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "view" })?.value
         if url.path == "/you" || url.path.hasPrefix("/you/") { return .you }
-        if ["/quant", "/picks", "/ask"].contains(url.path) { return .research }
+        if ["/quant", "/picks", "/ask", "/advisor"].contains(url.path) { return .research }
         if url.path == "/" || Sport.matching(url.path) != nil {
             if view == "picks" || (Sport.matching(url.path) == .ufc && view == "results") { return .picks }
             if view == "research" { return .research }
