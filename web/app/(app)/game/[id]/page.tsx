@@ -36,7 +36,7 @@ export default async function GamePage({ params, searchParams }: Route) {
   if (!date) notFound();
   const [slate, game, schedule, currentMarkets] = await Promise.all([getSlate(date).catch(() => null), getGame(date, id).catch(() => null), getSchedule(date), getGameMarketCaptures("NBA", context.serverNow)]);
   const scheduled = schedule.games.find(g => g.game_id === id);
-  const recordedMarkets = scheduled && schedule.status === "verified" ? nbaIndependentMarkets(scheduled, currentMarkets.captures, context.serverNow) : [];
+  const recordedMarkets = scheduled && schedule.status === "verified" ? nbaIndependentMarkets(scheduled, currentMarkets.captures, context.serverNow, schedule.games) : [];
   const currentPrices = <NbaCurrentMarkets markets={recordedMarkets} date={date} serverNow={context.serverNow} warnings={currentMarkets.warnings}/>;
   const identityMatches = scheduled ? nbaAnalysisMatchesSchedule(scheduled, game)
     : !(schedule.status === 'verified' && schedule.coverage === 'complete');

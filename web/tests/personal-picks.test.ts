@@ -36,6 +36,14 @@ describe('personal picks', () => {
     expect(personalParlayPrice(picks,rows,now+21*60000)).toBeNull();
     expect(personalParlayPrice([picks[0],picks[0]],rows,now)).toBeNull();
   });
+  it('ends quoted personal-parlay arithmetic at the earlier source cutoff',()=>{
+    const cutoff=new Date(now+60000).toISOString();
+    const rows=['a','b'].map(id=>({...game(id),quote:{book:'Example',home:100,away:100,quotedAt:new Date(now).toISOString(),cutoffAt:cutoff}}));
+    const picks=rows.map(row=>({gameId:row.id,side:'home' as const}));
+    expect(personalParlayPrice(picks,rows,now)).not.toBeNull();
+    expect(personalParlayPrice(picks,rows,now+60000)).toBeNull();
+    expect(canSelectGame(rows[0],now+60000)).toBe(true); // Personal choices remain independent of quote validity.
+  });
   it('rejects malformed/wrong-sport tickets and shares without invented prices', () => {
     const ticket={id:'ticket',createdAt:new Date(now).toISOString(),sport:'NFL' as const,legs:['a','b'].map(gameId=>({gameId,side:'home' as const,label:'Home',matchup:'Away at Home',startTime:new Date(now+3600000).toISOString()}))};
     expect(readPersonalTickets([ticket], 'NBA')).toEqual([]);

@@ -72,3 +72,15 @@ findings predate this change; no auth/RLS privileges were broadened.
 
 Deployment and live acceptance receipts are retained in
 `reports/research/current-data/` (generated evidence, not committed).
+
+## Live matching correction
+
+The first live capture retained 160 NBA, 153 NFL and 66 NHL paired market offers
+using six provider credits. NBA/NHL bookmaker starts were consistently ten
+minutes after the public schedule (for example Lakers at Phoenix: 21:10Z versus
+21:00Z). An exact timestamp join therefore withheld otherwise matched quotes.
+NBA/NHL now allow at most fifteen minutes on the same Eastern date with matching
+home/away identities and reject ambiguous provider/schedule matches. NFL remains
+an exact kickoff join. Derived eligibility always uses the earlier start; the
+original provider timestamp stays in source evidence. Personal-pick quote
+cutoffs survive client-side aging and cannot extend availability.

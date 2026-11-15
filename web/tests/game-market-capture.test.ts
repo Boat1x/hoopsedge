@@ -6,6 +6,7 @@ import type { QuoteEvent } from '@/lib/quant/capture';
 import type { ScheduleDay } from '@/lib/schedule';
 import { createDemoNhlSlate } from '@/lib/nhl/demo';
 import { nhlIndependentOdds, mergeNhlRecordedOdds } from '@/lib/markets/nhl';
+import { nbaIndependentWinnerQuote } from '@/lib/markets/nba';
 
 const now = Date.parse('2026-11-15T15:00:00Z'), receipt = '2026-11-15T14:59:59Z', quoted = '2026-11-15T14:59:30Z';
 function event(): QuoteEvent { return { id:'provider1', sport_key:'basketball_nba', commence_time:'2026-11-16T00:00:00Z', home_team:'Boston Celtics', away_team:'New York Knicks', bookmakers:[{key:'draftkings',title:'DraftKings',markets:[
@@ -116,5 +117,41 @@ describe('NHL independent capture reuse',()=>{
     expect(prices[0]).toMatchObject({home:225,away:-250,quotedAt:new Date(quoted).toISOString()});
     const old={...prices[0],quotedAt:'2026-11-15T14:00:00Z',home:200};
     expect(mergeNhlRecordedOdds([old],prices)).toEqual(prices);
+  });
+});
+
+describe('bounded provider tip-time offsets',()=>{
+  it('accepts the actual LAL at PHX ten-minute offset and preserves the earlier schedule cutoff',()=>{
+    const source=event();source.home_team='Phoenix Suns';source.away_team='Los Angeles Lakers';source.commence_time='2026-11-15T21:10:00Z';
+    source.bookmakers[0].markets=source.bookmakers[0].markets.slice(0,1);source.bookmakers[0].markets[0].outcomes[0].name=source.home_team;source.bookmakers[0].markets[0].outcomes[1].name=source.away_team;
+    const scheduled={...schedule,games:[{...schedule.games[0],game_id:'lal-phx',home_name:source.home_team,away_name:source.away_team,home_abbr:'PHX',away_abbr:'LAL',start_utc:'2026-11-15T21:00:00Z'}]};
+    const attached=attachNbaGameMarkets(nbaAdvisorEvents(null,[],[],scheduled,now),scheduled,[row(source)],now)[0];
+    expect(attached.selections).toHaveLength(2);expect(attached.startsAt).toBe('2026-11-15T21:00:00.000Z');
+    const identity={...game,home:source.home_team,away:source.away_team,startsAt:scheduled.games[0].start_utc};
+    const markets=gameMarketsForEvent(identity,[row(source)],now);expect(markets[0].providerStartsAt).toBe(new Date(source.commence_time).toISOString());
+    expect(gameMarketsForEvent(identity,[row(source)],Date.parse('2026-11-15T20:58:00Z'))[0].state).toBe('closed');
+    const duplicate={...scheduled,games:[...scheduled.games,{...scheduled.games[0],game_id:'duplicate',start_utc:'2026-11-15T21:05:00Z'}]};
+    expect(attachNbaGameMarkets(nbaAdvisorEvents(null,[],[],duplicate,now),duplicate,[row(source)],now).every(e=>!e.selections.length)).toBe(true);
+  });
+  it('never extends the cutoff when the provider start is earlier than the schedule',()=>{
+    const source=event();source.commence_time='2026-11-15T23:50:00Z';
+    const markets=gameMarketsForEvent(game,[row(source)],now);expect(markets[0].startsAt).toBe(source.commence_time.replace('Z','.000Z'));
+    const attached=attachNbaGameMarkets(nbaAdvisorEvents(null,[],[],schedule,now),schedule,[row(source)],now)[0];
+    expect(attached.startsAt).toBe('2026-11-15T23:50:00.000Z');
+    expect(nbaIndependentWinnerQuote(markets)?.cutoffAt).toBe('2026-11-15T23:48:00.000Z');
+    expect(advisorQuoteStatus(attached,attached.selections[0],attached.selections[0].quotes[0],Date.parse('2026-11-15T23:48:00Z'))).toBe('closed');
+  });
+  it('rejects offsets beyond fifteen minutes, different Eastern dates, and ambiguous nearby provider events',()=>{
+    const source=event();source.commence_time='2026-11-16T00:16:00Z';expect(gameMarketsForEvent(game,[row(source)],now)).toEqual([]);
+    source.commence_time='2026-11-16T05:05:00Z';expect(gameMarketsForEvent({...game,startsAt:'2026-11-16T04:55:00Z'},[row(source)],now)).toEqual([]);
+    source.commence_time='2026-11-16T00:10:00Z';source.id='ambiguous-event';
+    expect(gameMarketsForEvent(game,[row(),{...row(source),id:'b'.repeat(64)}],now)).toEqual([]);
+  });
+  it('allows NHL ten-minute offsets while NFL remains exact',()=>{
+    for(const sport of ['NHL','NFL'] as const){
+      const source=event();source.sport_key=sport==='NHL'?'icehockey_nhl':'americanfootball_nfl';source.commence_time='2026-11-16T00:10:00Z';
+      const captured={...row(),report:buildGameMarketCapture(sport,[source],receipt,receipt,now)};
+      expect(gameMarketsForEvent({...game,sport},[captured],now)).toHaveLength(sport==='NHL'?3:0);
+    }
   });
 });

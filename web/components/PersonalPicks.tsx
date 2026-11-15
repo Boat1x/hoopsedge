@@ -232,7 +232,7 @@ function PicksWorkspace({ sport, viewerId, games, scope, serverNow, showGames }:
             return <button className={styles.team} key={side} disabled={!ready || !open} aria-pressed={selected.some(pick => pick.gameId === game.id && pick.side === side)} onClick={() => choose(game, side)} aria-label={`Pick ${game[side].name} to win`}>
               <span className={styles.abbr}>{game[side].abbr}</span><span className={styles.teamName}>{game[side].name}</span>
               {(game.status === 'live' || game.status === 'final') && typeof score === 'number' ? <strong>{score}</strong> : chance !== null && open ? <small>{Math.round(chance * 100)}% model estimate</small> : <small>{open ? 'Tap to pick' : 'Selections closed'}</small>}
-              {game.quote && Number.isFinite(game.quote[side]) && Math.abs(game.quote[side]) >= 100 && <small>{game.quote.book} {game.quote[side] > 0 ? '+' : ''}{game.quote[side]} · {Date.parse(game.quote.quotedAt) <= now && now - Date.parse(game.quote.quotedAt) <= 20 * 60_000 && open ? 'recorded price' : 'older snapshot'}</small>}
+              {game.quote && Number.isFinite(game.quote[side]) && Math.abs(game.quote[side]) >= 100 && <small>{game.quote.book} {game.quote[side] > 0 ? '+' : ''}{game.quote[side]} · {Date.parse(game.quote.quotedAt) <= now && now - Date.parse(game.quote.quotedAt) < 20 * 60_000 && open && (game.quote.cutoffAt == null || now < Date.parse(game.quote.cutoffAt)) ? 'recorded price' : 'older snapshot'}</small>}
               {selected.some(pick => pick.gameId === game.id && pick.side === side) && <span className={styles.chosen}>✓ Your pick</span>}
             </button>;
           })}</div>

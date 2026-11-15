@@ -21,6 +21,6 @@ export async function attachNhlRecordedOdds(slate: NhlSlate): Promise<NhlSlate> 
   if (slate.source === "demo") return slate;
   const now = Date.now();
   const [{ capture, failed }, current] = await Promise.all([readCapture(), getGameMarketCaptures("NHL", now)]);
-  const games = slate.games.map(row => ({ ...row, odds: mergeNhlRecordedOdds(nhlRecordedOdds(capture, row.game, now), nhlIndependentOdds(row.game, current.captures, now)) }));
+  const games = slate.games.map(row => ({ ...row, odds: mergeNhlRecordedOdds(nhlRecordedOdds(capture, row.game, now), nhlIndependentOdds(row.game, current.captures, now, slate.games.map(item => item.game))) }));
   return { ...slate, games, warnings: [...slate.warnings, ...current.warnings], oddsStatus: games.some(row => row.odds.length) ? "available" : failed || current.warnings.length ? "unavailable" : "empty" };
 }
