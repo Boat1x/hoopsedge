@@ -161,7 +161,7 @@ function PicksWorkspace({ sport, viewerId, games, scope, serverNow, showGames }:
   }
   const visible = games.filter(game => `${game.home.name} ${game.away.name} ${game.home.abbr} ${game.away.abbr}`.toLowerCase().includes(query.toLowerCase()));
   return <section className={styles.workspace} aria-label={`${sport} personal picks`}>
-    <div className={styles.slip} id="my-picks">
+    <div className={styles.slip} id="my-picks" data-empty={active.length === 0}>
       <div><span className={styles.kicker}>YOUR READ. YOUR TICKET.</span><h2>Your picks <span>{active.length}</span></h2><p>Choose winners. Build your own parlays.</p></div>
       <div className={styles.controls}>
         <label>Legs<select value={size} onChange={event => { setSize(Number(event.target.value)); setBuilt(false); }}>{[2,3,4,5,6,7,8].map(n => <option key={n} value={n}>{n} legs</option>)}</select></label>

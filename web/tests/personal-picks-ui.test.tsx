@@ -19,7 +19,7 @@ describe('personal ticket account sync',()=>{
     render(<PersonalPicks {...props}/>);
     await waitFor(()=>expect(screen.getByText('2-leg NBA parlay')).toBeTruthy());
     expect(screen.getByText(/Account tickets follow you/)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem(key)??'[]')).toEqual([ticket]);
+    await waitFor(()=>expect(JSON.parse(localStorage.getItem(key)??'[]')).toEqual([ticket]));
   });
   it('does not resurrect an account ticket deleted on another device',async()=>{
     localStorage.setItem(key,JSON.stringify([ticket]));localStorage.setItem(`${key}:synced`,JSON.stringify([ticket.id]));
