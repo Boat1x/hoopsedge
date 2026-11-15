@@ -6,9 +6,9 @@ My picks uses the shared personal-picks builder: choose winners, generate combin
 
 ## Data and reliability
 
-`web/lib/nfl/data.ts` loads ESPN's NFL calendar-year scoreboard with a 12-second request timeout and a two-minute persistent cache. November needs one request; January/February reads both calendar years. The transport strips unrelated bookmaker data before caching. No ESPN odds are used.
+`web/lib/nfl/data.ts` loads ESPN's NFL calendar-year scoreboard with a two-minute persistent cache. November needs one request; January/February reads both calendar years in parallel. The free transport allows at most two six-second attempts with a 250ms delay for a transient network/timeout or HTTP 500/502/503/504 failure. HTTP refusals, explicit provider backoff, and invalid JSON/schema are not retried. The transport strips unrelated bookmaker data before caching. No ESPN odds are used.
 
-Every source retains its original receipt time; expired receipts are unavailable, never relabeled as fresh. Failures render a recoverable unavailable state rather than “no games.” Incomplete events are excluded and reported. The page refreshes the server payload every minute while visible and when returning to the app, preserving picks and open details. Scores can lag the two-minute feed cache. After ten minutes without fresh schedule evidence, the client hides scoring estimates. The NFL layout and data path are independent of NBA publishing.
+Every source retains its original receipt time. After ten minutes, a stale cache receipt triggers an awaited fresh read, shared with any in-flight background revalidation. This prevents the first visit after an idle period from failing simply because Next returned its old cache entry. Failed recovery renders a recoverable unavailable state rather than “no games”; expired rows are never relabeled as fresh. Incomplete events are excluded and reported. The page refreshes the server payload every minute while visible and when returning to the app, preserving picks and open details. Scores can lag the two-minute feed cache. After ten minutes without fresh schedule evidence, the client hides scoring estimates. The NFL layout and data path are independent of NBA publishing.
 
 ## Sportsbook captures
 
