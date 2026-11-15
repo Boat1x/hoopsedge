@@ -12,7 +12,7 @@ export function SlateDateProvider({ serverNow, children }: { serverNow: number; 
   const anchor = useRef({ server: serverNow, client: Date.now() });
   useEffect(() => { anchor.current = { server: serverNow, client: Date.now() }; setNow(serverNow); }, [serverNow]);
   useEffect(() => {
-    if (!["/", "/ask", "/picks"].includes(pathname) && !pathname.startsWith("/game/")) return;
+    if (!["/nba", "/ask", "/picks"].includes(pathname) && !pathname.startsWith("/game/")) return;
     const check = () => {
       if (document.visibilityState === "hidden") return;
       setNow(anchor.current.server + Date.now() - anchor.current.client);
@@ -31,7 +31,7 @@ export function SlateDateProvider({ serverNow, children }: { serverNow: number; 
 }
 export function DateNavigation({ date, today }: { date: string; today: string }) {
   const pathname = usePathname(), params = useSearchParams(), router = useRouter();
-  const path = pathname.startsWith("/game/") ? "/" : pathname;
+  const path = pathname.startsWith("/game/") ? "/nba" : pathname;
   const link = (d?: string) => {
     const q = new URLSearchParams(params.toString()); q.delete("d"); q.delete("add");
     if (d) q.set("d", d);
@@ -47,5 +47,5 @@ export function DateNavigation({ date, today }: { date: string; today: string })
 }
 export function DatedLink({ href, children, ...props }: React.ComponentProps<typeof Link>) {
   const date = useSlateDate();
-  return <Link {...props} href={typeof href === "string" && ["/", "/ask", "/picks"].includes(href.split('?')[0]) && date?.explicit ? dateLink(href, date.date) : href}>{children}</Link>;
+  return <Link {...props} href={typeof href === "string" && ["/nba", "/ask", "/picks"].includes(href.split('?')[0]) && date?.explicit ? dateLink(href, date.date) : href}>{children}</Link>;
 }

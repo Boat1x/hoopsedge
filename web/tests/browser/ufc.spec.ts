@@ -32,7 +32,7 @@ for(const viewport of [{width:1440,height:1000},{width:390,height:844}])for(cons
  });
 }
 test('sport links preserve NBA and NHL entry points',async({page})=>{
- await page.goto('/');await page.getByRole('navigation',{name:'Sport',exact:true}).getByRole('link',{name:/^UFC(?: MMA)?$/}).click();
+ await page.goto('/nba');await page.getByRole('navigation',{name:'Sport',exact:true}).getByRole('link',{name:/^UFC(?: MMA)?$/}).click();
  await expect(page).toHaveURL(/\/ufc/);await page.getByRole('navigation',{name:'Sport',exact:true}).getByRole('link',{name:/^NHL(?: Hockey)?$/}).click();
  await expect(page).toHaveURL(/\/nhl/);await expect(page.getByRole('navigation',{name:'Sport',exact:true}).getByRole('link',{name:/^UFC(?: MMA)?$/})).toBeVisible();
 });

@@ -1,6 +1,6 @@
 # Slide Picks
 
-**One platform: NBA · NHL · NFL · UFC.** The web app serves the NBA board at `/`, NHL at `/nhl`,
+**One platform: NBA · NHL · NFL · UFC.** Home at `/` lets you choose a sport. The NBA board is at `/nba`, NHL at `/nhl`,
 NFL at `/nfl`, and the full UFC fight-card builder, research, parlays and prediction record at `/ufc`.
 All use Slide sign-in and sport navigation. See [the integration and data-import guide](docs/UFC-INTEGRATION.md).
 Alan's original repository and Git history, including its native iOS source, are preserved in

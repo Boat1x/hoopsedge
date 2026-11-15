@@ -22,7 +22,7 @@ for (const width of [1440, 768, 390, 320]) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/');
+    await page.goto('/nba');
     await expect(page.getByRole('heading', { level: 1, name: 'Your game night.' })).toBeVisible();
     await page.getByText('Data & model status', { exact: true }).click();
     await expect(page.getByText('Estimates are research, not guaranteed outcomes.', { exact: false })).toBeVisible();

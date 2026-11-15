@@ -33,7 +33,7 @@ export default async function GamePage({ params, searchParams }: Route) {
   const scheduled = schedule.games.find(g => g.game_id === id);
   if (!game || !slate) {
     if (!scheduled) notFound();
-    return <><DateNavigation {...context}/><Link href={`/?d=${date}`}>← Back to games</Link><header className={styles.intro}><h1>{scheduled.away_abbr} at {scheduled.home_abbr}</h1><p>{tipTime(scheduled.start_utc)} ET · {scheduled.status}</p></header><NbaSourceStats game={scheduled}/><p className={styles.notice}>Model projections are updating. Reported statistics above remain available.</p><Link href={`/?view=picks&d=${date}`}>Choose your picks & build parlays →</Link></>;
+    return <><DateNavigation {...context}/><Link href={`/nba?d=${date}`}>← Back to games</Link><header className={styles.intro}><h1>{scheduled.away_abbr} at {scheduled.home_abbr}</h1><p>{tipTime(scheduled.start_utc)} ET · {scheduled.status}</p></header><NbaSourceStats game={scheduled}/><p className={styles.notice}>Model projections are updating. Reported statistics above remain available.</p><Link href={`/nba?view=picks&d=${date}`}>Choose your picks & build parlays →</Link></>;
   }
   const [projections, picks] = await Promise.all([getProjections(date, id), getPicksForGames(date, [id])]);
   const addId = Number(sp.add);
@@ -41,7 +41,7 @@ export default async function GamePage({ params, searchParams }: Route) {
   const notes = (slate.injury_notes ?? []).filter(n => n.game_id === id);
   const out = notes.filter(n => n.action === "excluded").length;
   return <div className="game-page">
-    <DateNavigation {...context}/><Link href={`/?d=${date}`} className="back">Board — {date}</Link>
+    <DateNavigation {...context}/><Link href={`/nba?d=${date}`} className="back">Board — {date}</Link>
     <header className={styles.intro}>
       <span className={styles.eyebrow}>NBA · Game analysis</span>
       <h1>{game.away_abbr} at {game.home_abbr}</h1>

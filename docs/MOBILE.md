@@ -7,7 +7,8 @@ and each sport’s pick builder share one persistent website session.
 
 The app includes:
 
-- Native sport navigation and a sport-specific My Picks button.
+- Native Home, My picks, Research, and You navigation. Home lets you choose NBA,
+  NHL, NFL or UFC; the bottom bar never uses sports as its destinations.
 - Back navigation, swipe-back, pull to refresh, account access, and native sharing.
 - Loading progress, connection status, and a retry screen after failed navigation.
 - Persistent sign-in and local saved picks through WebKit’s default data store.
@@ -58,24 +59,73 @@ SIMCTL_CHILD_SLIDE_ORIGIN=http://127.0.0.1:3075 \
 The override exists only in Debug builds and accepts loopback origins only.
 Release ignores the variable and uses `https://hoopsedge.vercel.app`. Local demo
 fixtures are not proof of live data or a successful authenticated account flow.
-For a dated NBA fixture, also set `SLIDE_PATH=/?d=2026-11-02`. That Debug-only
-path must stay on the configured origin; Release always starts at the NBA board.
+For a dated NBA fixture, also set `SLIDE_PATH=/nba?d=2026-11-02`. That Debug-only
+path must stay on the configured origin; Release always starts at the all-sports
+Home page `/`.
+
+## Navigation routes
+
+Home always returns to `/` and clears the selected sport. Choosing a sport card
+sets the context from the web URL: NBA `/nba`, NHL `/nhl`, NFL `/nfl`, UFC `/ufc`.
+My picks and Research opened from Home show the sport chooser at `/?view=picks`
+and `/?view=research`. Within a sport, they open that sport’s corresponding mode
+and preserve its selected `d` or `date` query. UFC picks use `/ufc?view=results`
+and UFC research uses `/quant?sport=UFC`. You opens `/you`. Account, authentication
+and other global pages clear sport context, so My picks and Research return to
+the sport chooser from those pages. `/quant` matches the existing web research
+page's NBA/NHL/UFC support and NBA fallback for missing or unsupported queries.
+
+The native bar derives its active state from the current URL, including WebKit
+history changes made by the website. Home is highlighted on Home and ordinary
+sport/game boards. Existing NBA `/picks`, `/ask`, and `/bets` pages retain NBA
+context; the model picks and ask pages highlight Research. There is no implicit
+NBA fallback for Home and no redundant top My picks button.
 
 ## Verification recorded November 15, 2026
 
 - Xcode 26.6 compiled both Debug and Release simulator configurations successfully.
 - Three XCTest cases passed: first-party origin restrictions, debug override
-  restrictions, and correct sport/parlay routing.
+  restrictions, and Home navigation plus sport-specific picks/research routing.
+  Routing assertions also cover clearing context on global pages, legacy NBA
+  routes, date preservation, and the Quant page's supported-sport fallback.
 - The simulator target was iPhone 17 Pro running iOS 26.5.
-- Production sign-in, local NBA/NHL/NFL pages, sport navigation, the native share
-  sheet, and dated NBA My Picks navigation were visually checked.
+- The updated native Home showed four sport cards with Home, My picks, Research
+  and You in the bottom bar. Tapping My picks and Research from Home displayed
+  their four-sport choosers. Starting the Debug app at `/nfl?date=2026-11-15`,
+  then tapping native My picks and Research, displayed the corresponding NFL
+  modes and retained the selected week. Home followed by My picks returned to
+  the global chooser rather than retaining NFL or assuming NBA.
+- A native presentation-bridge hydration warning was reproduced in Chromium:
+  the old bridge added an unexpected `data-native` attribute to the server's
+  root HTML element. Removing that unnecessary assignment fixed the mismatch.
+  The exact updated bridge was injected on Home, NFL picks, NFL research and
+  the Home picks chooser: zero console warnings, errors or uncaught page errors.
+  The updated simulator Home also showed no issue badge after relaunch.
+- Production sign-in, local NBA/NHL/NFL pages, the native share sheet, and dated
+  NBA My Picks navigation were visually checked before the Home navigation update.
 - An unavailable loopback endpoint produced the native retry screen. Restoring
   the local connection and tapping Try again loaded the real local web app.
   The temporary test relay was then stopped.
 
-Screenshots are in `mobile/ios/evidence/`. The sports screenshots contain labeled
-local demo data. Physical-device sign-in, distribution signing, and TestFlight
-were not completed by this implementation.
+The current Home screenshot is `mobile/ios/evidence/home-navigation.jpg`, captured
+after the hydration fix using the labeled local demo. Its small Next development
+indicator is normal development chrome, not an error. Earlier sport screenshots
+predate the Home navigation update. The simulator's accessibility bridge did not
+expose WebKit sport-card links, and coordinate clicks failed in the computer-use
+tool. Native tabs were tested directly; the NFL entry used the Debug route, while
+separate web acceptance covers the sport-card links. Physical-device sign-in,
+distribution signing and TestFlight were not completed by this implementation.
+
+Final build/test artifacts on the development Mac are under
+`~/Library/Developer/XcodeBuildMCP/workspaces/Slide-279d0346bea4/`:
+
+- Release build: `logs/build_sim_2026-11-15T16-44-51-777Z_pid62867_832b3317.log`.
+- Three passing tests, zero failed/skipped:
+  `logs/test_sim_2026-11-15T16-45-32-978Z_pid62867_431081a7.log`.
+- XCTest results:
+  `result-bundles/test_sim_2026-11-15T16-45-32-979Z_pid62867_68fe8812.xcresult`.
+
+Both final runs reported zero warnings or errors. No signing setting was changed.
 
 ## Distribution handoff
 

@@ -40,7 +40,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const context = await getDateContext();
   const slate = await getSlate(context.date);
-  if (!slate) return <><DateNavigation {...context}/><div className="empty"><strong>Analysis not published yet — {context.date}</strong><p>Current odds unavailable. <Link href={`/?d=${context.date}`}>View this day’s schedule</Link></p></div></>;
+  if (!slate) return <><DateNavigation {...context}/><div className="empty"><strong>Analysis not published yet — {context.date}</strong><p>Current odds unavailable. <Link href={`/nba?d=${context.date}`}>View this day’s schedule</Link></p></div></>;
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
   const SHOWN = 150;

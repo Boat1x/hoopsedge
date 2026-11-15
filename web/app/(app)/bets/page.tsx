@@ -122,7 +122,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
           <div className="empty">
             <strong>No bets logged yet</strong>
             <p>
-              Open a game on the <Link href="/">board</Link>, build a slip, enter the price your book gave you and log
+              Open a game on the <Link href="/nba">board</Link>, build a slip, enter the price your book gave you and log
               it. Your group sees it here.
             </p>
           </div>

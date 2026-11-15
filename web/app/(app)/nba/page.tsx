@@ -52,10 +52,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       <p>{research ? 'Team stats, player projections and the reasoning behind the numbers.' : 'See the matchups. Choose your winners. Build your ticket.'}</p>
     </header>
     <DateNavigation {...context}/>
-    <nav className="workspace-tabs" aria-label="NBA workspace"><Link href={link('/')} aria-current={!view ? 'page' : undefined}>Games</Link><Link href={link('/?view=picks')} aria-current={view === 'picks' ? 'page' : undefined}>My parlays</Link><Link href={link('/?view=research')} aria-current={research ? 'page' : undefined}>Stats & research</Link></nav>
+    <nav className="workspace-tabs" aria-label="NBA workspace"><Link href={link('/nba')} aria-current={!view ? 'page' : undefined}>Games</Link><Link href={link('/nba?view=picks')} aria-current={view === 'picks' ? 'page' : undefined}>My parlays</Link><Link href={link('/nba?view=research')} aria-current={research ? 'page' : undefined}>Stats & research</Link><Link href="/bets">Results</Link></nav>
     {schedule.status !== 'verified' && <p className={styles.notice}>{scheduleMessage(schedule)}. Refresh to try again; recorded analysis remains available below.</p>}
     {slateResult.failed && <p role="status" className={styles.notice}>Model analysis is temporarily unavailable. You can still view the schedule and choose your own picks.</p>}
-    {!rows.length && <section className="board-empty"><h2>{schedule.status === 'verified' && schedule.coverage === 'complete' ? 'No games on this date' : 'The schedule is still loading'}</h2><p>Try another date or check back shortly.</p>{next && <Link href={`/?d=${next}`}>Next game day — {next}</Link>}</section>}
+    {!rows.length && <section className="board-empty"><h2>{schedule.status === 'verified' && schedule.coverage === 'complete' ? 'No games on this date' : 'The schedule is still loading'}</h2><p>Try another date or check back shortly.</p>{next && <Link href={`/nba?d=${next}`}>Next game day — {next}</Link>}</section>}
     {research ? <>
       <div className="research-shortcuts"><Link href={link('/picks')}>Model research</Link><Link href={link('/ask')}>Ask Slide</Link><Link href="/quant?sport=NBA">Quant desk</Link></div>
       <section className={styles.games} aria-label={`NBA games — ${date}`}>
@@ -67,7 +67,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     <details className="source-details"><summary>Data & model status</summary>
       <p>{schedule.live ? 'Current schedule and reported season statistics' : scheduleMessage(schedule)} · {schedule.source ?? 'Source unavailable'} · {schedule.received_at ? `Checked ${new Date(schedule.received_at).toLocaleTimeString('en-US', {timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})} ET` : 'Awaiting refresh'}</p>
       {slate ? <p>Analysis published {slate.run_at}. Model {slate.model_version}. Estimates are research, not guaranteed outcomes.</p> : <p>New model analysis has not been published for this date. Personal picks do not require a model recommendation.</p>}
-      {latestResult && latestResult.slate_date !== date && <Link href={`/?view=research&d=${latestResult.slate_date}`}>View previous analysis — {latestResult.slate_date}</Link>}
+      {latestResult && latestResult.slate_date !== date && <Link href={`/nba?view=research&d=${latestResult.slate_date}`}>View previous analysis — {latestResult.slate_date}</Link>}
       <p>Player markets and the detailed NBA ticket builder are available inside each game when published. Confirm all ticket prices at your sportsbook.</p>
     </details>
   </>;
