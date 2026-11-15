@@ -24,13 +24,13 @@ let shell=branding(await readFile(path.join(source,'app/shell.html'),'utf8'));
 shell=shell.replace(/<link rel="icon"[^>]+>/,'<link rel="icon" href="/icon.svg">').replace(/<link href="https:\/\/fonts.googleapis.com[^>]+>/,'<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">');
 shell=shell.replace(/<style>([\s\S]*?)<\/style>/,(_,css)=>'<style>'+colors(css.replace(/:root\{[^}]+\}/,''))+'</style>');
 shell=shell.replace(/((?:href|src)=")((?:lab|social|beta)\.css|[a-z-]+\.js)/g,'$1/ufc-assets/$2');
-shell=shell.replace('</head>','<link rel="stylesheet" href="/ufc-assets/slide.css"></head>').replace('<body>','<body><!--SLIDE_BOOTSTRAP--><!--SLIDE_DEMO--><!--SLIDE_HEADER--><div class="slide-sports-wrap"><!--SLIDE_SPORTS--></div>');
+shell=shell.replace('</head>','<meta name="theme-color" content="#122238"><link rel="stylesheet" href="/ufc-assets/slide.css"></head>').replace('<body>','<body><!--SLIDE_BOOTSTRAP--><!--SLIDE_DEMO--><!--SLIDE_HEADER--><div class="slide-sports-wrap"><!--SLIDE_SPORTS--></div>');
 shell=shell.replace(/<div class="logo wordmark"[\s\S]*?<\/div>/,'');
 shell=shell.replace('<header>','<header class="ufc-toolbar">').replace('<main class="wrap">','<main class="wrap" id="slide-ufc-main">');
 shell=shell.replace('Build your fight night.','Your fight night.').replace('Pick winners. Add a method or round. Build your parlays.','Research the card, make your calls, and keep your picks together.');
 shell=shell.replace('<span>Slide Picks · Know the number before you pick.</span>','<span>Slide Picks · NBA · NHL · UFC</span>');
 shell=replaceRequired(shell,'<script src="/ufc-assets/fighter-ai.js','<script src="/ufc-assets/model-core.js"></script><script src="/ufc-assets/fighter-ai.js');
-shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script><script src="/ufc-assets/pick-review.js?v=1"></script></body>');
+shell=shell.replace('</body>','<script src="/ufc-assets/platform.js"></script><script src="/ufc-assets/pick-review.js?v=1"></script><link rel="stylesheet" href="/ufc-assets/add-leg.css"><script src="/ufc-assets/add-leg.js"></script></body>');
 await writeFile(path.join(web,'lib/ufc/shell.html'),shell);
 for(const name of await readdir(path.join(source,'public'))){
  if(!/\.(js|css|json|png)$/.test(name))continue;
@@ -77,6 +77,7 @@ function slideSetRevision(id,revision){betaRevisions.set(id,revision);try{localS
   s=s.replace('Supplemental method + round markets use dated BetUS snapshots when the live feed lacks them. Each price shows its source.', 'Missing markets stay unavailable. Each available price shows its source and must be rechecked at the sportsbook.');
   s=replaceRequired(s,'id:String(c.id),segment:segment(c),','id:String(c.id),startTime:c.startDate||c.date||e.date,completed:c.status?.type?.completed===true,segment:segment(c),');
   s=replaceRequired(s,'liveQuotes=quotes;let priced=0;',"quotes.forEach((q,i)=>{const f=e.fights[i],at=Date.parse(f.startTime||e.date);if(!window.SLIDE_UFC.demo&&(f.completed||!Number.isFinite(at)||Date.now()>=at))quotes[i]=null;});liveQuotes=quotes;let priced=0;");
+  s=replaceRequired(s,"const pick=picks[l.fight];if(!pick)return {...l,d:null};","const pick=l.selection||picks[l.fight];if(!pick)return {...l,d:null};");
   // Never present the upstream October snapshot as current prices when the live feed fails.
   s=replaceRequired(s,"$('price-source').textContent=liveMode?'Last loaded prices':'Oct 27 snapshot';","$('price-source').textContent='Prices unavailable';liveQuotes=[];bookLines=roster.map(()=>[null,null,null,null,null]);roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));liveMode=true;render();");
   s=s.replace("async function getJSON(url){", "async function getJSON(url){if(/^https:\\/\\//.test(url))url=(window.SLIDE_UFC.demo?'/api/ufc/demo-feed':'/api/ufc/v1/source')+'?url='+encodeURIComponent(url);");

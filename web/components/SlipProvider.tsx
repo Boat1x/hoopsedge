@@ -48,6 +48,8 @@ interface SlipState extends SlipSettings {
   startNew: () => void;
   open: boolean;
   setOpen: (o: boolean) => void;
+  legPickerOpen: boolean;
+  setLegPickerOpen: (o: boolean) => void;
   mode: TicketMode;
   setMode: (mode: TicketMode) => void;
   /** add a leg, or take it off when the same one is tapped again; another line or side of the same thing replaces it */
@@ -118,6 +120,7 @@ export function SlipProvider({ settings: initial, children }: { settings: SlipSe
   }, [initial, selected]);
   const [legs, setLegs] = useState<SlipLeg[]>([]);
   const [open, setOpen] = useState(false);
+  const [legPickerOpen, setLegPickerOpen] = useState(false);
   const [mode, setMode] = useState<TicketMode>("explore");
   // Simulations, prices and errors belong to the run they were loaded for. When a newer run
   // appears (a server action re-renders the layout with a new prices_at), everything loaded
@@ -313,6 +316,7 @@ export function SlipProvider({ settings: initial, children }: { settings: SlipSe
       legs,
       open,
       setOpen,
+      legPickerOpen, setLegPickerOpen,
       mode, setMode,
       toggle,
       addQuote,
@@ -333,7 +337,7 @@ export function SlipProvider({ settings: initial, children }: { settings: SlipSe
       started,
       now,
     }),
-    [settings, slipDate, retained, selected, blockedDate, legs, open, mode, toggle, addQuote, update, packs, picks, errors, started, now],
+    [settings, slipDate, retained, selected, blockedDate, legs, open, legPickerOpen, mode, toggle, addQuote, update, packs, picks, errors, started, now],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

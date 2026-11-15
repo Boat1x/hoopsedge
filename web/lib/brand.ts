@@ -12,5 +12,5 @@ export const BRAND = {
   tagline: "Know the number before you pick.",
   assistant: "Ask Slide",
   /** brand colors used outside CSS (manifest, theme-color, generated images) */
-  colors: { night: "#0b0d12", paper: "#f5f6f8", blue: "#4c8dff" },
+  colors: { night: "#122238", paper: "#dce7f4", blue: "#4c8dff" },
 } as const;
