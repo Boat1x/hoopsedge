@@ -1,0 +1,22 @@
+.actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-block: 16px; }
+.actions > a, .actions > button { display: inline-flex; align-items: center; min-height: 44px; }
+.picker { display: grid; gap: 12px; }
+.pickerHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pickerHeader h3 { margin: 0; font-size: 1rem; }
+.pickerHeader button { min-height: 44px; }
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.filters label { display: grid; gap: 6px; font-size: .85rem; min-width: 0; }
+.filters label:first-child { grid-column: 1 / -1; }
+.filters input, .filters select { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.choices { display: grid; gap: 8px; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+.choice { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: inherit; text-align: left; }
+.choice small { display: block; color: var(--ink-2); margin-top: 5px; font-weight: 400; }
+.choice:disabled { opacity: .65; }
+.selectionEdit { width: 100%; grid-column: 1 / -1; }
+.selectionEdit summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink-2); font-size: .85rem; }
+.selectionEdit button, .selectionEdit input { min-height: 44px; }
+.quoteSummary { grid-column: 1 / -1; display: block; flex-basis: 100%; color: var(--ink-2); font-size: .8rem; }
+.removeAction { min-height: 44px; min-width: 44px; padding: 8px 4px; }
+.empty { padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
+.empty p { max-width: 65ch; color: var(--ink-2); line-height: 1.6; }
+@media (max-width: 400px) { .filters { grid-template-columns: 1fr; } }

@@ -1,7 +1,7 @@
-.sports { display: grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap: 6px; margin: 0 0 24px; max-width:680px; }
-.sports a { display: inline-flex; justify-content:center; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: .04em; min-height:44px; }
+.sports { display: grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap: 4px; padding:4px; margin: 0 0 24px; max-width:680px; background:var(--sunk); border:1px solid var(--line);border-radius:12px; }
+.sports a { display: inline-flex; justify-content:center; align-items: center; gap: 7px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 12px; font-weight: 700; letter-spacing: .025em; min-height:44px;min-width:0; }
 .sports a span { font-weight: 400; letter-spacing: 0; }
 .sports a:hover { color: var(--ink); border-color: var(--ink); }
-.sports a[aria-current="page"] { color: var(--page); background: var(--ink); border-color: var(--ink); }
+.sports a[aria-current="page"] { color: var(--ink); background: var(--raised); border-color: var(--line-strong); }
 .sports a:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 @media (max-width: 540px) { .sports a { padding: 11px 8px; } .sports a span{display:none} }

@@ -120,10 +120,12 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     try {
       const response = await fetch("/api/nhl/slate", { cache: "no-store", signal: controller.signal });
       const data = await response.json();
+      if (request.current !== controller || controller.signal.aborted) return;
       if (!response.ok || data.sport !== "NHL" || !Array.isArray(data.games)) throw new Error(data.error || "NHL analysis could not be refreshed. Try again shortly.");
       if (data.status === "unavailable" && data.games.length === 0) throw new Error("The NHL feed could not be refreshed. Showing the last verified schedule; try again shortly.");
       setSlate(data);
     } catch (error) {
+      if (request.current !== controller) return;
       if (!controller.signal.aborted) setRefreshError(error instanceof Error ? error.message : "NHL analysis is temporarily unavailable.");
       else if (request.current === controller) setRefreshError("Analysis is taking longer than expected. Your game list and selections are still available; refresh to retry.");
     } finally {
@@ -145,6 +147,12 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
   }
   const [selectedId, setSelectedId] = useState<string | null>(initialGame ?? null);
   useEffect(() => { setSelectedId(initialGame ?? null); }, [initialGame]);
+  function openGame(id: string | null) {
+    setSelectedId(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("game", id); else url.searchParams.delete("game");
+    window.history.replaceState(null, "", url);
+  }
   const [now, setNow] = useState(() => Date.parse(slate.generatedAt));
   useEffect(() => {
     const serverTime = Date.parse(slate.generatedAt);
@@ -155,36 +163,34 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     return () => window.clearInterval(timer);
   }, [slate.generatedAt, slate.source]);
   const selected = slate.games.find(row => row.game.id === selectedId);
-  const active = selected?.projection && isPregame(selected.game, now) ? selected : null;
   const readyCount = slate.games.filter(row => row.projection && isPregame(row.game, now)).length;
   const demo = slate.source === "demo";
   const visibleGames = slate.games.filter(({ game }) => (view !== "results" || ["LIVE", "CRIT", "OFF", "FINAL"].includes(game.state))
     && `${game.away.abbrev} ${game.away.name} ${game.home.abbrev} ${game.home.name}`.toLowerCase().includes(search.trim().toLowerCase()));
   const pickGames: PersonalPickGame[] = slate.games.map(({ game, projection, odds }) => ({
     id: game.id, startTime: game.startTimeUTC,
-    status: ["FUT", "PRE"].includes(game.state) ? "scheduled" : ["LIVE", "CRIT"].includes(game.state) ? "live"
-      : ["OFF", "FINAL"].includes(game.state) ? "final" : game.state === "PPD" ? "postponed" : "unknown",
+    status: ["FUT", "PRE", "SCHEDULED"].includes(game.state.toUpperCase()) ? "scheduled" : ["LIVE", "CRIT"].includes(game.state.toUpperCase()) ? "live"
+      : ["OFF", "FINAL"].includes(game.state.toUpperCase()) ? "final" : game.state.toUpperCase() === "PPD" ? "postponed" : "unknown",
     home: { ...game.home, abbr: game.home.abbrev }, away: { ...game.away, abbr: game.away.abbrev },
     homeScore: game.score?.home, awayScore: game.score?.away,
     homeProbability: projection && isPregame(game, now) ? projection.moneyline.homeWin : undefined,
     quote: odds?.[0] ? { book: odds[0].book, home: odds[0].home, away: odds[0].away, quotedAt: odds[0].quotedAt } : null,
     summary: projection ? "Research model estimate · Starting goalies unconfirmed" : undefined,
-    detailHref: projection && isPregame(game, now) ? `/nhl?game=${encodeURIComponent(game.id)}` : undefined,
+    detailHref: `/nhl?game=${encodeURIComponent(game.id)}`,
   }));
 
   return <div className={styles.board}>
     <header className={styles.intro}>
       <div className={styles.heading}>
-        <div><span className={styles.eyebrow}>Hockey · {slateDate(slate.date)}</span><h1>NHL analysis</h1></div>
-        <span className={`${styles.badge} ${styles.baseline}`}>Research model</span>
+        <div><span className={styles.eyebrow}>Hockey · {slateDate(slate.date)}</span><h1>NHL</h1></div>
       </div>
-      <p className={styles.lead}>Today’s games, your picks, and player stats — all in one place.</p>
+      <p className={styles.lead}>Games, scores, and your picks.</p>
       <div className={styles.sourceRow}>
         <span>{slate.status === "unavailable" ? "Schedule or model inputs unavailable" : `${slate.games.length} ${slate.games.length === 1 ? "game" : "games"} · ${readyCount} available for pregame analysis`}</span>
         <span>{demo ? "Demo snapshot" : "Generated"} <time dateTime={slate.generatedAt}>{easternTime(slate.generatedAt, true)}</time></span>
       </div>
       {demo && <div className={`${styles.notice} ${styles.demoNotice}`} role="status"><strong>Demo data</strong><p>These illustrative matchups and histories demonstrate the NHL model. They are not live NHL projections.</p></div>}
-      <nav className={styles.boardTabs} aria-label="NHL sections">{BOARD_VIEWS.map(item => <button type="button" key={item.key} aria-current={view === item.key ? "page" : undefined} onClick={() => chooseView(item.key)}>{item.label}</button>)}<Link href={`/advisor?sport=NHL&date=${slate.date}`}>Build with Slide</Link></nav>
+      <nav className={styles.boardTabs} aria-label="NHL sections">{BOARD_VIEWS.map(item => <button type="button" key={item.key} aria-current={view === item.key ? "page" : undefined} onClick={() => chooseView(item.key)}>{item.label}</button>)}</nav><div className={styles.boardActions}><Link href={`/advisor?sport=NHL&date=${slate.date}`}>Build with Slide →</Link></div>
       {!demo && <div className={styles.refreshRow}><span role="status">{refreshing ? "Loading player stats and matchup analysis…" : refreshError || "Schedule and stats refresh automatically."}</span><button className={styles.secondaryButton} type="button" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh"}</button></div>}
     </header>
 
@@ -196,11 +202,12 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     {slate.status === "empty" && <section className={styles.unavailable} aria-label="No NHL games scheduled">
       <h2>No NHL games on this date</h2><p className={styles.lead}>The NHL schedule contains no supported games for {slateDate(slate.date)}.</p>
     </section>}
+    {selectedId && !selected && <p className={styles.notice}>This matchup is not in the current schedule. Choose an available game below.</p>}
     {slate.status === "partial" && <p className={styles.notice} role="status">Some games have incomplete inputs. Open an available matchup to see its sample and source limitations.</p>}
 
     {view === "picks" && <PersonalPicks sport="NHL" viewerId={viewerId} games={pickGames} scope={slate.date} serverNow={now} />}
 
-    {view === "research" && <section className={styles.researchPanel} aria-label="NHL research"><h2>Understand the model</h2><p className={styles.lead}>Open any matchup from Games to explore player stats, goalie scenarios and the model’s reasoning.</p><NhlHistoricalPerformance modelVersion={slate.modelVersion} /><p className={styles.notice}>Team forecasts use shrunk scoring rates. Player ranges include fitted outcome variability. Starting goalies and lineups are unconfirmed; prospective betting performance is unestablished.</p></section>}
+    {view === "research" && <section className={styles.researchPanel} aria-label="NHL research"><h2>Matchup research</h2><p className={styles.lead}>Choose a game for available team inputs, player estimates and goalie scenarios.</p><div className={styles.researchGames}>{slate.games.map(({ game }) => <button type="button" className={styles.secondaryButton} key={game.id} onClick={() => openGame(game.id)}>{game.away.abbrev} at {game.home.abbrev} · {gameStatus(game, now)}</button>)}</div><details className={styles.sources}><summary>Model history and limitations</summary><NhlHistoricalPerformance modelVersion={slate.modelVersion} /><p className={styles.notice}>Team forecasts use shrunk scoring rates. Player ranges include fitted outcome variability. Starting goalies and lineups are unconfirmed; prospective betting performance is unestablished.</p></details></section>}
 
     {(view === "games" || view === "results") && <>
     <label className={styles.field}>Find a team<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search teams…" /></label>
@@ -211,22 +218,24 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
         return <article className={styles.card} key={game.id} aria-label={`${game.away.abbrev} at ${game.home.abbrev}`}>
           <div className={styles.cardTop}><h2>{game.away.abbrev} at {game.home.abbrev}</h2><span className={styles.badge}>{gameStatus(game, now)}</span></div>
           <div className={styles.cardMeta}><time dateTime={game.startTimeUTC}>{easternTime(game.startTimeUTC)}</time><span>{game.gameType === 3 ? "Playoffs" : "Regular season"}</span></div>
+          {!game.score && <p className={styles.teamMatchup}>{game.away.name}<span>at {game.home.name}</span></p>}
           <RecordedOdds analysis={row} now={now} />
           {game.score && <div className={styles.scoreboard} aria-label="Actual game score"><div className={styles.teamScore}><span className={styles.teamAbbrev}>{game.away.abbrev}</span><strong className={styles.scoreNumber}>{game.score.away}</strong><span className={styles.teamName}>{game.away.name}</span></div><span className={styles.scoreCaption}>{gameStatus(game, now)}</span><div className={styles.teamScore}><span className={styles.teamAbbrev}>{game.home.abbrev}</span><strong className={styles.scoreNumber}>{game.score.home}</strong><span className={styles.teamName}>{game.home.name}</span></div></div>}
           {available && projection ? <>
-            <Scoreboard game={game} projection={projection} />
+            <details className={styles.cardResearch}><summary>Pregame model estimates</summary><Scoreboard game={game} projection={projection} />
             <dl className={styles.facts}>
               <div><dt>{game.away.abbrev} win chance</dt><dd>{percentage(projection.moneyline.awayWin)}</dd></div>
               <div><dt>{game.home.abbrev} win chance</dt><dd>{percentage(projection.moneyline.homeWin)}</dd></div>
               <div><dt>Expected total</dt><dd>{number(projection.expectedTotal)}</dd></div>
             </dl>
             <p className={styles.goalieNote}><span className={styles.statusDot} aria-hidden="true" />Starting goalies unconfirmed · Full game includes OT/SO</p>
-            <button type="button" className={styles.cardAction} onClick={() => setSelectedId(game.id)} aria-label={`Open ${game.away.abbrev} at ${game.home.abbrev} matchup`}>Explore matchup <span className={styles.arrow} aria-hidden="true">→</span></button>
+            </details>
           </> : !game.score && <p className={styles.emptyInline}>{row.unavailableReason || (projection ? "Pregame analysis closes two minutes before puck drop. This model does not provide live estimates." : "There is not enough verified input to show a projection for this game.")}</p>}
+          <button type="button" className={styles.cardAction} onClick={() => openGame(game.id)} aria-label={`Open ${game.away.abbrev} at ${game.home.abbrev} matchup`}>Game details & stats <span className={styles.arrow} aria-hidden="true">→</span></button>
         </article>;
       })}
     </section>
-    {visibleGames.length === 0 && slate.games.length > 0 && <p className={styles.emptyInline}>{search ? "No teams match your search." : "No live or final scores yet. Today’s upcoming games are in Games."}</p>}
+    {visibleGames.length === 0 && slate.games.length > 0 && <p className={styles.emptyInline}>{search ? "No teams match your search." : "No live or final scores yet. Today’s upcoming games are in Games."}{search && <button type="button" className={styles.secondaryButton} onClick={() => setSearch("")}>Clear search</button>}</p>}
     </>}
 
     <details className={styles.sources}>
@@ -239,13 +248,13 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
       </div>
     </details>
 
-    {active && <MatchupModal key={active.game.id} analysis={active} onClose={() => setSelectedId(null)} demo={demo} />}
+    {selected && <MatchupModal key={selected.game.id} analysis={selected} onClose={() => openGame(null)} demo={demo} now={now} />}
   </div>;
 }
 
 export function NhlLoadingSkeleton() {
   return <div className={styles.board} aria-busy="true" aria-label="Loading NHL analysis">
-    <header className={styles.intro}><span className={styles.eyebrow}>Hockey</span><h1>NHL analysis</h1><p className={styles.loadingText} role="status">Loading the NHL schedule and recent game history…</p></header>
+    <header className={styles.intro}><span className={styles.eyebrow}>Hockey</span><h1>NHL</h1><p className={styles.loadingText} role="status">Loading the NHL schedule and recent game history…</p></header>
     <div className={styles.gameGrid} aria-hidden="true">{[0, 1].map(i => <div key={i} className={styles.skeletonCard}><span className={styles.skeletonLine} /><div className={styles.skeletonScore} /><span className={styles.skeletonLine} /></div>)}</div>
   </div>;
 }
@@ -253,13 +262,16 @@ export function NhlLoadingSkeleton() {
 type Tab = "matchup" | "players" | "goalies" | "scenarios" | "insights";
 const TABS: { key: Tab; label: string }[] = [{ key: "matchup", label: "Matchup" }, { key: "players", label: "Players" }, { key: "goalies", label: "Goalies" }, { key: "scenarios", label: "Scenarios" }, { key: "insights", label: "Model insights" }];
 
-function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; onClose: () => void; demo: boolean }) {
+function MatchupModal({ analysis, onClose, demo, now }: { analysis: NhlGameAnalysis; onClose: () => void; demo: boolean; now: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [tab, setTab] = useState<Tab>("matchup");
   const id = useId();
-  const { game, projection } = analysis;
+  const { game } = analysis;
+  const projection = isPregame(game, now) ? analysis.projection : null;
+  const tabs = projection ? TABS : TABS.slice(0, 1);
+  const activeTab = projection ? tab : "matchup";
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -286,7 +298,7 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
   function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
     if (event.key !== "Tab") return;
-    const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(item => !item.closest("[hidden]"));
+    const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(item => !item.closest("[hidden]") && item.getClientRects().length > 0);
     const first = items[0], last = items.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -294,16 +306,15 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
 
   function changeTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next = index;
-    if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
-    else if (event.key === "ArrowLeft") next = (index + TABS.length - 1) % TABS.length;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
     else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = TABS.length - 1;
+    else if (event.key === "End") next = tabs.length - 1;
     else return;
-    event.preventDefault(); setTab(TABS[next].key);
-    document.getElementById(`${id}-${TABS[next].key}-tab`)?.focus();
+    event.preventDefault(); setTab(tabs[next].key);
+    document.getElementById(`${id}-${tabs[next].key}-tab`)?.focus();
   }
 
-  if (!projection) return null;
   return <dialog ref={dialog} className={styles.dialog} aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} onKeyDown={containFocus} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => {
     if (event.target !== event.currentTarget) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -311,21 +322,35 @@ function MatchupModal({ analysis, onClose, demo }: { analysis: NhlGameAnalysis; 
   }}>
     <div className={styles.dialogInner}>
       <header className={styles.dialogHeader}>
-        <div className={styles.dialogIdentity}><span className={styles.eyebrow}>{demo ? "Demo · " : ""}NHL matchup</span><h2 id={`${id}-title`}>{game.away.abbrev} at {game.home.abbrev}</h2><p id={`${id}-description`} className={styles.muted}>{easternTime(game.startTimeUTC, true)} · Research baseline · Lineups unconfirmed</p></div>
+        <div className={styles.dialogIdentity}><span className={styles.eyebrow}>{demo ? "Demo · " : ""}NHL matchup</span><h2 id={`${id}-title`}>{game.away.abbrev} at {game.home.abbrev}</h2><p id={`${id}-description`} className={styles.muted}>{easternTime(game.startTimeUTC, true)} · {projection ? "Research baseline · Lineups unconfirmed" : gameStatus(game, now)}</p></div>
         <button type="button" className={styles.close} aria-label="Close NHL matchup" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
-      <div role="tablist" aria-label="Matchup analysis" className={styles.tabs}>{TABS.map((item, index) => <button type="button" key={item.key} id={`${id}-${item.key}-tab`} aria-controls={`${id}-${item.key}-panel`} role="tab" aria-selected={tab === item.key} tabIndex={tab === item.key ? 0 : -1} className={styles.tab} onClick={() => setTab(item.key)} onKeyDown={event => changeTab(event, index)}>{item.label}</button>)}</div>
+      {projection && <div role="tablist" aria-label="Matchup analysis" className={styles.tabs}>{tabs.map((item, index) => <button type="button" key={item.key} id={`${id}-${item.key}-tab`} aria-controls={`${id}-${item.key}-panel`} role="tab" aria-label={item.label} aria-selected={activeTab === item.key} tabIndex={activeTab === item.key ? 0 : -1} className={styles.tab} onClick={() => setTab(item.key)} onKeyDown={event => changeTab(event, index)}>{item.key === "insights" ? "Model" : item.label}</button>)}</div>}
       <div className={styles.dialogBody}>
-        {TABS.map(item => <section key={item.key} role="tabpanel" id={`${id}-${item.key}-panel`} aria-labelledby={`${id}-${item.key}-tab`} className={styles.panel} hidden={tab !== item.key}>
-          {tab === item.key && item.key === "matchup" && <MatchupPanel game={game} projection={projection} warnings={analysis.warnings} />}
-          {tab === item.key && item.key === "players" && <PlayerPanel game={game} projection={projection} />}
-          {tab === item.key && item.key === "goalies" && <GoaliePanel game={game} projection={projection} />}
-          {tab === item.key && item.key === "scenarios" && <NhlScenarios game={game} projection={projection} />}
-          {item.key === "insights" && <><NhlModelInsights projection={projection} /><NhlAsk gameId={game.id} /></>}
+        {tabs.map(item => <section key={item.key} role="tabpanel" id={`${id}-${item.key}-panel`} aria-labelledby={projection ? `${id}-${item.key}-tab` : `${id}-title`} className={styles.panel} hidden={activeTab !== item.key}>
+          {activeTab === item.key && item.key === "matchup" && (projection ? <MatchupPanel game={game} projection={projection} warnings={analysis.warnings} /> : <RecordedGamePanel analysis={analysis} now={now} />)}
+          {projection && activeTab === item.key && item.key === "players" && <PlayerPanel game={game} projection={projection} />}
+          {projection && activeTab === item.key && item.key === "goalies" && <GoaliePanel game={game} projection={projection} />}
+          {projection && activeTab === item.key && item.key === "scenarios" && <NhlScenarios game={game} projection={projection} />}
+          {projection && activeTab === item.key && item.key === "insights" && <><NhlModelInsights projection={projection} /><NhlAsk gameId={game.id} /></>}
         </section>)}
       </div>
     </div>
   </dialog>;
+}
+
+function RecordedGamePanel({ analysis, now }: { analysis: NhlGameAnalysis; now: number }) {
+  const { game, projection } = analysis;
+  return <>
+    <div className={styles.scoreboard} aria-label={game.score ? "Actual game score" : "Scheduled matchup"}>
+      {[game.away, game.home].map((team, index) => <div className={styles.teamScore} key={team.id}><span className={styles.teamAbbrev}>{team.abbrev}</span>{game.score && <strong className={styles.scoreNumber}>{index === 0 ? game.score.away : game.score.home}</strong>}<span className={styles.teamName}>{team.name}</span></div>)}
+    </div>
+    <p className={styles.muted}>{gameStatus(game, now)} · {game.gameType === 3 ? "Playoffs" : "Regular season"} · {easternTime(game.startTimeUTC, true)}</p>
+    <p className={styles.notice}>{!isPregame(game, now) ? "Pregame model estimates are closed. Recorded scores and available historical inputs remain visible; live player statistics are not provided by this model." : analysis.unavailableReason || "Model inputs are not available for this matchup yet. The schedule remains available."}</p>
+    <RecordedOdds analysis={analysis} now={now} />
+    {projection?.teamInputs && <section className={styles.panel} aria-label="Recorded team inputs"><h3>Recorded team inputs</h3><p className={styles.muted}>Shrunk historical rates recorded {easternTime(projection.asOf, true)}. These are model inputs, not live game statistics.</p><dl className={styles.metaGrid}>{(["away", "home"] as const).map(side => <div key={side}><dt>{game[side].name}</dt><dd>Goals for {number(projection.teamInputs![side].goalsFor, 2)} · against {number(projection.teamInputs![side].goalsAgainst, 2)}</dd><dd>Shots for {number(projection.teamInputs![side].shotsFor)} · against {number(projection.teamInputs![side].shotsAgainst)}</dd></div>)}</dl></section>}
+    {analysis.warnings.length > 0 && <details className={styles.sources}><summary>Source limitations</summary><ul className={styles.warnings}>{analysis.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
+  </>;
 }
 
 function MatchupPanel({ game, projection, warnings }: { game: NhlGame; projection: NhlProjection; warnings: string[] }) {
@@ -403,16 +428,16 @@ function PlayerPanel({ game, projection }: { game: NhlGame; projection: NhlProje
   const filterId = useId();
   const players = useMemo(() => projection.players.filter(player => player.kind === "skater").sort((a, b) => (Number.isFinite(marketMean(b, "shots_on_goal")) ? marketMean(b, "shots_on_goal") : -1) - (Number.isFinite(marketMean(a, "shots_on_goal")) ? marketMean(a, "shots_on_goal") : -1) || a.name.localeCompare(b.name)), [projection.players]);
   const filtered = players.filter(player => (team === "all" || player.teamId === team) && player.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const player = filtered.find(item => item.playerId === selected) ?? filtered[0];
+  const player = filtered.find(item => item.playerId === selected);
   return <>
     <p className={styles.notice}>Player estimates assume participation. Current roster membership and recent ice time do not confirm today’s lineup or role. Goals, assists, and points include overtime but exclude shootouts.</p>
     <div className={styles.filters}><label className={styles.field}>Find a player<input type="search" placeholder="Search by name" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search NHL players" /></label><div className={styles.field}><label htmlFor={`${filterId}-team`}>Team</label><select id={`${filterId}-team`} value={team} onChange={event => setTeam(event.target.value)}><option value="all">Both teams</option><option value={game.away.id}>{game.away.abbrev}</option><option value={game.home.id}>{game.home.abbrev}</option></select></div></div>
-    {player && <LineExplorer key={player.playerId} title={player.name} markets={player.markets} />}
     <div className={styles.sectionHeading}><h3>Skater projections</h3><span className={styles.muted}>{filtered.length} players · Sorted by shots</span></div>
     {filtered.length === 0 && <p className={styles.emptyInline}>{players.length ? "No players match your search." : "No skater projections are available from the current inputs."}</p>}
     <div className={styles.playerList}>{filtered.map(item => <article className={styles.playerRow} key={item.playerId} data-selected={item.playerId === player?.playerId} aria-label={`${item.name} projection`}>
-      <div className={styles.playerIdentity}><div><button type="button" className={styles.playerButton} aria-label={`Explore ${item.name} props`} onClick={() => setSelected(item.playerId)}>{item.name}</button><p className={styles.playerDetail}>{teamAbbrev(game, item.teamId)} · {item.position} · {number(item.expectedToiMinutes)} projected minutes</p></div><span className={styles.lowSample}>{item.sampleGames} prior games{item.lowSample ? " · Low sample" : ""}</span></div>
+      <div className={styles.playerIdentity}><div><button type="button" className={styles.playerButton} aria-label={`Explore ${item.name} props`} aria-expanded={item.playerId === player?.playerId} onClick={() => setSelected(value => value === item.playerId ? null : item.playerId)}>{item.name}</button><p className={styles.playerDetail}>{teamAbbrev(game, item.teamId)} · {item.position} · {number(item.expectedToiMinutes)} projected minutes</p></div><span className={styles.lowSample}>{item.sampleGames} prior games{item.lowSample ? " · Low sample" : ""}</span></div>
       <dl className={styles.playerStats}>{(["shots_on_goal", "goals", "assists", "points"] as const).map(stat => <div key={stat}><dt>{STAT_LABEL[stat]}</dt><dd>{number(marketMean(item, stat), stat === "shots_on_goal" ? 1 : 2)}</dd></div>)}</dl>
+      {player?.playerId === item.playerId && <LineExplorer title={player.name} markets={player.markets} />}
     </article>)}</div>
   </>;
 }
@@ -420,13 +445,13 @@ function PlayerPanel({ game, projection }: { game: NhlGame; projection: NhlProje
 function GoaliePanel({ game, projection }: { game: NhlGame; projection: NhlProjection }) {
   const goalies = projection.players.filter(player => player.kind === "goalie");
   const [selected, setSelected] = useState<string | null>(null);
-  const goalie = goalies.find(player => player.playerId === selected) ?? goalies[0];
+  const goalie = goalies.find(player => player.playerId === selected);
   return <>
     <p className={styles.notice}>Starting goalies are unconfirmed. Each estimate is a separate scenario conditional on that goalie starting and an assumed 60-minute workload, using historical save probability and opponent shot volume. Extra overtime workload is not modeled.</p>
-    {goalie && <LineExplorer key={goalie.playerId} title={`${goalie.name} saves`} markets={goalie.markets} conditional />}
     <div className={styles.goalieGrid}>{[game.away, game.home].map(team => <section key={team.id} className={styles.goalieTeam} aria-label={`${team.abbrev} goalie scenarios`}><h3>{team.name}</h3>{goalies.filter(player => player.teamId === team.id).map(player => <article key={player.playerId} className={styles.goalieCard} data-selected={player.playerId === goalie?.playerId}>
-      <button type="button" className={styles.playerButton} aria-label={`Explore ${player.name} saves`} onClick={() => setSelected(player.playerId)}>{player.name}</button><span className={styles.playerDetail}>Unconfirmed · If starting</span><div className={styles.goalieStat}><span className={styles.muted}>Expected saves</span><strong>{number(marketMean(player, "saves"))}</strong></div><p className={styles.playerDetail}>{player.sampleGames} prior appearances{player.lowSample ? " · Low sample" : ""} · {number(player.expectedToiMinutes)} projected minutes</p>
+      <button type="button" className={styles.playerButton} aria-label={`Explore ${player.name} saves`} aria-expanded={player.playerId === goalie?.playerId} onClick={() => setSelected(value => value === player.playerId ? null : player.playerId)}>{player.name}</button><span className={styles.playerDetail}>Unconfirmed · If starting</span><div className={styles.goalieStat}><span className={styles.muted}>Expected saves</span><strong>{number(marketMean(player, "saves"))}</strong></div><p className={styles.playerDetail}>{player.sampleGames} prior appearances{player.lowSample ? " · Low sample" : ""} · {number(player.expectedToiMinutes)} projected minutes</p>
       {player.goalie && <p className={styles.playerDetail}>Expected shots faced {number(player.goalie.expectedShotsAgainst)} · goals allowed {number(player.goalie.expectedGoalsAgainst, 2)} · shrunk save probability {percentage(player.goalie.saveProbability)}</p>}
+      {goalie?.playerId === player.playerId && <LineExplorer title={`${goalie.name} saves`} markets={goalie.markets} conditional />}
     </article>)}{goalies.every(player => player.teamId !== team.id) && <p className={styles.emptyInline}>No goalie history available for this team.</p>}</section>)}</div>
     <p className={styles.muted}>Shootout attempts do not count as saves. These scenarios do not confirm who will start or account for every possible injury, substitution, or empty-net sequence.</p>
   </>;

@@ -33,9 +33,16 @@ export default function NflBoard({ slate, view = "board", picks, gameId }: { sla
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [router, slate.source]);
   useEffect(() => { setSelected(gameId ?? null); }, [slate.weekStart, gameId]);
+  function openGame(id: string | null) {
+    setSelected(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("game", id); else url.searchParams.delete("game");
+    window.history.replaceState(null, "", url);
+  }
   const currentWeek = nflWeek(easternDate(new Date(now))).start;
+  const activeFilter = view === "results" ? "all" : filter;
   const rows = slate.games.filter(({ game }) => (view !== "results" || game.status === "final")
-    && (filter === "all" || filter === "upcoming" && nflPregame(game, now) || game.status === filter)
+    && (activeFilter === "all" || activeFilter === "upcoming" && nflPregame(game, now) || game.status === activeFilter)
     && `${game.home.name} ${game.away.name} ${game.home.abbr} ${game.away.abbr}`.toLowerCase().includes(search.trim().toLowerCase()));
   const active = slate.games.find(row => row.game.id === selected);
   const actualWeek = [...new Set(slate.games.map(row => row.game.week))];
@@ -50,14 +57,15 @@ export default function NflBoard({ slate, view = "board", picks, gameId }: { sla
       <div className={styles.sync}><span>{slate.source === "demo" ? "Demo" : "ESPN schedule & results"}</span><small>Updated {new Date(freshAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</small>
         <button type="button" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh"}</button></div>
     </header>
-    <nav className={styles.tabs} aria-label="NFL workspace">{VIEWS.map(tab => <Link key={tab.id} href={href(slate.date, tab.id)} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>)}<Link href={`/advisor?sport=NFL&date=${slate.date}`}>Build with Slide</Link></nav>
+    <nav className={styles.tabs} aria-label="NFL workspace">{VIEWS.map(tab => <Link key={tab.id} href={href(slate.date, tab.id)} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>)}</nav>
     <div className={styles.weekbar}>
       <Link href={href(addDays(slate.weekStart, -7), view)} aria-label="Previous NFL week">←</Link>
       <div><strong>{phase}{actualWeek.length === 1 ? `Week ${actualWeek[0]} · ` : ""}{dateLabel(slate.weekStart)} – {dateLabel(slate.weekEnd)}</strong><small>{slate.games.length} {slate.games.length === 1 ? "game" : "games"}{currentWeek === slate.weekStart ? " · This week" : ""}</small></div>
       <Link href={href(addDays(slate.weekStart, 7), view)} aria-label="Next NFL week">→</Link>
       {currentWeek !== slate.weekStart && <Link className={styles.thisWeek} href={href(easternDate(new Date(now)), view)}>This week</Link>}
     </div>
-    {slate.warnings.length > 0 && <div className={styles.notice} role="status">{slate.warnings.map(message => <p key={message}>{message}</p>)}</div>}
+    <div className={styles.boardActions}><Link href={`/advisor?sport=NFL&date=${slate.date}`}>Build with Slide →</Link></div>
+    {slate.source === "demo" && <p className={styles.notice}>Demo games and results. These fixtures are not live NFL data.</p>}
     {!dataFresh && <p className={styles.notice} role="status">The last score update is over ten minutes old. Scoring estimates are hidden until the schedule reconnects.</p>}
     {view === "picks" && <section className={styles.picks} aria-label="NFL personal picks">{picks ?? <div className={styles.empty}><h2>Your NFL picks</h2><p>Choose your own sides from the game board.</p><Link href={href(slate.date, "board")}>View games</Link></div>}</section>}
     {view === "research" && <section className={styles.method}>
@@ -69,12 +77,13 @@ export default function NflBoard({ slate, view = "board", picks, gameId }: { sla
         <label className={styles.search}><span className={styles.srOnly}>Find an NFL team</span><input type="search" placeholder="Find a team…" value={search} onChange={event => setSearch(event.target.value)} /></label>
         {view !== "results" && <label><span className={styles.srOnly}>Game status</span><select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All games</option><option value="upcoming">Upcoming</option><option value="live">Live</option><option value="final">Final</option></select></label>}
       </div>}
-      {rows.length ? <div className={styles.grid}>{rows.map(row => <GameCard key={row.game.id} row={row} now={now} dataFresh={dataFresh} onOpen={() => setSelected(row.game.id)} />)}</div>
-        : <div className={styles.empty}><h2>{slate.status === "unavailable" ? "NFL games could not load" : search || filter !== "all" ? "No matching games" : view === "results" ? "No final results this week" : "No NFL games listed this week"}</h2><p>{slate.status === "unavailable" ? "Use Refresh to try the schedule again." : search || filter !== "all" ? "Try a different team or clear the status filter." : view === "results" ? "Completed scores will appear here after games finish. Use the arrows to browse earlier weeks." : "The source has no games listed for these dates. Use the week arrows to browse another week."}</p>{(search || filter !== "all") && <button onClick={() => { setSearch(""); setFilter("all"); }}>Clear filters</button>}</div>}
+      {rows.length ? <div className={styles.grid}>{rows.map(row => <GameCard key={row.game.id} row={row} now={now} dataFresh={dataFresh} onOpen={() => openGame(row.game.id)} />)}</div>
+        : <div className={styles.empty}><h2>{slate.status === "unavailable" ? "NFL games could not load" : search || activeFilter !== "all" ? "No matching games" : view === "results" ? "No final results this week" : "No NFL games listed this week"}</h2><p>{slate.status === "unavailable" ? "Use Refresh to try the schedule again." : search || activeFilter !== "all" ? "Try a different team or clear the status filter." : view === "results" ? "Completed scores will appear here after games finish. Use the arrows to browse earlier weeks." : "The source has no games listed for these dates. Use the week arrows to browse another week."}</p>{(search || activeFilter !== "all") && <button onClick={() => { setSearch(""); setFilter("all"); }}>Clear filters</button>}</div>}
     </>}
     {view === "board" && picks && <details className={styles.quickPicks}><summary>Build your picks & parlays</summary>{picks}</details>}
-    <footer className={styles.footnote}><span>Checks for score updates every minute while open. Feed may be cached up to two minutes. All times Eastern.</span>{slate.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">Source · {new URL(source.url).searchParams.get("dates")}</a>)}</footer>
-    {active && <GameDetail key={active.game.id} row={active} now={now} dataFresh={dataFresh} onClose={() => setSelected(null)} />}
+    <details className={styles.methodDetail}><summary>Sources and data coverage</summary>{slate.warnings.map(message => <p key={message}>{message}</p>)}<footer className={styles.footnote}><span>Checks for score updates every minute while open. Feed may be cached up to two minutes. All times Eastern.</span>{slate.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">Source · {new URL(source.url).searchParams.get("dates")}</a>)}</footer></details>
+    {selected && !active && <p className={styles.notice}>This matchup is not in the selected week. Choose an available game above.</p>}
+    {active && <GameDetail key={active.game.id} row={active} now={now} dataFresh={dataFresh} onClose={() => openGame(null)} />}
   </div>;
 }
 
@@ -90,18 +99,32 @@ function GameCard({ row, now, dataFresh, onOpen }: { row: NflAnalysis; now: numb
 
 function GameDetail({ row, now, dataFresh, onClose }: { row: NflAnalysis; now: number; dataFresh: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), { game } = row;
+  const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
   const projection = dataFresh && nflPregame(game, now) ? row.projection : null;
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className={styles.dialog} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }} aria-labelledby="nfl-game-title">
+  useEffect(() => {
+    const element = dialog.current; if (!element) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow; document.body.style.overflow = "hidden";
+    if (!element.open) { if (typeof element.showModal === "function") element.showModal(); else element.setAttribute("open", ""); }
+    element.querySelector<HTMLButtonElement>("button")?.focus();
+    const closed = () => { if (!element.open) onCloseRef.current(); };
+    element.addEventListener("close", closed);
+    return () => { element.removeEventListener("close", closed); if (typeof element.close === "function" && element.open) element.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus(); };
+  }, []);
+  return <dialog ref={dialog} className={styles.dialog} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => {
+    if (event.target !== event.currentTarget) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+  }} aria-labelledby="nfl-game-title">
     <div className={styles.dialogHead}><div><p className={styles.eyebrow}>{game.statusText}</p><h2 id="nfl-game-title">{game.away.abbr} at {game.home.abbr}</h2></div><button onClick={onClose} aria-label="Close matchup">✕</button></div>
     <div className={styles.dialogBody}>
       <p className={styles.meta}>{kickLabel(game.startsAt)}{game.venue && ` · ${game.venue}`}{game.neutral && " · Neutral site"}{game.broadcast && ` · ${game.broadcast}`}</p>
       <div className={styles.matchup}>{[game.away, game.home].map(team => <div key={team.id}><span>{team.name}</span><strong>{team.score ?? (projection ? decimal(team.id === game.home.id ? projection.homePoints : projection.awayPoints) : "—")}</strong><small>{team.score !== null ? game.status === "final" ? "Final score" : "Live score" : projection ? "Estimated points" : "No scoring estimate"}</small></div>)}</div>
       {projection ? <p className={styles.notice}>Scoring baseline · {decimal(projection.total)} combined points. Based on recent scores; not a betting recommendation.</p> : <p className={styles.notice}>{!dataFresh ? "The schedule needs a fresh update before scoring estimates can be shown." : row.reason ?? "Pregame estimates are closed."}</p>}
-      <NflBookLines row={row} now={now} />
       <h3>Recent team form</h3><p className={styles.meta}>Regular season only · up to 8 completed games before this matchup</p>
       <div className={styles.formGrid}><TeamForm team={game.away} form={row.awayForm} /><TeamForm team={game.home} form={row.homeForm} /></div>
       {game.leaders.length > 0 && <section><h3>Game leaders</h3><div className={styles.leaders}>{game.leaders.map((leader, i) => <div key={`${leader.category}-${leader.name}-${i}`}><small>{leader.category} · {leader.teamId === game.home.id ? game.home.abbr : game.away.abbr}</small><strong>{leader.name}</strong><span>{leader.display}</span></div>)}</div></section>}
+      <details className={styles.methodDetail}><summary>Recorded sportsbook lines</summary><NflBookLines row={row} now={now} /></details>
       <details className={styles.methodDetail}><summary>About these numbers</summary><p>Scoring estimates average each team’s points scored with its opponent’s points allowed in up to eight prior regular-season games. Averages are not adjusted for injuries, quarterbacks, weather, opponents or home field. This baseline has not been validated. No past prediction or profitable track record is claimed.</p><p>Game stats and results come from ESPN’s NFL scoreboard. Sportsbook lines come from scheduled The Odds API captures, matched by both teams and exact kickoff. A saved single-game price is not a parlay quote. NFL player-prop forecasts are not connected.</p></details>
     </div>
   </dialog>;
@@ -111,10 +134,11 @@ function NflBookLines({ row, now }: { row: NflAnalysis; now: number }) {
   const markets = row.markets ?? [];
   const books = [...new Map(markets.map(market => [market.bookKey, market.book])).entries()];
   const [book, setBook] = useState(() => books.some(([key]) => key === "draftkings") ? "draftkings" : books[0]?.[0] ?? "");
-  const selected = markets.filter(market => market.bookKey === book);
+  const activeBook = books.some(([key]) => key === book) ? book : books[0]?.[0] ?? "";
+  const selected = markets.filter(market => market.bookKey === activeBook);
   const names = { h2h: "Moneyline", spreads: "Spread", totals: "Total points" };
   const sideText = (side: NflGameMarket["sides"][number]) => `${side.selection === "home" ? row.game.home.abbr : side.selection === "away" ? row.game.away.abbr : side.selection === "over" ? "Over" : "Under"}${side.line !== null ? ` ${side.selection === "home" || side.selection === "away" ? side.line > 0 ? "+" : "" : ""}${side.line}` : ""}`;
-  return <section className={styles.bookLines} aria-label="NFL sportsbook lines"><div className={styles.bookHeading}><h3>Sportsbook lines</h3>{books.length > 0 && <label><span className={styles.srOnly}>Sportsbook</span><select value={book} onChange={event => setBook(event.target.value)}>{books.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>}</div>
+  return <section className={styles.bookLines} aria-label="NFL sportsbook lines"><div className={styles.bookHeading}><h3>Sportsbook lines</h3>{books.length > 0 && <label><span className={styles.srOnly}>Sportsbook</span><select value={activeBook} onChange={event => setBook(event.target.value)}>{books.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>}</div>
     {!markets.length ? <p className={styles.meta}>No verified sportsbook capture is available for this matchup yet. You can still choose your own winners and build personal parlays.</p>
       : <><p className={styles.meta}>Saved prices from The Odds API. Confirm current lines at your sportsbook.</p><div className={styles.marketRows}>{selected.map(market => {
         const state = !nflPregame(row.game, now) ? "closed" : now - Date.parse(market.quotedAt) > 20 * 60_000 ? "stale" : market.state;

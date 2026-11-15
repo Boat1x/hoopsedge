@@ -1,0 +1,5 @@
+.desktop a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap}
+.desktop a:focus-visible,.mobile a:focus-visible{outline:2px solid var(--focus);outline-offset:-4px}
+.mobile{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile a{min-width:0;white-space:nowrap;padding-inline:4px}
+@media(max-width:360px){.mobile a{font-size:11px}}

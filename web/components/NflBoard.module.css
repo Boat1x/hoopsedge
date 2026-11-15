@@ -91,15 +91,17 @@
 .loading { padding: 24px 0; color: var(--ink-3); }
 .loading div { height: 150px; margin-top: 16px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); }
 .srOnly { position: absolute; height: 1px; width: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.boardActions{display:flex;justify-content:flex-end;margin-top:-12px}.boardActions a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:13px;text-decoration:none}.sync button,.empty button{min-height:44px}.bookHeading select{min-height:44px}
 @media (max-width: 680px) {
   .board { gap: 20px; }
   .heading { align-items: start; gap: 16px; }
   .heading > div > p:last-child { max-width: 190px; font-size: 13px; }
   .sync { font-size: 10px; max-width: 140px; text-align: right; }
   .sync button { margin-top: 3px; }
-  .tabs { gap: 22px; }
-  .tabs a { font-size: 13px; }
-  .weekbar { gap: 10px; }
+  .tabs { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:visible; }
+  .tabs a { font-size:12px;text-align:center; }
+  .weekbar { display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px; }
+  .weekbar .thisWeek{grid-column:2;margin:0;justify-self:start}
   .weekbar strong { font-size: 12px; }
   .weekbar small { font-size: 11px; }
   .grid, .method { grid-template-columns: 1fr; }
@@ -110,5 +112,6 @@
   .dialogBody { padding: 4px 18px 24px; }
   .formGrid { grid-template-columns: 1fr; gap: 8px; }
   .leaders { grid-template-columns: 1fr; gap: 4px; }
+  .bookHeading{align-items:stretch;flex-direction:column;gap:0}.bookHeading select{width:100%;max-width:none}.bookLines{margin-top:0}.marketRow>div:first-child{align-items:start;flex-direction:column;gap:5px}.marketRow small{text-align:left}.marketSides{gap:8px}.marketSides>span{flex-wrap:wrap;gap:6px;font-size:12px;padding:10px}
 }
 @media (prefers-reduced-motion: reduce) { .game { transition: none; } .game:hover { transform: none; } }

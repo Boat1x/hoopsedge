@@ -189,14 +189,17 @@ describe('ParlayAdvisor workspace',()=>{
     expect(screen.getByText('Keep · Home a to win')).toBeTruthy();
   });
 
-  it('honors an explicitly empty event pool instead of showing all Slide Picks',async()=>{
+  it('keeps an explicitly empty parlay pool separate from browsing Slide Picks',async()=>{
     mockApi((url,init)=>{if(url!=='/api/advisor'||init?.method!=='POST')return;
       const constraints={...JSON.parse(String(init.body)).constraints,eventIds:[]};
       return Promise.resolve(response({...evaluated(),result:{...evaluated().result,constraints,tickets:[]},interpretation:{action:'build',constraints,summary:['All selected events excluded.'],question:null}}));
     });render(<ParlayAdvisor {...props()}/>);
     fireEvent.change(screen.getByLabelText('What would you like to explore?'),{target:{value:'Exclude every event'}});fireEvent.click(screen.getByRole('button',{name:'Ask Slide ↗'}));
-    await screen.findByText('All selected events excluded.');fireEvent.click(screen.getByRole('tab',{name:'Slide Picks'}));
-    expect(screen.getByText('No event research available.')).toBeTruthy();
+    await screen.findByText('All selected events excluded.');
+    expect((screen.getByRole('combobox',{name:'Event'}) as HTMLSelectElement).value).toBe('__none');
+    fireEvent.click(screen.getByRole('tab',{name:'Slide Picks'}));
+    expect(screen.getByRole('heading',{name:'Home a to win'})).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'Build a parlay'}));
     expect((screen.getByRole('combobox',{name:'Event'}) as HTMLSelectElement).value).toBe('__none');
   });
 
@@ -230,7 +233,7 @@ describe('ParlayAdvisor workspace',()=>{
     expect(overview.querySelector(`time[datetime="${iso(24*3600_000)}"]`)).toBeTruthy();
     expect(overview.querySelector(`time[datetime="${iso()}"]`)).toBeTruthy();
     expect(overview.querySelector(`time[datetime="${iso(-3600_000)}"]`)).toBeTruthy();
-    expect(within(overview).getAllByText(/Source: NBA official game summaries/)).toHaveLength(2);
+    expect(within(overview).getAllByText(/Source: NBA official game summaries/)).toHaveLength(1);
     fireEvent.change(screen.getByRole('combobox',{name:'Market'}),{target:{value:'player'}});
     expect(screen.getByRole('region',{name:'Event overview: Away a at Home a'})).toBeTruthy();
   });
@@ -239,7 +242,8 @@ describe('ParlayAdvisor workspace',()=>{
     mockApi();const data=fixture();data.events=data.events.map(event=>({...event,selections:[],lean:null}));
     render(<ParlayAdvisor {...props()} initialData={data}/>);fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
     expect(screen.queryByRole('region',{name:/Event overview:/})).toBeNull();
-    expect(screen.getByText(/2 events available. Choose an event above/)).toBeTruthy();
+    expect(screen.getByText('Games and events · 2')).toBeTruthy();
+    expect(screen.getAllByRole('button',{name:/View stats for/})).toHaveLength(2);
     expect(screen.queryByText('Fixture form supports further research.')).toBeNull();
     fireEvent.change(screen.getByRole('combobox',{name:'Event'}),{target:{value:'b'}});
     expect(screen.getByRole('region',{name:'Event overview: Away b at Home b'})).toBeTruthy();
@@ -256,4 +260,165 @@ describe('ParlayAdvisor workspace',()=>{
     expect(screen.getByText('Old quotes remain visible for research but cannot price a new target ticket. (4)')).toBeTruthy();
     expect(screen.queryByText(/Try another book, a broader event selection or a nearby target/)).toBeNull();
   });
+});
+
+describe('advisor UI audit regressions',()=>{
+  it('browses game statistics without silently restricting a multi-event parlay',async()=>{
+    const fetch=mockApi();render(<ParlayAdvisor {...props()}/>);
+    fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
+    fireEvent.click(screen.getByRole('button',{name:'View stats for Away a at Home a'}));
+    expect(screen.getByRole('region',{name:'Event overview: Away a at Home a'})).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Keep Home a to win'}));
+    fireEvent.click(screen.getByRole('tab',{name:'Build a parlay'}));
+    fireEvent.click(screen.getByRole('button',{name:'Find my combinations'}));
+    await screen.findByRole('heading',{name:'1 combination to consider'});
+    const input=JSON.parse(String(fetch.mock.calls.find(([url,init])=>url==='/api/advisor'&&init?.method==='POST')?.[1]?.body));
+    expect(input.constraints.eventIds).toBeUndefined();expect(input.constraints.lockedSelectionIds).toEqual(['a-home']);
+    fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
+    fireEvent.click(screen.getByRole('button',{name:'All events'}));
+    fireEvent.click(screen.getByRole('tab',{name:'Build a parlay'}));
+    expect(screen.getByRole('heading',{name:'1 combination to consider'})).toBeTruthy();
+  });
+  it('finds events with no model selections and replaces an unusable build action with statistics',()=>{
+    mockApi();const data=fixture();data.events=data.events.map(event=>({...event,selections:[]}));
+    render(<ParlayAdvisor {...props()} initialData={data}/>);
+    expect(screen.queryByRole('button',{name:'Find my combinations'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Fewer legs'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Explore event stats'}));
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Home b'}});
+    expect(screen.queryByRole('button',{name:'View stats for Away a at Home a'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'View stats for Away b at Home b'}));
+    expect(screen.getByRole('region',{name:'Event overview: Away b at Home b'})).toBeTruthy();
+    expect(screen.getByText('Fixture form supports further research.')).toBeTruthy();
+  });
+  it('hides context-free shortcuts and supports arrow-key tab navigation',()=>{
+    mockApi();render(<ParlayAdvisor {...props()}/>);
+    expect(screen.queryByRole('button',{name:'Why this pick?'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'What argues against it?'})).toBeNull();
+    fireEvent.change(screen.getByLabelText('Max legs'),{target:{value:'2'}});
+    expect(screen.queryByRole('button',{name:'Fewer legs'})).toBeNull();
+    const build=screen.getByRole('tab',{name:'Build a parlay'});build.focus();fireEvent.keyDown(build,{key:'ArrowLeft'});
+    expect(screen.getByRole('tab',{name:'Explore data'}).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('tab',{name:'Explore data'}));
+  });
+  it('retains unrelated remote tickets when account loading finishes after a new save',async()=>{
+    const remoteData=fixture();remoteData.events.forEach(event=>event.selections.forEach(selection=>selection.quotes.forEach(quote=>{quote.bookKey='other';quote.book='Other Book';})));
+    const remoteResult=searchAdvisor(remoteData.events,initialConstraints(),now);
+    const remote=advisorSnapshot(remoteData,remoteResult,remoteResult.tickets[0],'7a4526a4-7e9a-4149-8cea-37b56a9aca25',now);
+    let finish!:(response:Response)=>void;
+    mockApi((url,init)=>{
+      if(url!=='/api/advisor/tickets')return;
+      if(!init?.method)return new Promise(resolve=>{finish=resolve});
+      if(init.method==='POST'){const id=JSON.parse(String(init.body)).id;const result=evaluated().result;return Promise.resolve(response({mode:'account',ticket:advisorSnapshot(fixture(),result,result.tickets[0],id,now)}));}
+    });
+    render(<ParlayAdvisor {...props()}/>);fireEvent.click(screen.getByRole('button',{name:'Find my combinations'}));
+    await screen.findByRole('heading',{name:'1 combination to consider'});fireEvent.click(screen.getByRole('button',{name:'Save research'}));
+    await screen.findByText('Research ticket saved to your Slide account.');
+    const full=Array.from({length:100},(_,i)=>({...remote,id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));
+    await act(async()=>finish(response({mode:'account',tickets:full})));
+    const saved=JSON.parse(localStorage.getItem('slide:advisor:tickets:v1:viewer-a')??'{}');
+    expect(saved.tickets).toHaveLength(100);expect(saved.remoteIds).toHaveLength(100);
+    expect(saved.tickets[0].book).toBe('Fixture Book');
+    expect(saved.tickets.some((ticket:{book:string})=>ticket.book==='Other Book')).toBe(true);
+  });
+  it('does not claim a durable device save when local storage rejects it',async()=>{
+    mockApi((url,init)=>url==='/api/advisor/tickets'&&init?.method==='POST'?Promise.resolve(response({error:'Unavailable'},503)):undefined);
+    render(<ParlayAdvisor {...props()}/>);fireEvent.click(screen.getByRole('button',{name:'Find my combinations'}));
+    await screen.findByRole('heading',{name:'1 combination to consider'});
+    const fail=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new DOMException('quota','QuotaExceededError');});
+    try {
+      fireEvent.click(screen.getByRole('button',{name:'Save research'}));
+      await screen.findByText('Account and device saving are unavailable. This copy remains in this open page only.');
+      const saved=screen.getByRole('region',{name:'Saved research tickets'});
+      expect(within(saved).getByText(/This session only · share before leaving/)).toBeTruthy();
+      expect(within(saved).queryByText(/This device only/)).toBeNull();
+      expect(within(saved).getByText('Some tickets are only in this open page. Share a copy before leaving.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button',{name:'Dismiss notification'}));
+      expect(within(saved).getByText(/This session only · share before leaving/)).toBeTruthy();
+    }
+    finally {fail.mockRestore();}
+  });
+  it('updates the research URL so refresh preserves the selected sport and date',async()=>{
+    window.history.replaceState(null,'','/advisor?sport=NBA&date=2026-11-15');
+    mockApi();render(<ParlayAdvisor {...props()}/>);
+    fireEvent.change(screen.getByLabelText('Research date'),{target:{value:'2026-11-16'}});
+    await waitFor(()=>expect(new URL(window.location.href).searchParams.get('date')).toBe('2026-11-16'));
+    expect(new URL(window.location.href).searchParams.get('sports')).toBe('NBA');
+    expect(new URL(window.location.href).searchParams.has('sport')).toBe(false);
+    window.history.replaceState(null,'','/');
+  });
+});
+
+
+it('keeps browsing and pick explanations independent of the parlay event filter',async()=>{
+ const fetch=mockApi((url,init)=>{
+   if(url!=='/api/advisor'||init?.method!=='POST')return;
+   const body=JSON.parse(String(init.body));
+   return Promise.resolve(response({...evaluated(fixture(),body.constraints),selectedSelectionId:body.selectedSelectionId,analysis:null}));
+ });
+ render(<ParlayAdvisor {...props()}/>);
+ fireEvent.change(screen.getByRole('combobox',{name:'Event'}),{target:{value:'a'}});
+ fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
+ fireEvent.change(screen.getByRole('combobox',{name:'Event'}),{target:{value:'b'}});
+ expect(screen.getByRole('region',{name:'Event overview: Away b at Home b'})).toBeTruthy();
+ const card=screen.getByRole('heading',{name:'Home b to win'}).closest('article')!;
+ fireEvent.click(within(card).getByRole('button',{name:'Why this pick?'}));
+ await screen.findByText(/Your parlay settings are unchanged/);
+ const input=JSON.parse(String(fetch.mock.calls.find(([url,init])=>url==='/api/advisor'&&init?.method==='POST')?.[1]?.body));
+ expect(input.constraints.eventIds).toEqual(['b']);
+ fireEvent.click(screen.getByRole('button',{name:'All events'}));
+ expect(screen.getByRole('button',{name:'View stats for Away a at Home a'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('tab',{name:'Build a parlay'}));
+ expect((screen.getByRole('combobox',{name:'Event'}) as HTMLSelectElement).value).toBe('a');
+});
+
+it('reports session-only storage when a local-mode API save cannot persist',async()=>{
+ mockApi((url,init)=>{
+  if(url!=='/api/advisor/tickets'||init?.method!=='POST')return;
+  const id=JSON.parse(String(init.body)).id,result=evaluated().result;
+  return Promise.resolve(response({mode:'local',ticket:advisorSnapshot(fixture(),result,result.tickets[0],id,now)}));
+ });
+ render(<ParlayAdvisor {...props()}/>);fireEvent.click(screen.getByRole('button',{name:'Find my combinations'}));
+ await screen.findByRole('heading',{name:'1 combination to consider'});
+ const fail=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('storage unavailable')});
+ try {
+  fireEvent.click(screen.getByRole('button',{name:'Save research'}));
+  await screen.findByText('Device saving is unavailable. This copy remains in this open page only.');
+  const saved=screen.getByRole('region',{name:'Saved research tickets'});
+  expect(within(saved).getByText(/This session only · share before leaving/)).toBeTruthy();
+  expect(within(saved).queryByText(/This device only/)).toBeNull();
+  expect(within(saved).getByText('Some tickets are only in this open page. Share a copy before leaving.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Dismiss notification'}));
+  expect(within(saved).getByText(/This session only · share before leaving/)).toBeTruthy();
+ }
+ finally {fail.mockRestore();}
+});
+
+it.each(['local','account'] as const)('handles failed device cleanup after deleting a %s research ticket',async mode=>{
+ const value=evaluated(),ticket=advisorSnapshot(value.data,value.result,value.result.tickets[0],'7a4526a4-7e9a-4149-8cea-37b56a9aca25',now);
+ const storage='slide:advisor:tickets:v1:viewer-a';
+ localStorage.setItem(storage,JSON.stringify({tickets:[ticket],remoteIds:mode==='account'?[ticket.id]:[]}));
+ mockApi((url,init)=>url==='/api/advisor/tickets'?Promise.resolve(response(init?.method==='DELETE'?{deleted:true}:{mode,tickets:[ticket]})):undefined);
+ render(<ParlayAdvisor {...props()}/>);
+ await act(async()=>{await Promise.resolve();});
+ const saved=screen.getByRole('region',{name:'Saved research tickets'});
+ const fail=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('storage unavailable');});
+ try {
+  fireEvent.click(within(saved).getByRole('button',{name:'Remove'}));
+  if(mode==='local') {
+   await screen.findByText('This browser could not remove its saved copy. The ticket is still shown; try again when device storage is available.');
+   expect(within(saved).getByRole('button',{name:'Remove'})).toBeTruthy();
+   expect(within(saved).getByText(/This device only/)).toBeTruthy();
+  } else {
+   await screen.findByText('Removed from your account. This browser could not clear its device copy; it may reappear while offline.');
+   expect(within(saved).queryByRole('button',{name:'Remove'})).toBeNull();
+  }
+  expect(JSON.parse(localStorage.getItem(storage)!).tickets).toHaveLength(1);
+ } finally {fail.mockRestore();}
+ if(mode==='local') {
+  fireEvent.click(within(saved).getByRole('button',{name:'Remove'}));
+  await screen.findByText('Saved research ticket removed.');
+  expect(within(saved).queryByRole('button',{name:'Remove'})).toBeNull();
+  expect(JSON.parse(localStorage.getItem(storage)!).tickets).toEqual([]);
+ }
 });

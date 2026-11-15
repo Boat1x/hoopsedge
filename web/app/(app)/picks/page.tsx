@@ -15,8 +15,9 @@ import type { Game, Pick } from "@/lib/types";
 import { ANALYSIS_STATUS, recommendationsEnabled } from "@/lib/analysis";
 import { ResearchCandidates } from "@/components/ResearchCandidates";
 import { RefreshQuotes } from "@/components/RefreshQuotes";
+import controls from "@/components/NbaControls.module.css";
 
-export const metadata = { title: "Picks" };
+export const metadata = { title: "NBA model research" };
 
 const FILTERS = [
   { key: "all", label: "All", markets: null },
@@ -39,8 +40,10 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
   const viewer = await requireViewer();
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name} />;
   const context = await getDateContext();
-  const slate = await getSlate(context.date);
-  if (!slate) return <><DateNavigation {...context}/><div className="empty"><strong>Analysis not published yet — {context.date}</strong><p>Current odds unavailable. <Link href={`/nba?d=${context.date}`}>View this day’s schedule</Link></p></div></>;
+  const slate = await getSlate(context.date).catch(() => null);
+  if (!slate) return <><DateNavigation {...context}/><div className="page-head"><h1>NBA model research</h1><p className="sub">{context.date}</p></div>
+    <section className={controls.empty}><h2>No model publication is available</h2><p>Recorded model markets need a published forecast. You can still view reported team stats, explore available market evidence, and choose your own winners.</p>
+      <div className={controls.actions}><Link className="btn" href={`/nba?d=${context.date}`}>View NBA games</Link><Link href={`/advisor?sport=NBA&date=${context.date}`}>Explore with Slide</Link></div><RefreshQuotes/></section></>;
   const { m } = await searchParams;
   const filter = FILTERS.find((f) => f.key === m) ?? FILTERS[0];
   const SHOWN = 150;
@@ -65,7 +68,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
     <>
       <DateNavigation {...context}/>
       <div className="page-head">
-        <h1>{recommendationsEnabled(slate) ? "Today’s picks" : "Picks"}</h1>
+        <h1>{recommendationsEnabled(slate) ? "Today’s picks" : "NBA model research"}</h1>
         <p className="sub">NBA · {slateDay(slate.slate_date)}</p>
       </div>
       {nStarted > 0 && <p className="note" style={{ marginBottom: 16 }}>
@@ -73,9 +76,9 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
       </p>}
 
       {!recommendationsEnabled(slate) ? <div className="analysis-banner">
-        <strong>No qualifying picks right now</strong>
-        <p>{ANALYSIS_STATUS}. A pick needs a fresh executable price and validated evidence of positive estimated value. You can still research the lines below and add them to your slip. No stakes are suggested.</p>
-        <details className="why"><summary>What this means</summary><p>Validation is a separate requirement; this status does not mean every market was tested and found unprofitable.</p></details>
+        <strong>Research estimates · no validated recommendations</strong>
+        <p>Explore recorded model lines and add selections to your slip. No stakes are suggested.</p>
+        <details className="why"><summary>Model validation status</summary><p>{ANALYSIS_STATUS}. A fresh price does not establish a profitable prediction. This status does not mean every market was tested and found unprofitable.</p></details>
         <RefreshQuotes />
       </div> : straight.length === 0 ? (
         <div className="empty">
@@ -202,7 +205,7 @@ export default async function PicksPage({ searchParams }: { searchParams: Promis
         {shown.length === 0 ? (
           <p className="note">
             {filter.key === "all" ? "No lines were priced on this slate." : `No ${filter.label.toLowerCase()} were priced on this slate.`}
-            {filter.key === "player" && " DraftKings posts props on game days; fair prop lines are on each game page meanwhile."}
+            {filter.key === "player" && " Published player projections, when available, are on each game page."}
           </p>
         ) : (
           <ResearchCandidates picks={shown} games={gamesList} serverNow={Date.now()} />

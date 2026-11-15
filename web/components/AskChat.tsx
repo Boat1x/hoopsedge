@@ -8,6 +8,14 @@ import type { AnalysisArtifact } from "@/lib/assistant/artifacts";
 import type { StoredTurn } from "@/lib/assistant/storage";
 import { conflicts, legLabel } from "@/lib/legs";
 
+// Browser storage is optional; a blocked or full store must never fail a saved answer.
+function readStored(key: string, session = false): string | null {
+  try { return (session ? sessionStorage : localStorage).getItem(key); } catch { return null; }
+}
+function writeStored(key: string, value: string | null, session = false) {
+  try { const store = session ? sessionStorage : localStorage; if (value === null) store.removeItem(key); else store.setItem(key, value); } catch { /* the server still owns conversation history */ }
+}
+
 async function applyCard(
   card: AnalysisArtifact,
   getSlip: () => ReturnType<typeof useMaybeSlip>,
@@ -22,6 +30,8 @@ async function applyCard(
   if (!r.ok) throw new Error(j.error);
   const current = getSlip();
   if (!current) throw new Error("The slip is unavailable.");
+  if (current.retained || card.date !== current.date || card.modelRun !== current.packRun || card.quoteSnapshot !== current.quoteSnapshotId)
+    throw new Error("The selected date or source data changed. Re-analyze this result before adding it.");
   const next = replace ? j.legs : [...current.legs, ...j.legs];
   if (next.length > 10) throw new Error("The slip supports at most ten legs.");
   if (
@@ -89,12 +99,14 @@ export function AskChat({
     input = useRef<HTMLTextAreaElement>(null),
     end = useRef<HTMLDivElement>(null),
     inFlight = useRef(false);
+  const appliedReceipts = useRef(new Set<string>());
   const lastKey = `hoopsedge:ask:last:${scopeKey}`;
   async function refreshList() {
+    const g = generation.current;
     const r = await fetch("/api/chat");
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
-    setList(j.conversations ?? []);
+    if (g === generation.current) setList(j.conversations ?? []);
   }
   async function open(conversationId: string) {
     const g = ++generation.current;
@@ -104,6 +116,7 @@ export function AskChat({
     setLoading(true);
     setError("");
     setRetry(null);
+    setNotice("");
     try {
       const r = await fetch(
         `/api/chat?id=${encodeURIComponent(conversationId)}`,
@@ -118,11 +131,9 @@ export function AskChat({
       setId(conversationId);
       setTurns(j.conversation.messages);
       setRevision(j.conversation.revision);
-      localStorage.setItem(lastKey, conversationId);
-      setGameId(
-        [...j.conversation.messages].reverse().find((m) => m.role === "user")
-          ?.selectedGameId ?? "",
-      );
+      writeStored(lastKey, conversationId);
+      const savedGame = [...j.conversation.messages].reverse().find((m) => m.role === "user")?.selectedGameId;
+      setGameId(games.some(g => g.id === savedGame) ? savedGame : "");
     } catch (e) {
       if (g === generation.current) setError((e as Error).message);
     } finally {
@@ -140,20 +151,26 @@ export function AskChat({
     setRevision(0);
     setError("");
     setRetry(null);
-    localStorage.removeItem(lastKey);
+    setNotice("");
+    setText("");
+    writeStored(lastKey, null);
     input.current?.focus();
   }
   useEffect(() => {
     setId(crypto.randomUUID());
-    refreshList().catch((e) => setError(e.message));
-    const saved = localStorage.getItem(lastKey);
+    setBusy(false); inFlight.current = false; setText("");
+    setTurns([]); setRevision(0); setList([]); setError(""); setNotice(""); setRetry(null);
+    const saved = readStored(lastKey);
     if (saved) void open(saved);
     else setLoading(false);
+    const g = generation.current;
+    refreshList().catch((e) => { if (g === generation.current) setError(e.message); });
     return () => {
       generation.current++;
       controller.current?.abort();
     };
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (gameId && !games.some(g => g.id === gameId)) setGameId(""); }, [games, gameId]);
   useEffect(() => {
     if (turns.length)
       end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -205,18 +222,17 @@ export function AskChat({
         { role: "assistant", content: j.reply, artifacts: j.artifacts, analysis: j.analysis },
       ]);
       setRevision(j.revision ?? revision);
-      localStorage.setItem(lastKey, id);
-      await refreshList().catch(() =>
-        setNotice(
-          "Your answer was saved. Reopen Ask to refresh the history list.",
-        ),
-      );
+      writeStored(lastKey, id);
+      await refreshList().catch(() => {
+        if (g === generation.current) setNotice("Your answer was saved. Reopen Ask to refresh the history list.");
+      });
+      if (g !== generation.current) return;
       if (j.slipAction) {
         const card = j.artifacts?.find(
           (c: AnalysisArtifact) => c.id === j.slipAction.artifactId,
         );
         const receiptKey = `${lastKey}:applied:${requestId}`;
-        if (card && !sessionStorage.getItem(receiptKey)) {
+        if (card && !appliedReceipts.current.has(receiptKey) && !readStored(receiptKey, true)) {
           try {
             if (
               j.slipAction.mode === "replace" &&
@@ -231,16 +247,18 @@ export function AskChat({
             }
             await applyCard(
               card,
-              () => slipRef.current,
+              () => g === generation.current ? slipRef.current : null,
               j.slipAction.mode === "replace",
             );
-            sessionStorage.setItem(receiptKey, "1");
+            appliedReceipts.current.add(receiptKey);
+            writeStored(receiptKey, "1", true);
             setNotice(
               j.slipAction.mode === "replace"
                 ? "Slip replaced with the displayed legs."
                 : "Displayed legs added to your slip.",
             );
           } catch (e) {
+            if (g !== generation.current) return;
             setError(
               `Your analysis was saved, but the slip update was not applied: ${(e as Error).message}`,
             );
@@ -271,9 +289,9 @@ export function AskChat({
     }
   }
   const suggestions = [
-    "Show the available slate",
-    "Build a three-leg Knicks-player parlay",
-    "Analyze my slip",
+    ...(games.length ? ["Show the available slate"] : []),
+    ...(slip?.legs.length ? ["Analyze my slip"] : []),
+    "Explain how parlay odds work",
     "Explain model fair odds simply",
   ];
   return (
@@ -287,8 +305,8 @@ export function AskChat({
           Research · recommendations disabled
         </span>
       </header>
-      <div className="ask-history">
-        <label>
+      {(list.length > 0 || turns.length > 0) && <div className="ask-history">
+        {list.length > 0 && <label>
           Conversation
           <select
             aria-label="Conversation history"
@@ -296,19 +314,19 @@ export function AskChat({
             disabled={busy}
             onChange={(e) => e.target.value && open(e.target.value)}
           >
-            <option value="">New conversation</option>
+            <option value="" disabled>Choose a saved conversation</option>
             {list.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.title}
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <button className="btn quiet small" onClick={newChat}>
           New chat
         </button>
-      </div>
-      <label className="ask-game-context">
+      </div>}
+      {games.length > 0 && <label className="ask-game-context">
         Game context{" "}
         <select
           aria-label="Active game"
@@ -323,8 +341,8 @@ export function AskChat({
             </option>
           ))}
         </select>
-      </label>
-      {slip && (
+      </label>}
+      {!!slip?.legs.length && (
         <details className="ask-slip-summary">
           <summary>Current slip · {slip.legs.length} legs</summary>
           {slip.legs.length ? (
@@ -366,8 +384,7 @@ export function AskChat({
             <div className="ask-welcome">
               <h2>Understand a game. Explore a ticket.</h2>
               <p>
-                Ask about saved projections, an exact player line, or the slip
-                you already built.
+                {games.length ? "Ask about saved projections, a player line, or a slip you already built." : "Ask how odds and model estimates work. Open NBA research to explore the available games and statistics."}
               </p>
               <div className="chip-row">
                 {suggestions.map((s) => (
@@ -431,13 +448,13 @@ export function AskChat({
               Retry request
             </button>
           )}
-          <button
+          {(turns.length > 0 || list.some(c => c.id === id)) && <button
             className="btn small quiet"
             disabled={busy}
             onClick={() => open(id)}
           >
             Reopen conversation
-          </button>
+          </button>}
         </div>
       )}
       <form
@@ -575,16 +592,16 @@ function AskCard({
           review.
         </p>
       )}
-      {card.legs?.length && slip ? (
+      {card.legs?.length && slip && !closed ? (
         <div className="ask-card-actions">
-          <button
+          {!stale && <button
             className="btn small"
-            disabled={busy || pending || stale || closed}
+            disabled={busy || pending}
             onClick={() => add(false)}
           >
             Add to slip
-          </button>
-          {slip.legs.length > 0 && (
+          </button>}
+          {!stale && slip.legs.length > 0 && (
             <button
               className="btn quiet small"
               disabled={busy || pending || stale || closed}
@@ -600,36 +617,12 @@ function AskCard({
               Replace slip
             </button>
           )}
-          <button
-            className="btn quiet small"
-            disabled={busy || closed || stale}
-            onClick={() => onAsk("Analyze this candidate", card.id)}
-          >
-            Analyze
+          <button className="btn quiet small" disabled={busy || pending}
+            onClick={() => onAsk(stale ? "Re-analyze this candidate" : "Analyze this candidate", card.id)}>
+            {stale ? 'Re-analyze with current data' : 'Explain this candidate'}
           </button>
-          <button
-            className="btn quiet small"
-            disabled={busy || closed || stale}
-            onClick={() =>
-              onAsk("Compare this candidate with each leg removed", card.id)
-            }
-          >
-            Compare
-          </button>
-          <button
-            className="btn quiet small"
-            disabled={busy || closed}
-            onClick={() => onAsk("Re-analyze this candidate", card.id)}
-          >
-            Re-analyze
-          </button>
-          <button
-            className="btn quiet small"
-            disabled={busy}
-            onClick={() => onAsk("Make it three legs", card.id)}
-          >
-            Revise to three legs
-          </button>
+          {!stale && card.legs.length > 1 && <button className="btn quiet small" disabled={busy || pending}
+            onClick={() => onAsk("Compare this candidate with each leg removed", card.id)}>Compare legs</button>}
         </div>
       ) : null}
       {notice && <p role="status">{notice}</p>}

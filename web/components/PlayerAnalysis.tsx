@@ -23,12 +23,13 @@ export function PlayerAnalysis({ game, projections, picks, notes, now, run, disa
 }) {
   const [search, setSearch] = useState("");
   const [team, setTeam] = useState("");
-  const [stat, setStat] = useState("pts");
+  const [selectedStat, setStat] = useState("pts");
   const [chosen, setChosen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
   const wantScroll = useRef(false);
   const supported = STATS.filter(s => projections.some(p => finite(p.proj[s.key]?.[0])));
+  const stat = supported.some(s => s.key === selectedStat) ? selectedStat : supported[0]?.key ?? selectedStat;
   const columns = (CORE.includes(stat) ? CORE : [...CORE, stat]).filter(k => supported.some(s => s.key === k));
   const rows = useMemo(() => {
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -50,7 +51,9 @@ export function PlayerAnalysis({ game, projections, picks, notes, now, run, disa
       const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       detailRef.current.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
     }
-  }, [player]);
+  }, [player, chosen]);
+
+  if (!supported.length) return <section className={styles.workbench}><h2>Player projections unavailable</h2><p className={styles.muted}>No player projections have been published for this game. Reported team statistics and any recorded game estimates remain available above.</p></section>;
 
   return <section className={styles.workbench} aria-labelledby="player-analysis-heading">
     <div className={styles.intro}><span className={styles.eyebrow}>Players</span><h2 id="player-analysis-heading">Player & prop analysis</h2>
@@ -75,7 +78,7 @@ export function PlayerAnalysis({ game, projections, picks, notes, now, run, disa
             const on = p.athlete_id === player?.athlete_id;
             return <tr key={p.athlete_id} className={on ? styles.rowOn : undefined}>
               <th scope="row">
-                <button type="button" className={styles.pbtn} aria-pressed={on} onClick={() => { wantScroll.current = true; setChosen(p.athlete_id); }}>
+                <button type="button" className={styles.pbtn} aria-pressed={on} onClick={() => { if (chosen === p.athlete_id && window.matchMedia("(max-width: 1023px)").matches) detailRef.current?.scrollIntoView({ block: "start", behavior: "auto" }); else { wantScroll.current = true; setChosen(p.athlete_id); } }}>
                   <span className={styles.pname}>{p.player}</span>
                   <span className={styles.pteam}>{p.team}{outIds.has(p.athlete_id) ? " · out" : p.status_note ? ` · ${p.status_note}` : ""}</span>
                 </button>

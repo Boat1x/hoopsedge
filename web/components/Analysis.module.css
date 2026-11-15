@@ -113,7 +113,7 @@
 .facts > div { min-width: 0; }
 .facts > div:last-child { text-align: right; }
 .facts dt { font-size: .74rem; color: var(--ink-3); line-height: 1.4; }
-.facts dd { margin: .2rem 0 0; font-size: 1.2rem; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.facts dd { margin: .2rem 0 0; font-size: 1.2rem; font-weight: 750; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .facts > div:first-child dd, .facts > div:nth-child(2) dd { color: var(--accent); }
 .lineChoice { padding-top: .25rem; }
 .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
@@ -141,6 +141,11 @@
 .gameMarkets { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: .5rem; }
 .gameMarkets summary { cursor: pointer; padding: .75rem 0; min-height: 44px; font-weight: 650; }
 @container (max-width: 30rem) { .detailsGrid { grid-template-columns: 1fr; } .sides { grid-template-columns: 1fr; } }
+@container (max-width: 24rem) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts > div:last-child { grid-column: 1 / -1; text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .facts > div:last-child dd { text-align: right; }
+}
 
 @media (max-width: 540px) {
   .gameCard, .playerCard { padding: 1rem; }

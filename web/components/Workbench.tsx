@@ -35,12 +35,12 @@ export default function Workbench({ date, game, projections, picks, initial, run
     <PlayerAnalysis game={game} projections={projections} picks={picks} notes={notes} run={run}
       now={slip?.now ?? 0} disabled={closed} onCandidate={candidate}
       onQuote={p => slip?.addQuote(p, teams) ?? false} selected={slip?.legs ?? []}/>
-    <details className={styles.gameMarkets}><summary>Explore game totals and moneylines</summary>
-      <p className={styles.muted}>These actions add research candidates, without attaching an executable price. They do not combine bookmaker prices.</p>
+    {!closed && <details className={styles.gameMarkets}><summary>Explore game totals and moneylines</summary>
+      <p className={styles.muted}>Add a winner or total to your research slip. Book prices are checked separately.</p>
       <div className={styles.tabs}>
         {(["away", "home"] as const).map(side => <button className="add" key={side} disabled={closed} onClick={() => candidate({ game_id: game.game_id, market: "moneyline", selection: side, line: null })}>{teams[side]} to win</button>)}
         {game.book_total != null && (["over", "under"] as const).map(side => <button className="add" key={side} disabled={closed} onClick={() => candidate({ game_id: game.game_id, market: "total", selection: side, line: game.book_total })}>{side} {game.book_total} total · recorded line</button>)}
       </div>
-    </details>
+    </details>}
   </div>;
 }
