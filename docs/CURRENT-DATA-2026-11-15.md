@@ -84,3 +84,35 @@ home/away identities and reject ambiguous provider/schedule matches. NFL remains
 an exact kickoff join. Derived eligibility always uses the earlier start; the
 original provider timestamp stays in source evidence. Personal-pick quote
 cutoffs survive client-side aging and cannot extend availability.
+
+## Archived NBA publication recovery
+
+The 15:00 Eastern execution computed nine games and 2,484 contracts. Its real
+postcompute checks found seven unchanged games and two without sufficient
+injury coverage, but PostgreSQL canceled the atomic publication at its inherited
+eight-second timeout while inserting contracts. No partial slate was committed.
+A forced-rollback benchmark of the same ingest completed in 641 ms; this does
+not prove an intrinsically slow insert or rule out transient production cost.
+
+The publication RPC alone receives a bounded thirty-second ceiling. Small JSON
+work sets are extracted once, and freshness/cutoff checks run again after writes
+so a delayed transaction cannot commit expired evidence. Role/global timeouts,
+access policies, and five-minute material/twenty-minute quote limits stay intact.
+
+`recover_archived_forecast.py` provides one explicitly referenced, artifact-only
+recovery per failed execution. It verifies the original manifest and forward
+receipt, obtains one new free scoreboard/injury batch, retains exact prediction
+outputs and simulation bytes, and archives a separate linked compatibility
+record. Original prices are omitted from this recovery; current game prices
+continue to use their independent capture identity. No paid request or model
+recomputation is made, and original failed execution records are preserved.
+
+This recovery restores game and player projections and winner research. It does
+not restore expired player-prop contracts in the advisor. Those require a
+successful scheduled model/odds run; current game quote collection does not
+pretend to refresh props or establish a validated model edge.
+
+Recovery release verification: 331 Python tests, 890 web tests (including 13
+publication transaction regressions), and TypeScript passed. Independent review
+confirmed original artifact preservation and quote separation, and caught an
+eligible-game cutoff gap that is now covered by a delayed-write rollback test.
