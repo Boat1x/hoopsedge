@@ -80,7 +80,7 @@ def outcomes(leg: Leg, res: SimResult) -> np.ndarray:
         if leg.player_id not in res.player_ids:
             raise KeyError(f"player {leg.player_id} not in simulation for game {leg.game_id}")
         j = res.player_index(leg.player_id)
-        x = res.player_stat(leg.stat)[:, j]
+        x = res.player_stat(leg.stat, player_index=j)
         if leg.stat in ("dd", "td"):
             v = x - 0.5 if leg.selection in ("yes", "over") else 0.5 - x
         else:

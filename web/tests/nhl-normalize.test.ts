@@ -33,6 +33,15 @@ function box() {
 }
 
 describe("NHL schedule normalization", () => {
+  it("preserves real live and final scores without treating pregame zeroes as results", () => {
+    for (const state of ["LIVE", "CRIT", "OFF", "FINAL", "FUT"]) {
+      const raw = scheduled({ gameState: state });
+      const scored = { ...raw, homeTeam: { ...raw.homeTeam, score: 3 }, awayTeam: { ...raw.awayTeam, score: 1 } };
+      const game = parseSchedule(schedule([scored]), "2026-11-03")[0];
+      expect(game.score).toEqual(state === "FUT" ? undefined : { home: 3, away: 1 });
+    }
+    expect(parseSchedule(schedule([scheduled({ gameState: "LIVE" })]), "2026-11-03")[0].score).toBeUndefined();
+  });
   it("uses the enclosing daily-feed date when a game omits gameDate, without overriding contradictions", () => {
     const raw = scheduled(); delete (raw as Partial<typeof raw>).gameDate;
     expect(parseSchedule(schedule([raw]), "2026-11-03")[0].gameDate).toBe("2026-11-03");

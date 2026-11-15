@@ -1,5 +1,5 @@
 import { buildPredictiveNhlProjection, NHL_PREDICTIVE_VERSION } from "./model";
-import { parseBoxscore, parseRoster, parseSchedule, parseTeamSchedule } from "./normalize";
+import { parseBoxscore, parseRoster, parseSchedule, parseTeamSchedule, type NhlHistoricalGameRef } from "./normalize";
 import type { NhlGameAnalysis, NhlHistoryGame, NhlRosterPlayer, NhlSlate, NhlSource } from "./types";
 import { archiveCoversDate, type NhlHistoryArchive } from "./archive";
 
@@ -62,8 +62,8 @@ function limitedReader(read: NhlFeedReader, deadline: number) {
 }
 
 /** Today's roster is not historical lineup evidence; this loader deliberately has no backdate mode. */
-export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.now() + 45_000 }: {
-  date: string; asOf: string; read: NhlFeedReader; archive?: NhlHistoryArchive; deadline?: number;
+export async function loadNhlSlate({ date, asOf, read, archive, scheduleOnly = false, deadline = Date.now() + 45_000 }: {
+  date: string; asOf: string; read: NhlFeedReader; archive?: NhlHistoryArchive; scheduleOnly?: boolean; deadline?: number;
 }): Promise<NhlSlate> {
   const now = new Date(asOf);
   const wallClock = Date.now();
@@ -102,10 +102,17 @@ export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.
   if (!games.length) return { ...slate, status: "empty", sources: [...sources.values()] };
 
   const openGames = games.filter((g) => ["FUT", "PRE"].includes(g.state) && Date.parse(g.startTimeUTC) > now.getTime() + 120_000 && g.gameType === 2);
+  // Games, scores and personal selections must not wait behind dozens of
+  // historical boxscores. The authenticated analysis endpoint fills these in.
+  if (scheduleOnly) return { ...slate, status: "ready", sources: [...sources.values()], analysisPending: openGames.length > 0,
+    games: games.map(game => ({ game, projection: null, warnings: [], unavailableReason: openGames.some(g => g.id === game.id)
+      ? "Matchup and player analysis is loading. You can make your own selections now."
+      : "Pregame analysis is closed. Live and final scores are shown when provided." })) };
   const teams = [...new Map(openGames.flatMap((g) => [g.home, g.away]).map((t) => [t.id, t])).values()];
   const teamHistory = new Map<string, NhlHistoryGame[]>();
   const teamRosters = new Map<string, NhlRosterPlayer[]>();
   const teamWarnings = new Map<string, string[]>();
+  const teamRefs = new Map<string, NhlHistoricalGameRef[]>();
   const season = nhlSeason(date);
   const archived = new Map((archive?.schemaVersion === "nhl-history-v1" && archive.season === season ? archive.games : [])
     .filter(row => row.history.gameDate < date && /^[a-f0-9]{64}$/.test(row.source.sha256)
@@ -133,20 +140,33 @@ export async function loadNhlSlate({ date, asOf, read, archive, deadline = Date.
     try { previous = (completeArchive ? [...archived.values()].map(row => row.history).filter(g => [g.homeTeamId, g.awayTeamId].includes(team.id))
       : parseTeamSchedule(scheduleResult.value!.data, team.id, date)).sort((a, b) => b.startTimeUTC.localeCompare(a.startTimeUTC)).slice(0, HISTORY_GAMES); }
     catch { warnings.push(`${team.abbrev}: completed-game history could not be verified.`); return; }
-    const rows = await Promise.allSettled(previous.map(async (g) => {
+    teamRefs.set(team.id, previous);
+    teamHistory.set(team.id, []);
+  }));
+
+  // Fetch the newest observation for every team before moving to the next.
+  // A slow cold slate must not spend its deadline on eight games for only the
+  // first few teams and leave the rest with no usable sample.
+  for (let index = 0; index < HISTORY_GAMES; index++) {
+    await Promise.all(teams.map(async team => {
+      const g = teamRefs.get(team.id)?.[index];
+      if (!g) return;
+      try {
       const saved = archived.get(g.id);
       const history = saved ? saved.history : parseBoxscore((await feed(`/v1/gamecenter/${g.id}/boxscore`, "final")).data);
       if (saved) sources.set(`/v1/gamecenter/${g.id}/boxscore`, saved.source);
       if (history.id !== g.id || history.gameDate !== g.gameDate || history.startTimeUTC !== g.startTimeUTC || ![history.homeTeamId, history.awayTeamId].includes(team.id)) {
         throw new Error("NHL boxscore does not match its scheduled game.");
       }
-      return history;
+        teamHistory.get(team.id)!.push(history);
+      } catch { /* A failed observation is excluded; disclose the total below. */ }
     }));
-    const complete = rows.flatMap((r) => r.status === "fulfilled" ? [r.value] : []);
-    teamHistory.set(team.id, complete);
-    const missing = rows.length - complete.length;
-    if (missing) warnings.push(`${team.abbrev}: ${missing} of ${rows.length} recent boxscores could not be verified and were excluded.`);
-  }));
+  }
+  for (const team of teams) {
+    const count = teamRefs.get(team.id)?.length ?? 0;
+    const missing = count - (teamHistory.get(team.id)?.length ?? 0);
+    if (missing) teamWarnings.get(team.id)!.push(`${team.abbrev}: ${missing} of ${count} recent boxscores could not be verified and were excluded.`);
+  }
 
   // The projection is created after the last source receipt, never backdated to
   // the beginning of a potentially slow data collection request.

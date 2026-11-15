@@ -38,14 +38,14 @@ Deno.serve(async req => {
       return error ? json({ error: "Archive upload unavailable" }, 502) : json({ ...data, path });
     }
     if (body.action === "reports") {
-      if (!["capture","settlement"].includes(body.kind)||!["nhl","ufc"].includes(body.sport)||!Number.isInteger(body.offset)||body.offset<0||body.offset>10000)return json({error:"Invalid report query"},400);
+      if (!["capture","settlement"].includes(body.kind)||!["nhl","ufc","nfl"].includes(body.sport)||!Number.isInteger(body.offset)||body.offset<0||body.offset>10000)return json({error:"Invalid report query"},400);
       const {data,error}=await db.from("quant_reports").select("id,created_at,report").eq("kind",body.kind).eq("sport",body.sport).order("created_at").order("id").range(body.offset,body.offset+49);
       if(error)return json({error:"Report read unavailable"},502);
-      const rows=(data??[]).map(row=>body.kind==="capture"?{...row,report:{...row.report,sourceEvents:undefined,estimates:row.report.estimates.map((c:Record<string,unknown>)=>({...c,modelContext:undefined}))}}:{...row,report:{...row.report,sourceEvidence:undefined}});
+      const rows=(data??[]).map(row=>body.kind==="capture"?{...row,report:{...row.report,sourceEvents:undefined,estimates:Array.isArray(row.report.estimates)?row.report.estimates.map((c:Record<string,unknown>)=>({...c,modelContext:undefined})):undefined}}:{...row,report:{...row.report,sourceEvidence:undefined}});
       return json({rows,next:rows.length===50?body.offset+50:null});
     }
     if (body.action === "report") {
-      if (!["performance", "publisher", "capture", "settlement"].includes(body.kind) || !["nba", "nhl", "ufc"].includes(body.sport)) return json({ error: "Invalid report" }, 400);
+      if (!["performance", "publisher", "capture", "settlement"].includes(body.kind) || !["nba", "nhl", "ufc", "nfl"].includes(body.sport)) return json({ error: "Invalid report" }, 400);
       const id = await hash("SHA-256", new TextEncoder().encode(JSON.stringify([body.kind, body.sport, body.report])));
       const { error } = await db.from("quant_reports").upsert({ id, kind: body.kind, sport: body.sport, report: body.report }, { onConflict: "id", ignoreDuplicates: true });
       if(error)return json({error:"Report failed"},502);

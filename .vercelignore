@@ -16,3 +16,6 @@ web/.next-analysis
 private-imports
 .ingest_token
 .env*
+mobile
+mobile/**
+.playwright-mcp

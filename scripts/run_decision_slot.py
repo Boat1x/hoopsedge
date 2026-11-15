@@ -110,7 +110,14 @@ def run(args, *, ledger=None, command=None, clock=utcnow):
         step('update', cli+['update'])
         step('settlement', cli+['settle-remote', '--before', date])
         if os.environ.get('HOOPSEDGE_LEDGER') == 'supabase':
-            step('cross_sport_capture', [py, 'scripts/publish_cross_sport.py', '--scheduled-for', identity['scheduled_for']])
+            try:
+                step('cross_sport_capture', [py, 'scripts/publish_cross_sport.py', '--scheduled-for', identity['scheduled_for']])
+            except Exception as error:
+                # These sports own independent immutable claims and the same
+                # durable quota. Their outage must not suppress NBA analysis;
+                # the NBA client still enforces every shared budget halt/cap.
+                execution.event(owner, 'cross_sport_capture_failed', clock(),
+                    error_type=type(error).__name__, disposition='isolated; no automatic paid retry')
         if timestamp(clock()) >= timestamp(execution.health(clock())['deadline_at']):
             execution.event(owner, 'missed_deadline', clock(), reason='Service deadline missed; per-game cutoff remains authoritative')
         step('prediction', cli+['slate', '--date', date, '--no-log'])

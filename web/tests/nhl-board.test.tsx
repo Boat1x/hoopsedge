@@ -43,7 +43,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 afterAll(() => {
   if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", originalShowModal);
   else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
@@ -58,6 +58,56 @@ function openMatchup() {
 }
 
 describe("NHL board and matchup", () => {
+  it("shows the schedule immediately, then fills matchup and player analysis in the background", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(initialTime));
+    const ready = slate({ source: "nhl" });
+    let resolve!: (value: Response) => void;
+    const fetcher = vi.fn(() => new Promise<Response>(done => { resolve = done; }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<NhlBoard slate={{ ...ready, analysisPending: true, games: ready.games.map(row => ({ ...row, projection: null })) }} />);
+    expect(screen.getByRole("article", { name: "NYR at BOS" })).toBeTruthy();
+    expect(screen.getByText("Loading player stats and matchup analysis…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open NYR at BOS matchup" })).toBeNull();
+    await act(async () => { resolve(new Response(JSON.stringify(ready), { headers: { "content-type": "application/json" } })); });
+    expect(screen.getByRole("button", { name: "Open NYR at BOS matchup" })).toBeTruthy();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows actual completed scores and offers focused team search", () => {
+    const completed = slate();
+    completed.games[0] = { ...completed.games[0], projection: null, game: { ...completed.games[0].game, state: "OFF", score: { home: 4, away: 2 } } };
+    render(<NhlBoard slate={completed} initialView="results" />);
+    const score = screen.getByLabelText("Actual game score");
+    expect(within(score).getByText("4")).toBeTruthy();
+    expect(within(score).getByText("2")).toBeTruthy();
+    expect(screen.queryByText(/not enough verified/)).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a team" }), { target: { value: "Missing" } });
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.getByText("No teams match your search.")).toBeTruthy();
+  });
+
+  it("retains the last verified games when a background refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(initialTime));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(slate({ source: "nhl", status: "unavailable", games: [] })))));
+    render(<NhlBoard slate={slate({ source: "nhl" })} />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh" })); });
+    expect(screen.getByRole("article", { name: "NYR at BOS" })).toBeTruthy();
+    expect(screen.getByText(/Showing the last verified schedule/)).toBeTruthy();
+  });
+
+  it("reloads analysis when sport navigation supplies another schedule-only snapshot", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(initialTime));
+    const ready = slate({ source: "nhl" });
+    const fetcher = vi.fn().mockImplementation(async () => new Response(JSON.stringify(ready)));
+    vi.stubGlobal("fetch", fetcher);
+    const pending = { ...ready, analysisPending: true, games: ready.games.map(row => ({ ...row, projection: null })) };
+    const { rerender } = render(<NhlBoard slate={pending} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByRole("button", { name: "Open NYR at BOS matchup" })).toBeTruthy();
+    await act(async () => { rerender(<NhlBoard slate={{ ...pending, generatedAt: "2026-11-03T13:00:01Z" }} />); });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Open NYR at BOS matchup" })).toBeTruthy();
+  });
   it("labels demo estimates, regulation scope, and full game scope explicitly", () => {
     const { container } = render(<NhlBoard slate={slate()} />);
     expect(screen.getByText("Demo data")).toBeTruthy();

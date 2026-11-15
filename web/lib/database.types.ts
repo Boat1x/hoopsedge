@@ -10,6 +10,13 @@ export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.18" };
   public: {
     Tables: {
+      // Pending local migration 20261115160827_personal_parlays.
+      personal_parlays: {
+        Row: { user_id: string; id: string; sport: string; legs: Json; created_at: string };
+        Insert: { user_id: string; id: string; sport: string; legs: Json; created_at?: string };
+        Update: never;
+        Relationships: Rel[];
+      };
       quant_reports: {
         Row: {id:string;kind:string;sport:string;report:Json;created_at:string};
         Insert:never;Update:never;Relationships:Rel[];

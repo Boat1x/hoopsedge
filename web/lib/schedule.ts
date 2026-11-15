@@ -2,12 +2,20 @@ import type { Game } from "./types";
 export interface ScheduledGame {
   game_id: string; start_utc: string; home_abbr: string; away_abbr: string;
   home_name: string | null; away_name: string | null; status: string;
+  home_score?: number | null; away_score?: number | null;
+  home_stats?: TeamScheduleStats; away_stats?: TeamScheduleStats;
+}
+export interface TeamScheduleStats {
+  record: string | null;
+  stats: Array<{ label: string; value: string }>;
+  leaders: Array<{ name: string; label: string; value: string }>;
 }
 export interface ScheduleDay {
   sport: "nba"; schedule_date: string; status: "verified" | "unavailable" | "not_synced";
   games: ScheduledGame[]; source: string | null; source_at: string | null;
   received_at: string | null; persisted_at?: string; source_hash: string | null;
   coverage: "complete" | "partial";
+  live?: boolean;
 }
 export function joinSchedule(schedule: ScheduleDay, analysis: Game[]) {
   const exact = analysis.filter(g => g.slate_date === schedule.schedule_date);

@@ -1,44 +1,39 @@
 "use client";
 
 import { DatedLink as Link } from "./SlateDate";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { activeNavigation, mainNavigation, navigationHref } from '@/lib/navigation';
+import { Suspense } from 'react';
 
-const ITEMS: { href: string; label: string; wide?: string; icon: () => React.JSX.Element }[] = [
-  { href: "/", label: "Board", icon: BoardIcon },
-  { href: "/picks", label: "Picks", icon: PicksIcon },
-  { href: "/quant", label: "Quant", icon: BetsIcon },
-  { href: "/ask", label: "Ask", wide: "Ask Slide", icon: AskIcon },
-  { href: "/bets", label: "Bets", icon: BetsIcon },
-  { href: "/you", label: "You", icon: YouIcon },
-];
+const ICONS = { board: BoardIcon, picks: PicksIcon, research: AskIcon, record: BetsIcon, you: YouIcon };
 
-function isActive(path: string, href: string) {
-  return href === "/" ? path === "/" || path.startsWith("/game") || path === "/nhl" : path.startsWith(href);
-}
-
-export function TopNav() {
+export function TopNav() { return <Suspense fallback={null}><TopNavContent/></Suspense>; }
+function TopNavContent() {
   const path = usePathname();
+  const params = useSearchParams(), view = params.get('view');
   return (
     <nav className="nav" aria-label="Main">
-      {ITEMS.map((it) => (
-        <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined}>
-          {it.wide ?? it.label}
+      {mainNavigation(path).map((it) => (
+        <Link key={it.href} href={navigationHref(it.href, params.get('date'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
+          {it.label}
         </Link>
       ))}
     </nav>
   );
 }
 
-export function TabBar() {
+export function TabBar() { return <Suspense fallback={null}><TabBarContent/></Suspense>; }
+function TabBarContent() {
   const path = usePathname();
+  const params = useSearchParams(), view = params.get('view');
   return (
     <nav className="tabbar" aria-label="Main">
-      {ITEMS.map((it) => (
-        <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined}>
-          <it.icon />
+      {mainNavigation(path).map((it) => { const Icon = ICONS[it.icon]; return (
+        <Link key={it.href} href={navigationHref(it.href, params.get('date'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
+          <Icon />
           {it.label}
         </Link>
-      ))}
+      ); })}
     </nav>
   );
 }

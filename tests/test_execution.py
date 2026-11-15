@@ -119,6 +119,27 @@ def test_postcompute_recheck_is_off_without_rewriting_receipts(tmp_path):
     assert postcompute_recheck({},initial,tmp_path,tmp_path,{}, {},never) is initial
 
 
+def test_cross_sport_failure_does_not_stop_nba_prediction(tmp_path,monkeypatch):
+    from hoopsedge.data import publisher_store
+    m=runner(tmp_path,monkeypatch)
+    monkeypatch.setenv('HOOPSEDGE_LEDGER','supabase')
+    monkeypatch.setattr(publisher_store,'PublisherClient',lambda:SimpleNamespace(call=lambda *a,**k:None))
+    commands=[]
+    def command(argv):
+        commands.append(argv)
+        if 'scripts/publish_cross_sport.py' in argv:raise RuntimeError('fixture unrelated sport failure')
+        if 'slate' in argv:
+            root=m.PATHS.reports/'slates/2026-11-04';root.mkdir(parents=True)
+            (root/'no_games.json').write_text('{"status":"no_games_scheduled"}')
+    args=SimpleNamespace(scheduled_for=DUE,origin='github-schedule',health=False,repo='fixture',dispatched_at=DUE)
+    ledger=LocalLedger(tmp_path/'ledger',0,scope='daily-execution-v1')
+    m.run(args,ledger=ledger,command=command,clock=lambda:DUE)
+    assert any('slate' in c for c in commands)
+    assert any('evaluate' in c for c in commands)
+    events=[json.loads(p.read_text()) for p in (tmp_path/'ledger').rglob('*.json')]
+    assert any(e.get('stage')=='cross_sport_capture_failed' for e in events)
+
+
 def test_postcompute_observation_merges_scoped_checks_and_preserves_known_change(tmp_path,monkeypatch):
     from hoopsedge.live import material as m
     monkeypatch.setattr(m,'monitored_inputs',lambda base,cfg,now:base)

@@ -53,6 +53,28 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("NHL provider integration", () => {
+  it("returns a verified schedule immediately without waiting for history or rosters", async () => {
+    const f = fixture();
+    const slate = await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read, scheduleOnly: true });
+    expect(slate.status).toBe("ready");
+    expect(slate.analysisPending).toBe(true);
+    expect(slate.games).toHaveLength(1);
+    expect(slate.games[0].projection).toBeNull();
+    expect(f.read).toHaveBeenCalledTimes(1);
+    expect(f.read).toHaveBeenCalledWith(`/v1/schedule/${DATE}`, "current");
+  });
+  it("collects recent history fairly across teams before loading older observations", async () => {
+    const f = fixture();
+    const first = Array.from({ length: 8 }, (_, i) => historical(2026020200 + i, `2026-10-${20 + i}`));
+    const second = Array.from({ length: 8 }, (_, i) => historical(2026020300 + i, `2026-10-${20 + i}`));
+    f.payloads.set("/v1/club-schedule-season/NYR/20262027", { games: first });
+    f.payloads.set("/v1/club-schedule-season/NJD/20262027", { games: second });
+    for (const game of [...first, ...second]) f.payloads.set(`/v1/gamecenter/${game.id}/boxscore`, game);
+    await loadNhlSlate({ date: DATE, asOf: NOW, read: f.read });
+    const paths = f.read.mock.calls.map(([path]) => path).filter(path => path.includes("boxscore"));
+    expect(paths.slice(0, 2)).toEqual(["/v1/gamecenter/2026020207/boxscore", "/v1/gamecenter/2026020307/boxscore"]);
+    expect(paths.slice(2, 4)).toEqual(["/v1/gamecenter/2026020206/boxscore", "/v1/gamecenter/2026020306/boxscore"]);
+  });
   it("serves archived completed games without fetching history while refreshing schedule and roster", async () => {
     const f = fixture();
     const { parseBoxscore } = await import('@/lib/nhl/normalize');

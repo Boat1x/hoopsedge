@@ -99,10 +99,19 @@ class SimResult:
     def total(self) -> np.ndarray:
         return self.pts.sum(axis=1)
 
-    def player_stat(self, stat: str) -> np.ndarray:
+    def player_stat(self, stat: str, *, player_index: int | None = None) -> np.ndarray:
         """(S, P) array for a stat or combo: pts, reb, ast, fg3m, stl, blk, tov,
-        pra, pr, pa, ra, sb (stl+blk), dd (double-double), td (triple-double), min."""
-        c = {k: self.pcounts[:, :, i] for i, k in enumerate(COMPONENTS)}
+        pra, pr, pa, ra, sb, dd, td, min; (S,) when one player is requested.
+
+        Slice before deriving totals. Pricing thousands of props previously
+        rebuilt points and rebounds for the whole roster for every quote.
+        """
+        counts = self.pcounts if player_index is None else self.pcounts[:, player_index, :]
+        if stat == "min":
+            return self.minutes if player_index is None else self.minutes[:, player_index]
+        if stat in COMPONENTS:
+            return counts[..., COMPONENTS.index(stat)]
+        c = {k: counts[..., i] for i, k in enumerate(COMPONENTS)}
         pts = 2 * c["fg2m"] + 3 * c["fg3m"] + c["ftm"]
         reb = c["oreb"] + c["dreb"]
         base = {"pts": pts, "reb": reb, "ast": c["ast"], "fg3m": c["fg3m"], "stl": c["stl"],
@@ -110,8 +119,6 @@ class SimResult:
                 "ftm": c["ftm"], "fg2m": c["fg2m"]}
         if stat in base:
             return base[stat]
-        if stat == "min":
-            return self.minutes
         if stat == "pra":
             return pts + reb + c["ast"]
         if stat == "pr":

@@ -5,7 +5,7 @@ const MARKETS=new Set(['h2h','spreads','totals','player_points','player_rebounds
 export function validateRequest(body: unknown, now=Date.now()) {
  if(!body||typeof body!=='object')throw Error('Invalid request');
  const {path,params,scheduled_for}=body as {path:string;params:Record<string,string>;scheduled_for:string};
- if(typeof path!=='string'||!/^\/sports(?:\/basketball_nba\/(?:events(?:\/[a-zA-Z0-9]+\/odds)?|odds)|\/(?:icehockey_nhl|mma_mixed_martial_arts)\/odds)?$/.test(path))throw Error('Endpoint not allowed');
+ if(typeof path!=='string'||!/^\/sports(?:\/basketball_nba\/(?:events(?:\/[a-zA-Z0-9]+\/odds)?|odds)|\/(?:icehockey_nhl|mma_mixed_martial_arts|americanfootball_nfl)\/odds)?$/.test(path))throw Error('Endpoint not allowed');
  if(!params||Object.values(params).some(v=>typeof v!=='string')||Object.keys(params).some(k=>!['markets','bookmakers','regions','oddsFormat','dateFormat','includeLinks','includeSids','includeBetLimits'].includes(k)))throw Error('Parameters not allowed');
  if(params.bookmakers&&params.bookmakers!==BOOKS)throw Error('Books not allowed');
  if(params.regions&&params.regions!=='us')throw Error('Region not allowed');
@@ -17,13 +17,14 @@ export function validateRequest(body: unknown, now=Date.now()) {
  if(path.endsWith('/odds')&&!markets.length)throw Error('Markets required');
  if(!path.endsWith('/odds')&&markets.length)throw Error('Unexpected markets');
  if(/icehockey_nhl|mma_mixed_martial_arts/.test(path)&&params.markets!=='h2h')throw Error('Cross-sport moneylines only');
+ if(path.includes('americanfootball_nfl')&&params.markets!=='h2h,spreads,totals')throw Error('NFL game markets only');
  const at=Date.parse(scheduled_for);
  if(!Number.isFinite(at)||at>now||now-at>4*3600_000||at%60_000)throw Error('Slot outside start window');
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at);
  const part=(k:string)=>parts.find(p=>p.type===k)?.value;
  const slot=`${part('hour')}:${part('minute')}`, day=`${part('year')}-${part('month')}-${part('day')}`;
  if(!['10:41','17:17','18:41'].includes(slot)||at<Date.parse('2026-11-07T05:00:00Z')||now>=Date.parse('2026-12-07T05:00:00Z'))throw Error('Unapproved slot');
- const canonical=JSON.stringify([new Date(at).toISOString(),path,/icehockey_nhl|mma_mixed_martial_arts/.test(path)?'h2h':Object.fromEntries(Object.entries(params).sort())]);
+ const canonical=JSON.stringify([new Date(at).toISOString(),path,/icehockey_nhl|mma_mixed_martial_arts/.test(path)?'h2h':path.includes('americanfootball_nfl')?'h2h,spreads,totals':Object.fromEntries(Object.entries(params).sort())]);
  return {path,params,scheduled_for:new Date(at).toISOString(),day,cost:markets.length,key:createHash('sha256').update(canonical).digest('hex'),headroom:slot==='10:41'?200:slot==='17:17'?100:0};
 }
 export type ProxyState={attempts:Record<string,{day:string;slot:string;cost:number;purpose?:string}>;halted?:string};

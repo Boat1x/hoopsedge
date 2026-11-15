@@ -94,7 +94,13 @@ function scheduledGame(value: unknown): NhlGame | null {
   if (kind !== 2 && kind !== 3) return null;
   const home = team(row.homeTeam), away = team(row.awayTeam);
   if (home.id === away.id) invalid("identical home and away teams");
-  return { ...datedStart(row), home, away, gameType: kind, state: gameState(row) };
+  const homeScore = record(row.homeTeam, "home team").score;
+  const awayScore = record(row.awayTeam, "away team").score;
+  const state = gameState(row);
+  const scored = ["LIVE", "CRIT", "OFF", "FINAL"].includes(state) && homeScore !== undefined && awayScore !== undefined;
+  return { ...datedStart(row), home, away, gameType: kind, state,
+    ...(scored ? { score: { home: count(homeScore, "home score", 30), away: count(awayScore, "away score", 30) } } : {}),
+  };
 }
 
 /** Exact requested date only: a missing day cannot be interpreted as no games. */

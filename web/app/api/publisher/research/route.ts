@@ -5,6 +5,7 @@ import {getQuantDesk} from '@/lib/quant/data';
 import {buildCapture,CROSS_SPORT_KEYS,type CrossSport,type StoredCapture} from '@/lib/quant/capture';
 import {collectFinalResults} from '@/lib/quant/settlement';
 import {evaluateCrossSport,type FinalResult} from '@/lib/quant/performance';
+import {buildNflMarketCapture,NFL_ODDS_MARKETS,NFL_ODDS_SPORT} from '@/lib/nfl/markets';
 export const maxDuration=120;
 export async function POST(req:Request){
  const token=req.headers.get('x-hoopsedge-token')??'';
@@ -16,7 +17,17 @@ export async function POST(req:Request){
  try{
   await store('health');
   const text=await req.text();if(text.length>900000)throw Error('Oversized capture');
-  const body=JSON.parse(text);if(!['NHL','UFC'].includes(body.sport))throw Error('Unsupported sport');
+  const body=JSON.parse(text);if(!['NHL','UFC','NFL'].includes(body.sport))throw Error('Unsupported sport');
+  if(body.sport==='NFL'){
+   validateRequest({path:`/sports/${NFL_ODDS_SPORT}/odds`,params:{markets:NFL_ODDS_MARKETS},scheduled_for:body.scheduledFor});
+   // NFL captures publish prices only. Its descriptive scoring baseline has no
+   // calibrated win probabilities or historical forecast cohort to evaluate.
+   if(body.action==='evaluate')return Response.json({status:'not-commissioned',reason:'NFL model evaluation is not commissioned.'},{headers:{'cache-control':'no-store'}});
+   if(body.action!==undefined&&body.action!=='capture')throw Error('Unsupported NFL action');
+   const report=buildNflMarketCapture(body.events,body.receivedAt,body.scheduledFor);
+   const published=await store('report',{kind:'capture',sport:'nfl',report});
+   return Response.json({...published,offers:report.offers.length,modeled:0,exclusions:report.exclusions,sourceSha256:report.sourceSha256},{headers:{'cache-control':'no-store'}});
+  }
   const sport=body.sport as CrossSport;
   validateRequest({path:`/sports/${CROSS_SPORT_KEYS[sport]}/odds`,params:{markets:'h2h'},scheduled_for:body.scheduledFor});
   if(body.action==='evaluate'){

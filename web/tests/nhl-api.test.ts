@@ -6,9 +6,22 @@ vi.mock("@/lib/data", () => ({ getViewer: mocks.viewer }));
 vi.mock("@/lib/env", () => ({ DEMO: false }));
 vi.mock("@/lib/nhl/data", () => ({ getNhlSlate: mocks.slate }));
 import { POST } from "@/app/api/nhl/ask/route";
+import { GET } from "@/app/api/nhl/slate/route";
 const request = (body: unknown) => new Request("http://localhost/api/nhl/ask", { method: "POST", headers: {origin:"http://localhost"}, body: JSON.stringify(body) });
 beforeEach(() => { vi.clearAllMocks(); mocks.viewer.mockResolvedValue({ userId: "test-viewer", groups: [{}] }); mocks.slate.mockResolvedValue(createDemoNhlSlate(new Date("2026-11-03T14:00:00Z"))); });
 describe("NHL assistant API boundaries", () => {
+  it("protects the background analysis endpoint and never caches private responses publicly", async () => {
+    mocks.viewer.mockResolvedValue(null);
+    const denied = await GET();
+    expect(denied.status).toBe(401);
+    expect(mocks.slate).not.toHaveBeenCalled();
+    expect(denied.headers.get("Cache-Control")).toBe("private, no-store");
+    mocks.viewer.mockResolvedValue({ groups: [{}] });
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).sport).toBe("NHL");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
   it("rejects cross-origin and oversized requests before calling a provider", async () => {
     expect((await POST(new Request("http://localhost/api/nhl/ask",{method:"POST",headers:{origin:"https://other.example"},body:JSON.stringify({question:"Analyze Rangers"})}))).status).toBe(403);
     expect((await POST(request({question:"Analyze Rangers",padding:"x".repeat(10000)}))).status).toBe(400);

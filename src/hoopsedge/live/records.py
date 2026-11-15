@@ -75,12 +75,13 @@ class ReplaySimulation:
     @property
     def total(self): return self.pts.sum(axis=1)
     def player_index(self, pid): return self.player_ids.index(pid)
-    def player_stat(self, stat):
-        if stat in self.stats: return self.stats[stat]
+    def player_stat(self, stat, *, player_index=None):
+        values = self.stats if player_index is None else {s: a[:, player_index] for s, a in self.stats.items()}
+        if stat in values: return values[stat]
         combos = {"pra": ["pts", "reb", "ast"], "pr": ["pts", "reb"], "pa": ["pts", "ast"], "ra": ["reb", "ast"], "sb": ["stl", "blk"]}
-        if stat in combos: return sum(self.stats[s] for s in combos[stat])
+        if stat in combos: return sum(values[s] for s in combos[stat])
         if stat in ("dd", "td"):
-            return (sum((self.stats[s] >= 10).astype(int) for s in ("pts", "reb", "ast", "stl", "blk")) >= (2 if stat == "dd" else 3)).astype(int)
+            return (sum((values[s] >= 10).astype(int) for s in ("pts", "reb", "ast", "stl", "blk")) >= (2 if stat == "dd" else 3)).astype(int)
         raise KeyError(stat)
 
 
