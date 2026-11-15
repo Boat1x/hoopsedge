@@ -174,7 +174,7 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     home: { ...game.home, abbr: game.home.abbrev }, away: { ...game.away, abbr: game.away.abbrev },
     homeScore: game.score?.home, awayScore: game.score?.away,
     homeProbability: projection && isPregame(game, now) ? projection.moneyline.homeWin : undefined,
-    quote: odds?.[0] ? { book: odds[0].book, home: odds[0].home, away: odds[0].away, quotedAt: odds[0].quotedAt } : null,
+    quote: odds?.[0] ? { book: odds[0].book, home: odds[0].home, away: odds[0].away, quotedAt: odds[0].quotedAt, cutoffAt: odds[0].cutoffAt } : null,
     summary: projection ? "Research model estimate · Starting goalies unconfirmed" : undefined,
     detailHref: `/nhl?game=${encodeURIComponent(game.id)}`,
   }));

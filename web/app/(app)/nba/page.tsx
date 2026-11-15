@@ -43,7 +43,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       summary: game.home_stats?.record && game.away_stats?.record ? `${game.away_abbr} ${game.away_stats.record} · ${game.home_abbr} ${game.home_stats.record}`
         : compatible ? 'Recorded model research available' : 'Choose your winners or explore reported stats',
       detailHref: `/game/${game.game_id}?d=${date}`,
-      quote: nbaIndependentWinnerQuote(schedule.status === "verified" && schedule.games.some(row => row.game_id === game.game_id) ? nbaIndependentMarkets(game, currentMarkets.captures, context.serverNow) : [], compatible ? nbaPersonalQuote(slate, game.game_id) : null),
+      quote: nbaIndependentWinnerQuote(schedule.status === "verified" && schedule.games.some(row => row.game_id === game.game_id) ? nbaIndependentMarkets(game, currentMarkets.captures, context.serverNow, schedule.games) : [], compatible ? nbaPersonalQuote(slate, game.game_id) : null),
     };
   });
   const link = (path: string) => context.explicit ? `${path}${path.includes('?') ? '&' : '?'}d=${date}` : path;

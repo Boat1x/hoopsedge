@@ -10,7 +10,7 @@ import { changedGames, materialVerified } from "../material";
 import { marketKey } from "../market";
 import { nbaAnalysisMatchesSchedule } from "../nbaPersonalPicks";
 import { evaluateNhlLine } from "../nhl/model";
-import { gameMarketsForEvent, type GameMarketEvent, type StoredGameMarketCapture } from "../markets/capture";
+import { gameMarketsForEvent, sameGameMarketEvent, type GameMarketEvent, type StoredGameMarketCapture } from "../markets/capture";
 
 export const ADVISOR_VALIDATION = "Research estimate; prospective betting profitability has not been established.";
 const stamp = (v: unknown) => typeof v === "string" ? Date.parse(v) : NaN;
@@ -101,11 +101,11 @@ export function nbaAdvisorEvents(slate: Slate | null, games: Game[], picks: Pick
 
 /** Standalone game quotes are source evidence, never a new forecast. Exact
  * contracts may retain their separately dated frozen model; new lines stay unmodeled. */
-function attachGameMarketPrices(event: AdvisorEvent, identity: GameMarketEvent, captures: StoredGameMarketCapture[], now: number): AdvisorEvent {
-  if (stamp(event.startsAt) !== stamp(identity.startsAt)) return event;
-  const offers = gameMarketsForEvent(identity, captures, now);
+function attachGameMarketPrices(event: AdvisorEvent, identity: GameMarketEvent, captures: StoredGameMarketCapture[], now: number, scheduleEvents: GameMarketEvent[]): AdvisorEvent {
+  if (!event.startsAt || !sameGameMarketEvent(identity, { home: identity.home, away: identity.away, startsAt: event.startsAt })) return event;
+  const offers = gameMarketsForEvent(identity, captures, now, scheduleEvents);
   if (!offers.length) return event;
-  const output = { ...event, selections: event.selections.map(selection => ({ ...selection, quotes: [...selection.quotes], warnings: [...selection.warnings] })), warnings: [...event.warnings] };
+  const output = { ...event, startsAt: new Date(Math.min(stamp(event.startsAt), ...offers.map(offer => stamp(offer.startsAt)))).toISOString(), selections: event.selections.map(selection => ({ ...selection, quotes: [...selection.quotes], warnings: [...selection.warnings] })), warnings: [...event.warnings] };
   for (const offer of offers) {
     const market = offer.market === "h2h" ? "moneyline" : offer.market === "spreads" ? "spread" : "total";
     const known = output.selections.filter(selection => selection.market === market).flatMap(selection => selection.quotes.filter(quote => quote.bookKey === offer.bookKey).map(quote => ({ selection, quote })));
@@ -144,20 +144,22 @@ function attachGameMarketPrices(event: AdvisorEvent, identity: GameMarketEvent, 
 
 export function attachNbaGameMarkets(events: AdvisorEvent[], schedule: ScheduleDay, captures: StoredGameMarketCapture[], now: number): AdvisorEvent[] {
   if (schedule.status !== "verified") return events;
+  const identities: GameMarketEvent[] = schedule.games.map(game => ({ sport: "NBA", home: game.home_name || game.home_abbr, away: game.away_name || game.away_abbr, startsAt: game.start_utc, status: game.status }));
   return events.map(event => {
     const matches = schedule.games.filter(game => event.sport === "NBA" && event.id === `NBA:${game.game_id}`);
     if (matches.length !== 1) return event;
     const game = matches[0];
-    return attachGameMarketPrices(event, { sport: "NBA", home: game.home_name || game.home_abbr, away: game.away_name || game.away_abbr, startsAt: game.start_utc, status: event.status }, captures, now);
+    return attachGameMarketPrices(event, { sport: "NBA", home: game.home_name || game.home_abbr, away: game.away_name || game.away_abbr, startsAt: game.start_utc, status: event.status }, captures, now, identities);
   });
 }
 
 export function attachNhlGameMarkets(events: AdvisorEvent[], slate: NhlSlate, captures: StoredGameMarketCapture[], now: number): AdvisorEvent[] {
+  const identities: GameMarketEvent[] = slate.games.map(({ game }) => ({ sport: "NHL", home: game.home.name, away: game.away.name, startsAt: game.startTimeUTC, status: game.state }));
   return events.map(event => {
     const matches = slate.games.filter(row => event.sport === "NHL" && event.id === `NHL:${row.game.id}`);
     if (matches.length !== 1) return event;
     const { game } = matches[0];
-    return attachGameMarketPrices(event, { sport: "NHL", home: game.home.name, away: game.away.name, startsAt: game.startTimeUTC, status: event.status }, captures, now);
+    return attachGameMarketPrices(event, { sport: "NHL", home: game.home.name, away: game.away.name, startsAt: game.startTimeUTC, status: event.status }, captures, now, identities);
   });
 }
 

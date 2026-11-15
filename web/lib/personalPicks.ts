@@ -12,7 +12,7 @@ export interface PersonalPickGame {
   homeProbability?: number | null;
   summary?: string;
   detailHref?: string;
-  quote?: { book: string; home: number; away: number; quotedAt: string } | null;
+  quote?: { book: string; home: number; away: number; quotedAt: string; cutoffAt?: string } | null;
 }
 export interface PersonalSelection { gameId: string; side: PickSide }
 export interface PersonalTicket {
@@ -78,7 +78,8 @@ export function personalParlayPrice(picks: PersonalSelection[], games: PersonalP
   let book: string | undefined, decimal = 1;
   for (const pick of picks) {
     const quote = games.find(game => game.id === pick.gameId)?.quote;
-    if (!quote || !quote.book || (book && quote.book !== book)) return null;
+    if (!quote || !quote.book || (book && quote.book !== book)
+      || quote.cutoffAt != null && (!Number.isFinite(Date.parse(quote.cutoffAt)) || now >= Date.parse(quote.cutoffAt))) return null;
     const at = Date.parse(quote.quotedAt), price = quote[pick.side];
     if (!Number.isFinite(at) || at > now || now - at > 20 * 60_000 || !Number.isFinite(price) || Math.abs(price) < 100) return null;
     book = quote.book;

@@ -18,7 +18,7 @@ export interface GameMarketCapture {
 }
 export interface StoredGameMarketCapture { id: string; created_at: string; report: GameMarketCapture }
 export interface RecordedGameMarket extends GameMarketOffer {
-  captureId: string; receivedAt: string; capturedAt: string; state: "fresh" | "stale" | "closed";
+  captureId: string; receivedAt: string; capturedAt: string; providerStartsAt?: string; state: "fresh" | "stale" | "closed";
 }
 type Obj = Record<string, unknown>;
 const object = (value: unknown): Obj | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Obj : null;
@@ -36,6 +36,7 @@ function canonical(value: unknown): unknown {
 }
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const MAX_QUOTE_AGE = 20 * 60_000;
+const gameDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /** Only the scheduled publisher calls this; page views read stored captures. */
 export function buildGameMarketCapture(sport: GameMarketSport, events: unknown, receivedAt: string, scheduledFor: string, now = Date.now()): GameMarketCapture {
@@ -118,22 +119,36 @@ export function sameGameMarketEvent(game: GameMarketEvent, offer: Pick<GameMarke
   const same = (a: string, b: string) => game.sport === "NBA" ? sameTeam(a, b) : norm(a) === norm(b);
   return !!norm(game.home) && !!norm(game.away) && !same(game.home, game.away)
     && same(offer.home, game.home) && same(offer.away, game.away)
-    && Number.isFinite(timestamp(game.startsAt)) && timestamp(offer.startsAt) === timestamp(game.startsAt);
+    && Number.isFinite(timestamp(game.startsAt)) && Number.isFinite(timestamp(offer.startsAt))
+    && Math.abs(timestamp(offer.startsAt) - timestamp(game.startsAt)) <= (game.sport === "NFL" ? 0 : 15 * 60_000)
+    && gameDate.format(new Date(game.startsAt)) === gameDate.format(new Date(offer.startsAt));
 }
 
 /** Latest exact book market wins. Changed lines supersede prior contracts;
  * conflicting prices at one source timestamp are withheld rather than guessed. */
-export function gameMarketsForEvent(game: GameMarketEvent, captures: StoredGameMarketCapture[], now = Date.now()): RecordedGameMarket[] {
+export function gameMarketsForEvent(game: GameMarketEvent, captures: StoredGameMarketCapture[], now = Date.now(), scheduleEvents: GameMarketEvent[] = [game]): RecordedGameMarket[] {
+  const eligible = captures.filter(capture => capture.report.sport === game.sport && timestamp(capture.created_at) <= now && timestamp(capture.report.receivedAt) <= now);
+  const providerIds = new Set<string>();
+  for (const capture of eligible) {
+    const matching = capture.report.sourceEvents.map(object).filter(event => event && event.sport_key === GAME_MARKET_SPORTS[game.sport]
+      && typeof event.id === "string" && typeof event.home_team === "string" && typeof event.away_team === "string" && typeof event.commence_time === "string"
+      && sameGameMarketEvent(game, { home: event.home_team, away: event.away_team, startsAt: event.commence_time }));
+    if (matching.length > 1) return [];
+    matching.forEach(event => providerIds.add(event!.id as string));
+  }
+  if (providerIds.size !== 1) return [];
+  const matchingOffers = eligible.flatMap(capture => capture.report.offers).filter(offer => sameGameMarketEvent(game, offer));
+  if (matchingOffers.some(offer => scheduleEvents.filter(peer => peer.sport === game.sport && sameGameMarketEvent(peer, offer)).length !== 1)) return [];
+  const effectiveStart = Math.min(timestamp(game.startsAt), ...matchingOffers.map(offer => timestamp(offer.startsAt)));
   const latest = new Map<string, { offer: RecordedGameMarket; conflict: boolean }>();
   const signature = (offer: GameMarketOffer) => JSON.stringify([...offer.sides].sort((a, b) => a.selection.localeCompare(b.selection)));
-  for (const capture of captures) {
-    if (capture.report.sport !== game.sport || timestamp(capture.created_at) > now || timestamp(capture.report.receivedAt) > now) continue;
+  for (const capture of eligible) {
     for (const offer of capture.report.offers) {
       if (!sameGameMarketEvent(game, offer)) continue;
       const key = `${offer.bookKey}:${offer.market}`;
-      const state: RecordedGameMarket["state"] = game.status !== "scheduled" || now >= timestamp(game.startsAt) - 120_000 ? "closed"
+      const state: RecordedGameMarket["state"] = game.status !== "scheduled" || now >= effectiveStart - 120_000 ? "closed"
         : now - timestamp(offer.quotedAt) >= MAX_QUOTE_AGE ? "stale" : "fresh";
-      const next = { ...offer, state, captureId: capture.id, receivedAt: capture.report.receivedAt, capturedAt: capture.created_at };
+      const next = { ...offer, startsAt: new Date(effectiveStart).toISOString(), providerStartsAt: offer.startsAt, state, captureId: capture.id, receivedAt: capture.report.receivedAt, capturedAt: capture.created_at };
       const current = latest.get(key);
       if (!current || timestamp(offer.quotedAt) > timestamp(current.offer.quotedAt)) latest.set(key, { offer: next, conflict: false });
       else if (timestamp(offer.quotedAt) === timestamp(current.offer.quotedAt)) {
