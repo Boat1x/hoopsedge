@@ -21,6 +21,35 @@ beforeEach(() => {
 });
 
 describe("advisor API boundary", () => {
+  it("returns full large market evidence through streamed GET and POST JSON envelopes", async () => {
+    const data = advisorFixture(), event = data.events[0], selection = event.selections[0];
+    event.selections = Array.from({ length: 2678 }, (_, index) => ({ ...selection,
+      id: `NBA:1:market:${index}`, label: `Jokić — Montréal 東京 🏀 ${index}`,
+      quotes: [{ ...selection.quotes[0], id: `NBA:1:quote:${index}`, sourceId: 'snapshot:é🏀東京'.repeat(180) }],
+    }));
+    data.events = [event];
+    expect(new TextEncoder().encode(JSON.stringify(data)).byteLength).toBeGreaterThan(7_000_000);
+    fx.data.mockResolvedValue(data);
+    const input = payload(); input.constraints.eventIds = [];
+    const getResponse = await GET(new Request('https://slide.test/api/advisor?sports=NBA&date=2026-11-15'));
+    const postResponse = await POST(request(input));
+    for (const response of [getResponse, postResponse]) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.headers.get('content-type')).toBe('application/json');
+      expect(response.headers.has('content-length')).toBe(false);
+      // A complete payload over 7 MB must not be returned in one buffered chunk.
+      const reader = response.clone().body!.getReader();
+      expect((await reader.read()).value?.byteLength).toBeLessThanOrEqual(64 * 1024);
+      void reader.cancel();
+    }
+    expect(await getResponse.json()).toEqual(data);
+    const post = await postResponse.json();
+    expect(post.data).toEqual(data);
+    expect(post.data.events[0].selections).toHaveLength(2678);
+    expect(post.result.constraints.eventIds).toEqual([]);
+    expect(post.analysis).toBeNull(); expect(post.selectedSelectionId).toBeNull();
+  });
   it("requires authentication, group membership and same-origin POST before loading sources", async () => {
     fx.viewer.mockResolvedValue(null); expect((await GET(new Request("https://slide.test/api/advisor?sports=NBA"))).status).toBe(401);
     expect((await POST(request())).status).toBe(401);

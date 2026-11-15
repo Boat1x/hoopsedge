@@ -24,6 +24,8 @@ Target presets use a visible ±15% band around decimal odds. The range can be ed
 
 `GET /api/advisor?sports=NBA,NHL&date=YYYY-MM-DD` returns current research. `POST /api/advisor` accepts constraints and an optional question/focused selection, then re-reads sources, interprets intent, searches and explains. Both require group membership. Mutations also require same origin, bounded bodies and the existing analysis concurrency/rate limits.
 
+Responses above 1 MiB stream JSON in 64 KiB byte chunks with private, no-store headers and no Content-Length. The client still reads the complete JSON envelope; market evidence is not truncated to fit a buffered function response. This matters for full NBA publications: the retained November 15 dataset produced a 7,120,916-byte advisor response.
+
 `/api/advisor/tickets` reads, saves and deletes private research copies. The save API reconstructs the exact ticket from current server inputs, rechecks each quote after search and refuses changes/expiration. The database independently rejects invalid arithmetic, malformed snapshots and expiration during insertion. Owner RLS and group membership isolate copies; timestamps are assigned by the database and updates are disallowed. Saves retry idempotently per owner.
 
 Account records and device copies are private personal notes, not signed source attestations. They are never consumed by the search, explanation evidence, model training, outcome grading or performance record. Direct authenticated writes can only affect one's own private notes. A device fallback remains explicitly labeled and historical. Share creates text for the user; no wager placement or sportsbook transfer occurs.
@@ -31,5 +33,7 @@ Account records and device copies are private personal notes, not signed source 
 ## Operations and acceptance
 
 The additive `advisor_tickets` migration must precede deployment of account saves. No publisher cadence, paid request ceiling or activation window is changed. Scheduled captures may be outside the 20-minute window; the builder then explains the shortage instead of claiming a current price. Research remains available independently of price eligibility.
+
+NBA schedule/statistics reads await fresh free-feed evidence when Next's cached receipt is over three minutes old. Concurrent refreshes share an in-flight request, with at most one retry for transient transport failures. Original evidence timestamps remain intact; only failed recovery falls back to the saved schedule.
 
 Tests cover adapters and source reconstruction, model identity, exact target arithmetic, one-event/book constraints, bounded search, negation/ambiguity, scoped explanations, account/API isolation, PostgreSQL policies, stale-save races, device drafts, expiration and out-of-order UI responses. The local fictional fixture is guarded by the existing DEMO switch, disabled on Vercel; it is never a production fallback.
