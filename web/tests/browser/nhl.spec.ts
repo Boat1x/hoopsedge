@@ -27,7 +27,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     // No browser request may reach an NHL feed, sportsbook or other external host.
     await page.route(/^https?:\/\//, route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
     await page.goto('/nhl');
-    await expect(page.getByRole('heading', { level: 1, name: 'NHL analysis' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'NHL' })).toBeVisible();
     await expect(page.getByText('Demo data', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Slide Picks home' })).toBeVisible();
     await expect(page.locator('.gslip')).toHaveCount(0);
@@ -70,6 +70,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await dialog.getByRole('button', { name: 'Reset scenario' }).click();
     await expect(dialog.getByRole('heading', { name: 'Baseline comparison' })).toBeVisible();
     await dialog.getByRole('tab', { name: 'Model insights', exact: true }).click();
+    await dialog.locator('summary').filter({ hasText: 'Historical validation results' }).click();
     await expect(dialog.getByRole('region', { name: 'Historical validation results' })).toBeVisible();
     await expect(dialog.getByText(/Player variability was fitted through/)).toBeVisible();
     await dialog.getByLabel('NHL question', { exact: true }).fill('Project NYR Sample center');

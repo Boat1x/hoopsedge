@@ -5,8 +5,7 @@ import { NhlHistoricalPerformance } from "./NhlHistoricalPerformance";
 export function NhlModelInsights({ projection }: { projection: NhlProjection }) {
   return <>
     <h3>Model insights</h3>
-    <p className={styles.notice}>Retrospective validation results are available below. Prospective calibration remains unestablished. Scenario results are experimental and do not replace this baseline.</p>
-    <NhlHistoricalPerformance modelVersion={projection.modelVersion} />
+    <p className={styles.notice}>Prospective calibration remains unestablished. Scenario results are experimental and do not replace this baseline.</p>
     <dl className={styles.metaGrid}>
       <div><dt>Model version</dt><dd>{projection.modelVersion}</dd></div>
       <div><dt>Prediction cutoff</dt><dd><time dateTime={projection.asOf}>{projection.asOf}</time></dd></div>
@@ -18,6 +17,7 @@ export function NhlModelInsights({ projection }: { projection: NhlProjection }) 
     <p>Player rates shrink toward the observed skater pool and scale by recent average ice time and matchup strength. Goalie saves use opponent shot volume and a save probability shrunk over {projection.assumptions.goaliePriorShots} prior shots.</p>
     <h3>Uncertainty and missing inputs</h3>
     <p>Displayed outcome ranges describe randomness under the assumed count model. They are not confidence intervals for fitted parameters. Shot-quality xG, verified starters, special-team deployment, injuries and travel effects are unavailable.</p>
-    <ul className={styles.warnings}>{[...projection.warnings, ...projection.limits].map((text, i) => <li key={i}>{text}</li>)}</ul>
+    <details className={styles.sources}><summary>Input limitations</summary><ul className={styles.warnings}>{[...new Set([...projection.warnings, ...projection.limits])].map((text, i) => <li key={i}>{text}</li>)}</ul></details>
+    <details className={styles.sources}><summary>Historical validation results</summary><NhlHistoricalPerformance modelVersion={projection.modelVersion} /></details>
   </>;
 }

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:ui-audit": "playwright test --config playwright.ui-audit.config.ts",
     "test:analysis": "playwright test --config playwright.analysis.config.ts",
     "test:ask": "playwright test --config playwright.ask.config.ts",
     "test:browser:update": "playwright test --update-snapshots",

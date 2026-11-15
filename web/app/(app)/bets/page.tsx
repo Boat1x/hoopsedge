@@ -5,7 +5,7 @@ import { getLeaderboard, getMyBets, requireViewer } from "@/lib/data";
 import { american, money, pct, shortDay, signedMoney, signedPct } from "@/lib/format";
 import type { Bet } from "@/lib/types";
 
-export const metadata = { title: "Bets" };
+export const metadata = { title: "NBA record" };
 
 function resultText(b: Bet) {
   if (b.result == null) return <span className="result open">Pending</span>;
@@ -33,7 +33,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <div className="page-head">
-        <h1>NBA bets</h1><a href="/ufc?panel=record" className="btn secondary">UFC prediction record</a>
+        <h1>NBA record</h1><a href="/ufc?view=results" className="btn secondary">UFC prediction record</a>
         <p className="sub">Bets are checked against box scores the morning after each game. Tickets with unknown void or push rules remain pending for venue confirmation.</p>
       </div>
 
@@ -116,14 +116,13 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
       <section className="section" aria-labelledby="mine-h">
         <div className="section-head">
           <h2 id="mine-h">Your bets</h2>
-          <p>Log a bet from any game&rsquo;s slip.</p>
+          <p>Record a bet you already placed from the slip’s Hypothetical evaluation mode.</p>
         </div>
         {bets.length === 0 ? (
           <div className="empty">
             <strong>No bets logged yet</strong>
             <p>
-              Open a game on the <Link href="/nba">board</Link>, build a slip, enter the price your book gave you and log
-              it. Your group sees it here.
+              Open an available game on the <Link href="/nba">board</Link> and build a slip. In Hypothetical evaluation, enter your book, price and stake, then choose Record a bet you already placed. This saves a record; it does not place a wager.
             </p>
           </div>
         ) : (

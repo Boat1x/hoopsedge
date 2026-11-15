@@ -22,6 +22,8 @@ interface Payload {
 }
 
 let cached: Payload | null = null;
+// One clock anchor keeps the schedule, game detail and slip on the same exact fixture tip.
+const demoStartedAt = Date.now();
 function payload(): Payload {
   cached ??= JSON.parse(readFileSync(join(FIX, "slate.json"), "utf8")) as Payload;
   return cached;
@@ -60,7 +62,7 @@ export const demo = {
   games(): Game[] {
     // keep the fixture's tips a few hours ahead, so the demo never shows every game as started
     const tips = payload().games.map((g) => (g.start_utc ? new Date(g.start_utc).getTime() : NaN)).filter(Number.isFinite);
-    const shift = !ANALYSIS_FIXTURE && tips.length ? Math.max(0, Date.now() + 3 * 3_600_000 - Math.min(...tips)) : 0;
+    const shift = !ANALYSIS_FIXTURE && tips.length ? Math.max(0, demoStartedAt + 3 * 3_600_000 - Math.min(...tips)) : 0;
     return payload().games.map(
       (g) =>
         ({

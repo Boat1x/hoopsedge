@@ -4,7 +4,7 @@ import { NoGroup } from "@/components/NoGroup";
 import { requireViewer } from "@/lib/data";
 import { getNhlSchedule } from "@/lib/nhl/data";
 
-export const metadata = { title: "NHL analysis" };
+export const metadata = { title: "NHL games & picks" };
 export const maxDuration = 60;
 
 async function Analysis({ viewerId, view, game }: { viewerId: string; view?: string; game?: string }) {

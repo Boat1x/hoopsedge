@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { NBA_TEAMS } from "@/lib/teams";
-import { payoutTarget } from "@/lib/assistant/intent";
 import { targetSummary } from "@/lib/assistant/responses";
 
 import { TicketModes } from "@/components/TicketAnalysis";
@@ -24,13 +23,6 @@ interface BuildResult {
   mode: "any" | "only" | "never";
 }
 
-const ODDS = [
-  { key: "any", label: "Any price", min: undefined, max: undefined },
-  { key: "short", label: "Up to +300", min: undefined, max: 300 },
-  { key: "mid", label: "+300 to +800", min: 300, max: 800 },
-  { key: "long", label: "+800 and up", min: 800, max: undefined },
-] as const;
-
 const KINDS = [
   { key: "all", label: "Everything", markets: undefined },
   { key: "props", label: "Player props", markets: ["player"] },
@@ -42,7 +34,7 @@ export default function Ask({ chatEnabled, scopeKey, date, games }: { chatEnable
   return (
     <div className="ask">
       <AskChat chatEnabled={chatEnabled} scopeKey={scopeKey} date={date} games={games} />
-      {date && <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
+      {date && games.length > 0 && <details className="ask-manual-builder"><summary>Open form-based parlay builder</summary>
       <Builder date={date} onLoad={(legs,addLeg) => loadIntoSlip(slip, legs,addLeg)} canLoad={slip != null && !slip.retained && slip.date === date} /></details>}
     </div>
   );
@@ -65,29 +57,23 @@ const gamesOf = (legs: SlipLeg[]) => [...new Set(legs.map((l) => l.game_id))];
 
 function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipLeg[],addLeg?:boolean) => void; canLoad: boolean }) {
   const slip = useMaybeSlip();
-  const mode = slip?.mode ?? "explore";
-  const verified = mode === "verified";
+  const mode = slip?.mode === "hypothetical" ? "hypothetical" : "explore";
   const [legsN, setLegsN] = useState(3);
-  const [odds, setOdds] = useState<(typeof ODDS)[number]["key"]>("any");
   const [kind, setKind] = useState<(typeof KINDS)[number]["key"]>("all");
   const [sameGame, setSameGame] = useState<"any" | "only" | "never">("any");
   const [team, setTeam] = useState("");
   const [scope, setScope] = useState<"team_players" | "game">("team_players");
-  const [stake, setStake] = useState("");
-  const [amount, setAmount] = useState("");
-  const [returnKind, setReturnKind] = useState<"total_return" | "profit">("total_return");
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<BuildResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const requestVersion = useRef(0);
-  useEffect(() => { requestVersion.current++; setOut(null); setBusy(false); }, [mode, date]);
+  useEffect(() => { requestVersion.current++; setOut(null); setBusy(false); }, [mode, date, legsN, kind, sameGame, team, scope]);
 
   async function build() {
     const version = ++requestVersion.current;
     setBusy(true);
     setErr(null);
     setOut(null);
-    const o = ODDS.find((x) => x.key === odds)!;
     const k = KINDS.find((x) => x.key === kind)!;
     try {
       const r = await fetch("/api/parlays", {
@@ -98,13 +84,10 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
           analysis_mode: mode,
           legs_min: legsN,
           legs_max: legsN,
-          odds_min: verified ? o.min : undefined,
-          odds_max: verified ? o.max : undefined,
           markets: k.markets,
           same_game: sameGame,
           team: team || undefined,
           scope,
-          target: verified && (stake || amount) ? payoutTarget(Number(stake), Number(amount), returnKind) : undefined,
           count: 5,
         }),
       });
@@ -131,11 +114,11 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
       <div className="section-head">
         <h2 id="build-h">Build a parlay</h2>
         <p>
-          Build a team-specific candidate and explore model estimates, evaluate a price you enter, or check an exact sportsbook quote. Model validation is unestablished in every mode.
+          Build a team-specific candidate and explore model estimates or evaluate a price you enter. Model validation is unestablished in both modes.
         </p>
       </div>
-      <TicketModes value={mode} onChange={m => { slip?.setMode(m); setOut(null); }} />
-      <p className="hint">{verified ? "Search exact full-ticket quotes by payout. Price verification and model validation are separate." : mode === "hypothetical" ? "Build a candidate, then enter a bookmaker, stake, price, and settlement assumption in the slip." : "No whole-ticket sportsbook quote is needed. Probabilities and all-win fair odds are model estimates, not validated recommendations."}</p>
+      <TicketModes allowVerification={false} value={mode} onChange={m => { slip?.setMode(m); setOut(null); }} />
+      <p className="hint">{mode === "hypothetical" ? "Build a candidate, then enter a bookmaker, stake, price, and settlement assumption in the slip." : "No whole-ticket sportsbook quote is needed. Probabilities and all-win fair odds are model estimates, not validated recommendations."}</p>
       <div className="build-form">
         <label className="field">Team
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -144,11 +127,7 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
           </select>
         </label>
         {team && <Choice label="Team scope" value={scope} options={[{key: "team_players", label: "This team's players"}, {key: "game", label: "Both teams in the game"}]} onChange={(v) => setScope(v as typeof scope)} />}
-        {verified && <><label className="field">Stake ($)<input type="number" min="0.01" step="0.01" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
-        <label className="field">Desired amount ($)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-        <Choice label="Amount means" value={returnKind} options={[{key: "total_return", label: "Total return (includes stake)"}, {key: "profit", label: "Profit (excludes stake)"}]} onChange={(v) => setReturnKind(v as typeof returnKind)} /></>}
         <Choice label="Legs" value={String(legsN)} options={["2", "3", "4", "5", "6"].map((v) => ({ key: v, label: v }))} onChange={(v) => setLegsN(Number(v))} />
-        {verified && <Choice label="Sportsbook payout odds" value={odds} options={ODDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setOdds(v as typeof odds)} />}
         <Choice label="Bets" value={kind} options={KINDS.map((o) => ({ key: o.key, label: o.label }))} onChange={(v) => setKind(v as typeof kind)} />
         <Choice
           label="Same game"
@@ -168,13 +147,7 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
       {out && (
         <div className="built">
           {out.targetSummary && <ReactMarkdown>{out.targetSummary}</ReactMarkdown>}
-          {verified && (out.parlays.length === 0 ? (
-              <p className="note">
-                No verified full-ticket quote is available for these constraints. Explore a candidate to view model estimates.
-              </p>
-            ) : (
-              out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad} />)
-            ))}
+          {out.parlays.map((p) => <BuiltCard key={p.rank} p={p} canLoad={canLoad} onLoad={onLoad}/>)}
           {out.near_misses.length > 0 && (
             <>
               <h3 className="built-sub">Verified quotes without a recommendation</h3>
@@ -194,7 +167,7 @@ function Builder({ date, onLoad, canLoad }: { date: string; onLoad: (legs: SlipL
               ))}
             </>
           )}
-          {!verified && out.candidates.length === 0 && out.parlays.length === 0 && out.near_misses.length === 0 && (
+          {out.candidates.length === 0 && out.parlays.length === 0 && out.near_misses.length === 0 && (
             <p className="note">No candidate matches these settings and available simulations.</p>
           )}
           <p className="hint">{out.note}</p>
@@ -232,9 +205,9 @@ function BuiltCard({ p, canLoad, onLoad }: { p: BuiltParlay; canLoad: boolean; o
         <p className="hint">No recommendation: calibration or edge requirements have not been met.</p>
       )}
       {canLoad && (
-        <><button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
+        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs)}>
           Put in slip
-        </button><button type="button" className="btn small" onClick={()=>{onLoad(p.slip_legs,true)}}>＋ Add leg</button></>
+        </button>
       )}
     </article>
     </HideIfStarted>
@@ -265,9 +238,9 @@ function SameGameCard({ p, canLoad, onLoad }: { p: SameGameCandidate; canLoad: b
         </span>
       </div>
       {canLoad && (
-        <><button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:'',book:null,book_key:null,quoted_at:null,pickId:null})))}>
+        <button type="button" className="btn small quiet" onClick={() => onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:'',book:null,book_key:null,quoted_at:null,pickId:null})))}>
           Explore in slip
-        </button><button type="button" className="btn small" onClick={()=>onLoad(p.slip_legs.map(l=>({...l,researchOnly:true,price:null,priceText:"",book:null,book_key:null,quoted_at:null,pickId:null})),true)}>＋ Add leg</button></>
+        </button>
       )}
     </article>
     </HideIfStarted>

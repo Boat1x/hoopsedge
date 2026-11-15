@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { SlipLegPicker } from "./SlipLegPicker";
+import controls from "./NbaControls.module.css";
 import { useSlip } from "@/components/SlipProvider";
 import { TicketAnalysis } from "@/components/TicketAnalysis";
 import { MarketComparison } from "@/components/MarketComparison";
@@ -52,7 +53,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
   const age = Math.max(0, Math.round((s.now - new Date(s.pricesAt).getTime()) / 60000));
   const ageText = age < 1 ? "just now" : age < 60 ? `${age} min ago` : `${Math.floor(age / 60)} h ${age % 60} min ago`;
   return (
-    <div className="provenance">
+    <details className="provenance"><summary>Quote times & model source</summary>
       <p className={age >= 20 ? "warn" : "hint"}>
         Saved quote snapshot fetched {etTime(s.pricesAt)} ({ageText}). Source quote times are listed per bookmaker.{" "}
         {age >= 20
@@ -63,7 +64,7 @@ function Provenance({ s }: { s: ReturnType<typeof useSlip> }) {
         Model {s.modelVersion ? s.modelVersion.replace(/^hoopsedge@/, "") : "unknown"}
         {s.dataThrough ? `, box scores through ${s.dataThrough}` : ""}.
       </p>
-    </div>
+    </details>
   );
 }
 
@@ -187,7 +188,7 @@ export default function GlobalSlip() {
           {s.retained && <p className="note">Saved selections — {s.date}. <button type="button" onClick={s.startNew}>Start a new slip for {s.viewedDate}</button></p>}
           {legs.length === 0 ? (
             <p className="note">
-              Tap Over, Under or a side anywhere in the app to add it here. Legs from the same game use joint simulated outcomes; across-game probabilities assume independence. Individual book prices never establish a full-ticket price.
+              Choose Add leg to browse published selections. Your choices stay here while you explore NBA games.
             </p>
           ) : (
             <>
@@ -196,7 +197,7 @@ export default function GlobalSlip() {
                   {games.length === 1 ? "One game" : `${games.length} games`}
                   {v && v.sameGameGroups > 0 ? ", same-game legs priced together" : ""}
                 </span>
-                <button type="button" className="remove" onClick={s.clear}>
+                <button type="button" className={`remove ${controls.removeAction}`} onClick={s.clear}>
                   Clear all
                 </button>
               </div>
@@ -224,10 +225,13 @@ export default function GlobalSlip() {
                         return (
                           <li className="slip-leg" key={thingKey(l)}>
                             <span className="what">{legLabel(l, teams)}</span>
-                            <button type="button" className="remove" onClick={() => s.remove(i)}>
+                            <button type="button" className={`remove ${controls.removeAction}`} aria-label={`Remove ${legLabel(l, teams)}`} onClick={() => s.remove(i)}>
                               Remove
                             </button>
-                            <span className="meta">
+                            <span className={controls.quoteSummary}>{l.book && l.priceText ? `${l.book} · ${l.priceText}` : l.priceText ? `${l.priceText} · unverified reference` : 'Research selection · no current book price'}{l.book && l.quoted_at ? ` · ${quoteTime(l.quoted_at)}` : ''}</span>
+                            {!s.retained && !s.started(gid) && !s.invalidated?.[gid] && <details className={controls.selectionEdit}>
+                              <summary>Edit selection</summary>
+                              <span className="meta">
                               {l.line != null && (
                                 <span className="stepper" role="group" aria-label="Line">
                                   <button
@@ -260,8 +264,6 @@ export default function GlobalSlip() {
                                   onChange={(e) => s.update(i, { priceText: e.target.value })}
                                 />
                               </label>
-                              {l.book && l.priceText && <span className="hint">{l.book}</span>}
-                              {l.book && l.quoted_at && <span className="hint">Quote: {quoteTime(l.quoted_at)}</span>}
                               {l.moved && (
                                 <span className="hint warn-text">
                                   {l.moved.to
@@ -277,12 +279,13 @@ export default function GlobalSlip() {
                                   )}
                                 </span>
                               )}
-                            </span>
-                            <details className="slip-comparison">
+                              </span>
+                            </details>}
+                            {!!s.picks.get(gid)?.length && !s.retained && <details className="slip-comparison">
                               <summary>Compare odds</summary>
                               <MarketComparison picks={s.picks.get(gid) ?? []} market={l} now={s.now} run={s.packRun}
                                 disabled={s.started(gid) || !!failed || !!s.invalidated?.[gid]} onSelect={p => s.addQuote(p, teams)}/>
-                            </details>
+                            </details>}
                           </li>
                         );
                       })}

@@ -148,12 +148,13 @@ export function JoinGroupForm({ code }: { code: string }) {
 
 export function CopyInvite({ code, url }: { code: string; url: string }) {
   const [copied, setCopied] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState(false);
   async function copy(text: string, what: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(what);
+      setCopied(what); setManualCopy(false);
     } catch {
-      setCopied(null);
+      setCopied(null); setManualCopy(true);
     }
   }
   return (
@@ -162,6 +163,11 @@ export function CopyInvite({ code, url }: { code: string; url: string }) {
       <button type="button" className="btn small quiet" onClick={() => copy(url, "link")}>
         {copied === "link" ? "Link copied" : "Copy invite link"}
       </button>
+      {manualCopy && <label className="field" style={{ width: '100%', minWidth: 0 }}>
+        Copy this invite link
+        <input readOnly aria-label="Invite link" value={url} onFocus={event => event.currentTarget.select()} />
+        <span className="hint" role="status">Clipboard access is unavailable. Select and copy the link above.</span>
+      </label>}
     </span>
   );
 }

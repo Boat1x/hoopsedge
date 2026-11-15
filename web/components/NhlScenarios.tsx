@@ -18,19 +18,20 @@ export function NhlScenarios({ game, projection }: { game: NhlGame; projection: 
   }, [game, projection, homeGoalieId, awayGoalieId, playerId, minutes]);
   const changed = !!(homeGoalieId || awayGoalieId || playerId);
   const player = result.value?.players.find(p => p.playerId === playerId);
+  const skaters = projection.players.filter(player => player.kind === "skater");
   return <>
     <h3>Scenario lab</h3>
     <p className={styles.notice}>Experimental sensitivity only. These choices do not establish who will play. The published baseline remains unchanged. Goalie changes affect game scoring only; ice-time changes affect the selected player's marginals only.</p>
-    <div className={styles.filters}>{(["away", "home"] as const).map(side => <label key={side} className={styles.field}>{game[side].abbrev} starting goalie
+    <div className={styles.filters}>{(["away", "home"] as const).map(side => projection.players.some(player => player.kind === "goalie" && player.teamId === game[side].id && player.goalie) ? <label key={side} className={styles.field}>{game[side].abbrev} starting goalie
       <select value={side === "home" ? homeGoalieId : awayGoalieId} onChange={e => (side === "home" ? setHome : setAway)(e.target.value)}>
         <option value="">Baseline team history</option>
         {projection.players.filter(p => p.kind === "goalie" && p.teamId === game[side].id && p.goalie).map(p => <option key={p.playerId} value={p.playerId}>{p.name} · unconfirmed</option>)}
       </select>
-    </label>)}</div>
+    </label> : <p key={side} className={styles.muted}>{game[side].abbrev}: no goalie history is available for a scenario.</p>)}</div>
     <div className={styles.filters}>
-      <label className={styles.field}>Skater ice-time scenario<select value={playerId} onChange={e => {
+      {skaters.length > 0 ? <label className={styles.field}>Skater ice-time scenario<select value={playerId} onChange={e => {
         setPlayer(e.target.value); setMinutes(String(projection.players.find(p => p.playerId === e.target.value)?.expectedToiMinutes ?? ""));
-      }}><option value="">No player adjustment</option>{projection.players.filter(p => p.kind === "skater").map(p => <option key={p.playerId} value={p.playerId}>{p.name}</option>)}</select></label>
+      }}><option value="">No player adjustment</option>{skaters.map(p => <option key={p.playerId} value={p.playerId}>{p.name}</option>)}</select></label> : <p className={styles.muted}>No skater history is available for an ice-time scenario.</p>}
       {playerId && <label className={styles.field}>Expected ice time (minutes)<input type="number" min="0" max="40" step="0.5" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>}
     </div>
     {playerId && <p className={styles.muted}>Zero minutes represents absence. Replacement minutes, teammate roles and team scoring are not recalculated.</p>}
@@ -46,6 +47,6 @@ export function NhlScenarios({ game, projection }: { game: NhlGame; projection: 
       <ul className={styles.warnings}>{result.value.assumptions.map(a => <li key={a}>{a}</li>)}</ul>
       <p className={styles.muted}>Scenario version: {result.value.version}. These are separate marginal calculations, not joint game paths.</p>
     </div>}
-    <button className={styles.secondaryButton} type="button" onClick={() => { setHome(""); setAway(""); setPlayer(""); setMinutes(""); }}>Reset scenario</button>
+    {changed && <button className={styles.secondaryButton} type="button" onClick={() => { setHome(""); setAway(""); setPlayer(""); setMinutes(""); }}>Reset scenario</button>}
   </>;
 }

@@ -134,6 +134,8 @@
 .refreshRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--ink-2); font-size: .75rem; line-height: 1.5; }
 .refreshRow button { flex-shrink: 0; }
 .researchPanel { display: grid; gap: 1rem; min-width: 0; }
+.boardActions{display:flex;justify-content:flex-end}.boardActions a{display:inline-flex;align-items:center;min-height:44px;padding:.5rem 0;color:var(--accent);font-size:.8rem;text-decoration:none}.teamMatchup{margin:0;font-weight:650;font-size:.95rem;line-height:1.5}.teamMatchup span{display:block;color:var(--ink-2);font-weight:400;font-size:.8rem}.cardResearch{font-size:.8rem;min-width:0}.cardResearch>summary{min-height:44px;display:flex;align-items:center;color:var(--ink-2);cursor:pointer}.cardResearch[open]{display:grid;gap:1rem}.researchGames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.researchGames button{text-align:left}.askForm{display:grid;gap:.75rem;margin-top:1rem}.emptyInline>.secondaryButton{display:block;margin-top:.6rem}
+@media(max-width:540px){.boardTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}.boardTabs button{font-size:.75rem;padding:.7rem .25rem}.researchGames{grid-template-columns:minmax(0,1fr)}.card{gap:.7rem}.intro{gap:.6rem}}
 .recordedOdds { padding: .75rem; background: var(--sunk); border-radius: var(--r-sm); font-size: .75rem; line-height: 1.6; color: var(--ink-2); }
 .recordedOdds summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .75rem; min-height: 32px; cursor: pointer; }
 .recordedOdds summary > span { color: var(--ink); font-weight: 650; }
@@ -146,8 +148,8 @@
   .dialogHeader { padding: 1rem; }
   .dialogIdentity h2 { font-size: 1.3rem; }
   .dialogBody { padding: 1rem; }
-  .tabs { padding: 0 .5rem; }
-  .tab { flex: 1; padding: .8rem .65rem; }
+  .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 0 .35rem; overflow-x: visible; }
+  .tab { min-width: 0; min-height: 44px; padding: .7rem .15rem; font-size: clamp(11px, 3.1vw, 12px); }
   .goalieGrid { grid-template-columns: 1fr; }
   .scoreboard { padding: 1rem; }
   .scoreNumber { font-size: 2.4rem; }

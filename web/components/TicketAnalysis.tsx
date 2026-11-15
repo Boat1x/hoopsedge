@@ -9,13 +9,14 @@ import { decimalToAmerican, parseOdds } from "@/lib/odds";
 import { ticketEV, type SlipPrice } from "@/lib/slip";
 import { evaluateHypothetical, TICKET_MODES, type SettlementAssumption, type TicketMode } from "@/lib/ticketAnalysis";
 
-export function TicketModes({ value, onChange }: { value: TicketMode; onChange: (m: TicketMode) => void }) {
-  return <div className="ticket-modes" role="group" aria-label="Ticket analysis mode">{TICKET_MODES.map(m =>
+export function TicketModes({ value, onChange, allowVerification = true }: { value: TicketMode; onChange: (m: TicketMode) => void; allowVerification?: boolean }) {
+  return <div className="ticket-modes" role="group" aria-label="Ticket analysis mode">{TICKET_MODES.filter(m => allowVerification || m.key !== "verified").map(m =>
     <button type="button" className="chip" key={m.key} aria-pressed={value === m.key} onClick={() => onChange(m.key)}>{m.label}</button>)}</div>;
 }
 
 export function TicketAnalysis({ price }: { price: SlipPrice }) {
   const s = useSlip();
+  const mode = s.mode === "verified" && s.legs.length !== 1 ? "explore" : s.mode;
   const [book, setBook] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
@@ -49,19 +50,20 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
     finally { setBusy(false); }
   }
   return <section className="ticket-analysis" aria-label="Ticket analysis">
-    <TicketModes value={s.mode} onChange={s.setMode} />
+    <TicketModes value={mode} onChange={s.setMode} allowVerification={s.legs.length === 1}/>
     <p className="validation-status"><b>Model status: unvalidated</b><br />Estimates for research. No recommendation or suggested stake.</p>
-    {s.mode === "explore" && <>
+    {mode === "explore" && <>
       <h3>Explore this candidate</h3>
       <dl className="ticket-facts"><div><dt>Model-estimated all-leg win chance</dt><dd>{pct(price.pModel, 2)}</dd></div>
         <div><dt>Model fair odds for the all-win event</dt><dd>{american(price.pModel > 0 && price.pModel < 1 ? decimalToAmerican(1 / price.pModel) : null)}</dd></div>
         <div><dt>Any push or void in the simulation</dt><dd>{pct(price.pAnyPush, 2)}</dd></div></dl>
+      {s.legs.length > 1 && <p className="hint">Whole-ticket quote verification is unavailable. Use Hypothetical evaluation to explore a price you enter.</p>}
       <p className="hint">These fair odds describe the all-win event, not an available payout. A ticket&rsquo;s fair value also depends on how pushes and voids settle.</p>
       {s.legs.length === 1 && <p className="hint">Individual-market comparison: {singleEV == null ? "EV withheld; a fresh exact market quote is required." : `${s.legs[0].book} ${american(singlePrice)} · estimated EV ${signedPct(singleEV)} per $1. Unvalidated estimate, no suggested stake.`} A full-parlay quote is not required for a single bet.</p>}
       {!!price.quoteWarnings.length && <p className="hint">{price.quoteWarnings.join(" ")}</p>}
     </>}
-    {s.mode !== "explore" && <label className="field">Bookmaker<input type="text" value={book} onChange={e => setBook(e.target.value)} placeholder="Bookmaker name" maxLength={100} /></label>}
-    {s.mode === "hypothetical" && <>
+    {mode !== "explore" && <label className="field">Bookmaker<input type="text" value={book} onChange={e => setBook(e.target.value)} placeholder="Bookmaker name" maxLength={100} /></label>}
+    {mode === "hypothetical" && <>
       <h3>Evaluate an entered price</h3>
       <p className="price-source">User-entered—not independently verified.</p>
       <div className="ticket-inputs"><label className="field">Full-ticket price<input type="text" inputMode="text" placeholder="+500 or 6.00" value={odds} onChange={e => setOdds(e.target.value)} /></label>
@@ -90,13 +92,13 @@ export function TicketAnalysis({ price }: { price: SlipPrice }) {
           setMessage(result.ok ? "Recorded in your manual log." : result.error);
         })}>{logging ? "Recording…" : "Record already placed bet"}</button></details>
     </>}
-    {s.mode === "verified" && <>
-      <h3>Verify the exact ticket</h3>
+    {mode === "verified" && <>
+      <h3>Verify this single</h3>
       <p className="hint">Checks the bookmaker, every market, line and side, the source run, and quote expiry. Entered prices cannot verify execution.</p>
       <button type="button" className="btn" disabled={busy || !book.trim()} onClick={verify}>{busy ? "Checking…" : "Check verified quote"}</button>
       <p className="price-source" aria-live="polite">Execution status: {currentVerification?.status === "verified" ? "verified current quote" : "unverified"}</p>
-      <p className="hint">{currentVerification?.reason ?? (s.legs.length === 1 ? "No current exact individual-market quote has been verified." : "No current whole-ticket quote has been verified for this candidate.")}</p>
-      {currentVerification?.price != null && <p>Verified full-ticket price: <b>{american(currentVerification.price)}</b></p>}
+      <p className="hint">{currentVerification?.reason ?? (s.legs.length === 1 ? "No current exact individual-market quote has been verified." : "A whole-ticket quote provider is not connected.")}</p>
+      {currentVerification?.price != null && <p>Verified single price: <b>{american(currentVerification.price)}</b></p>}
       <p className="hint">A verified price does not validate the model or authorize a recommendation.</p>
     </>}
     {price.games.length > 1 && <p className="hint">Across-game estimates assume conditional independence. Bounds allowing unknown shared dependence: {price.dependenceBounds.map(p => pct(p, 1)).join(" to ")}; these are not confidence intervals.</p>}

@@ -36,6 +36,10 @@ export default function MarketWatch({initial}:{initial:MarketBoard}){
   const fresh=recorded.filter(r=>r.best.fresh);
   const rows=recorded.filter(r=>(!signals||r.signal)&&`${r.event} ${r.selection}`.toLowerCase().includes(query.toLowerCase()));
   const current=rows.find(r=>r.id===selected)??rows[0];
+  function inspect(id:string){
+    setSelected(id);
+    if(window.matchMedia('(max-width:850px)').matches)requestAnimationFrame(()=>document.getElementById('market-selection-detail')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+  }
   const books=new Set(recorded.flatMap(r=>r.offers.map(o=>o.bookKey))),freshBooks=new Set(recorded.flatMap(r=>r.offers.filter(o=>o.fresh).map(o=>o.bookKey)));
   return <div className={styles.watch}>
     <header className={styles.header}><div><h1>UFC market watch</h1><p>Follow your fights. Compare recorded odds. Spot fresh price gaps.</p></div><Link href="/quant?sport=UFC">Open UFC research</Link></header>
@@ -43,12 +47,12 @@ export default function MarketWatch({initial}:{initial:MarketBoard}){
     <div className={styles.feed} role="status"><strong>{data.demo?'Demo feed':now>=Date.parse(data.collection.activeUntil)?'Capture window ended':'Existing UFC captures'}</strong><span>{recorded.length} selections · {fresh.length} fresh · {books.size} books observed</span><span>Last capture {data.latest.UFC?time(data.latest.UFC):'unavailable'}</span><button onClick={()=>refresh.current()} disabled={busy}>{busy?'Checking…':'Refresh'}</button></div>
     {(error||data.warnings.length>0)&&<p className={styles.notice} role="alert">{[error,...data.warnings].filter(Boolean).join(' ')}</p>}
     <p className={styles.explainer}>Reuses prices already collected by Slide. Every {data.collection.baselineHours} hours normally, every {data.collection.intervalMinutes} minutes within {data.collection.nearStartMinutes} minutes of a scheduled fight start, subject to the existing cap. No additional odds requests.</p>
-    <div className={styles.filters}><label>Find a fight or fighter<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Fighter name"/></label><label className={styles.toggle}><input type="checkbox" checked={signals} onChange={e=>setSignals(e.target.checked)}/> Fresh signals only</label></div>
+    <div className={styles.filters}><label>Find a fight or fighter<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Fighter name"/></label><label className={styles.toggle}><input type="checkbox" checked={signals} onChange={e=>setSignals(e.target.checked)}/> Fresh signals only</label>{(query||signals)&&<button type="button" onClick={()=>{setQuery('');setSignals(false)}}>Clear filters</button>}</div>
     <p className={styles.explainer}>Price gaps compare an offer with other books’ margin-free probabilities. Movement signals are inferred from prices; bettor identities and money wagered are unavailable.</p>
     <div className={styles.workspace}>
       <section aria-label="Market selections" className={styles.selections}>
         <div className={styles.columns}><span>Selection / event</span><span>Best observed</span><span>Market gap</span></div>
-        {rows.slice(0,300).map(row=><button className={styles.row} key={row.id} aria-pressed={current?.id===row.id} onClick={()=>setSelected(row.id)} aria-label={`Inspect ${label(row)} in ${row.event}`}>
+        {rows.slice(0,300).map(row=><button className={styles.row} key={row.id} aria-pressed={current?.id===row.id} onClick={()=>inspect(row.id)} aria-label={`Inspect ${label(row)} in ${row.event}`}>
           <span><strong>{label(row)}</strong><small>{row.event}</small><small>{row.best.fresh?'Recent quote':'Recorded price'} · {age(row.best.quotedAt,now)} · {row.offers.length} books</small>{row.signal&&<em>{row.signal}{row.signal==='Broad move'?` · ${row.movedBooks} book groups`:''}</em>}</span>
           <span className={styles.price}>{odds(row.best.price)}<small>{row.best.book}</small></span>
           <span className={styles.gap} data-positive={(row.best.edge??0)>=.02}>{percent(row.best.edge)}<small>{row.best.fresh?'vs other books':'Needs refresh'}</small></span>
@@ -56,7 +60,7 @@ export default function MarketWatch({initial}:{initial:MarketBoard}){
         {!rows.length&&<div className={styles.empty}><h2>{recorded.length?'No selections match your filters':'Waiting for UFC captures'}</h2><p>{recorded.length?'Try another fighter or turn off Fresh signals only to see recorded prices.':'The next existing UFC capture will appear here. Refresh checks saved prices and does not buy another update.'}</p></div>}
         {rows.length>300&&<p className={styles.explainer}>Showing 300 of {rows.length} selections. Search for a fighter to narrow the list.</p>}
       </section>
-      {current&&<section className={styles.detail} aria-label="Selection detail">
+      {current&&<section id="market-selection-detail" className={styles.detail} aria-label="Selection detail" style={{scrollMarginTop:90}}>
         <p className={styles.event}>{current.event}</p><h2>{label(current)}</h2><p className={styles.explainer}>{marketName(current.market)} · Scheduled {time(current.startsAt)}</p>
         <div className={styles.metrics}><div><span>{current.best.fresh?'Best recent price':'Best recorded price'}</span><strong>{odds(current.best.price)}</strong><small>{current.best.book} · {age(current.best.quotedAt,now)}</small></div><div><span>Market price gap</span><strong className={styles.edge}>{percent(current.best.edge)}</strong><small>{!current.best.fresh?'Withheld until fresh quotes arrive':current.best.edge===null?'Needs three fresh comparison books':'Compared with other book groups'}</small></div></div>
         {!current.best.fresh&&<p className={styles.notice}>Recorded prices only. Current edges and movement signals are withheld because these quotes are over two minutes old.</p>}
