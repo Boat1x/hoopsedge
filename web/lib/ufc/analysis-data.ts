@@ -68,9 +68,10 @@ export async function analyzeUfcFight(eventId:string,fightId:string,demo=false){
 }
 
 /** Bounded upcoming card discovery uses the same trusted snapshot as the fight analyst. */
-export async function upcomingUfcResearch(demo=false){
+export async function upcomingUfcResearch(demo=false,date?:string){
  const snapshot=demo?{events:[demoEvent as unknown as Event]}:await liveSnapshot();
- const events=snapshot.events.filter(e=>demo||Date.parse(e.date)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+ const eastern=(at:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
+ const events=snapshot.events.filter(e=>(demo||Date.parse(e.date)>Date.now())&&(!date||eastern(e.date)===date)).sort((a,b)=>a.date.localeCompare(b.date));
  const event=events[0];if(!event)return [];
  return Promise.all(event.competitions.filter(c=>c.competitors?.length===2&&!c.status?.type?.completed).slice(0,16).map(async c=>{
   try{return {eventId:event.id,fightId:c.id,date:c.startDate||c.date||event.date,names:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>f.athlete.fullName),fighterIds:[...c.competitors].sort((a,b)=>(a.order??0)-(b.order??0)).map(f=>String(f.id)),forecast:await analyzeUfcFight(event.id,c.id,demo)}}catch{return null}

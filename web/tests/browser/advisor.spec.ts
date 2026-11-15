@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+test('320px: choose sport, keep a pick, build and retain a research snapshot', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/advisor');
+  await expect(page.getByRole('heading', { name: 'What are you following?' })).toBeVisible();
+  await page.getByRole('button', { name: 'NBA Basketball' }).click();
+  await expect(page.getByRole('button', { name: 'Find my combinations' })).toBeEnabled();
+  await expect(page.getByText('Demo research uses fixture data.', { exact: false })).toBeVisible();
+  await page.getByRole('tab', { name: 'Explore data' }).click();
+  await page.getByRole('button', { name: 'Keep Demo Harbor to win', exact: true }).click();
+  await page.getByRole('tab', { name: 'Build a parlay' }).click();
+  await page.getByRole('button', { name: '+400', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Sportsbook', exact: true }).selectOption('demo_book');
+  await page.getByRole('combobox', { name: 'Max legs', exact: true }).selectOption('2');
+  await page.getByRole('button', { name: 'Find my combinations' }).click();
+  await expect(page.getByRole('heading', { name: '1 combination to consider' })).toBeVisible();
+  const ticket = page.getByRole('article', { name: '2-leg Fictional Demo Book candidate' });
+  await expect(ticket.getByText('+400', { exact: true })).toBeVisible();
+  await expect(ticket).not.toContainText(/hit chance|expected profit|\d+%/i);
+  await ticket.getByRole('button', { name: 'Save research', exact: true }).click();
+  await expect(page.getByText('Research ticket saved on this device. It will not sync to another device.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Saved research tickets' })).toContainText('Demo Harbor to win');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/advisor-320-saved.png', fullPage: true });
+  await page.goto('/advisor?sport=NBA');
+  await expect(page.getByText('Keep · Demo Harbor to win')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+400', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article', { name: /candidate/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Saved research tickets' })).toContainText('historical quote snapshot');
+  expect(errors).toEqual([]);
+});
+
+test('320px: mixed-sport +14000 uses one book while unsupported models and markets remain explicit', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/advisor?sports=NBA,NHL,NFL,UFC');
+  await expect(page.getByRole('button', { name: 'Find my combinations' })).toBeEnabled();
+  await page.getByRole('button', { name: '+14,000', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Sportsbook', exact: true }).selectOption('demo_book');
+  await page.getByRole('combobox', { name: 'Max legs', exact: true }).selectOption('2');
+  await page.getByRole('button', { name: 'Find my combinations' }).click();
+  const candidates = page.getByRole('article', { name: '2-leg Fictional Demo Book candidate' });
+  await expect(candidates.first()).toBeVisible();
+  await expect(candidates.first().getByText('+14,000', { exact: true })).toBeVisible();
+  await expect(candidates.first()).not.toContainText('Fictional Stale Book');
+  await page.getByRole('tab', { name: 'Slide Picks' }).click();
+  await expect(page.getByText(/no current supported winner model/i).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Explore data' }).click();
+  await page.getByRole('combobox', { name: 'Market', exact: true }).selectOption('player');
+  await expect(page.getByText('No verified price').first()).toBeVisible();
+  await expect(page.getByText('Research threshold only; a sportsbook contract is not established.').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/advisor-320-research.png', fullPage: true });
+});
+
+test('desktop: deterministic follow-up changes controls and an explanation retains grounded evidence', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/advisor?sports=NBA,NHL');
+  await expect(page.getByRole('button', { name: 'Find my combinations' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Fewer legs', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Max legs', exact: true })).toHaveValue('7');
+  await page.getByRole('tab', { name: 'Explore data' }).click();
+  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Demo Harbor to win', exact: true }) }).getByRole('button', { name: 'Why this pick?', exact: true }).click();
+  await expect(page.getByText('Discussing: Demo Harbor to win', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Recorded evidence|Model interpretation/ })).toBeVisible();
+  await expect(page.getByText('This summary uses recorded evidence directly.', { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/advisor-desktop.png', fullPage: true });
+});

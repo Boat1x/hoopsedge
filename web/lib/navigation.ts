@@ -1,6 +1,8 @@
 export interface MainNavItem { href: string; label: string; icon: 'home' | 'picks' | 'research' | 'you' }
 /** Home chooses the sport; the bottom bar remains focused on app destinations. */
 export function mainNavigation(path: string, quantSport?: string | null): MainNavItem[] {
+  if (path === '/advisor') return [{ href: '/', label: 'Home', icon: 'home' }, { href: '/?view=picks', label: 'My picks', icon: 'picks' },
+    { href: '/advisor', label: 'Research', icon: 'research' }, { href: '/you', label: 'You', icon: 'you' }];
   const base = path.startsWith('/nhl') ? '/nhl' : path.startsWith('/nfl') ? '/nfl' : path.startsWith('/ufc') ? '/ufc'
     // Match QuantPage's supported sports and its NBA fallback exactly.
     : path === '/quant' ? quantSport === 'NHL' ? '/nhl' : quantSport === 'UFC' ? '/ufc' : '/nba'

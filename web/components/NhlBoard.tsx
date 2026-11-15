@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import Link from 'next/link';
 
 import { evaluateNhlLine } from "@/lib/nhl/model";
 import { likelyRegulationScores, predictionInterval } from "@/lib/nhl/scenarios";
@@ -183,7 +184,7 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
         <span>{demo ? "Demo snapshot" : "Generated"} <time dateTime={slate.generatedAt}>{easternTime(slate.generatedAt, true)}</time></span>
       </div>
       {demo && <div className={`${styles.notice} ${styles.demoNotice}`} role="status"><strong>Demo data</strong><p>These illustrative matchups and histories demonstrate the NHL model. They are not live NHL projections.</p></div>}
-      <nav className={styles.boardTabs} aria-label="NHL sections">{BOARD_VIEWS.map(item => <button type="button" key={item.key} aria-current={view === item.key ? "page" : undefined} onClick={() => chooseView(item.key)}>{item.label}</button>)}</nav>
+      <nav className={styles.boardTabs} aria-label="NHL sections">{BOARD_VIEWS.map(item => <button type="button" key={item.key} aria-current={view === item.key ? "page" : undefined} onClick={() => chooseView(item.key)}>{item.label}</button>)}<Link href={`/advisor?sport=NHL&date=${slate.date}`}>Build with Slide</Link></nav>
       {!demo && <div className={styles.refreshRow}><span role="status">{refreshing ? "Loading player stats and matchup analysis…" : refreshError || "Schedule and stats refresh automatically."}</span><button className={styles.secondaryButton} type="button" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh"}</button></div>}
     </header>
 

@@ -2,6 +2,20 @@ import XCTest
 @testable import Slide
 
 final class AppOriginTests: XCTestCase {
+    func testAdvisorKeepsResearchDestinationAndClearsSportContext() {
+        for path in ["/advisor", "/advisor?sports=NBA,NHL&date=2026-11-15"] {
+            let advisor = URL(string: path, relativeTo: AppOrigin.production)!.absoluteURL
+            XCTAssertEqual(MainTab.active(for: advisor), .research)
+            XCTAssertNil(Sport.context(for: advisor))
+            XCTAssertEqual(MainTab.research.destination(sport: nil, preserving: advisor), "/advisor")
+            XCTAssertEqual(MainTab.research.destination(sport: .nba, preserving: advisor), "/advisor")
+            XCTAssertEqual(MainTab.picks.destination(sport: Sport.context(for: advisor), preserving: advisor), "/?view=picks")
+            XCTAssertEqual(MainTab.home.destination(sport: nil, preserving: advisor), "/")
+        }
+        let account = URL(string: "/you", relativeTo: AppOrigin.production)!.absoluteURL
+        XCTAssertEqual(MainTab.research.destination(sport: nil, preserving: account), "/?view=research")
+    }
+
     func testProductionDoesNotAcceptArbitraryHostsOrCredentials() {
         let origin = AppOrigin(environment: [:])
         XCTAssertEqual(origin.url.absoluteString, "https://hoopsedge.vercel.app")
