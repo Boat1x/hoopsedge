@@ -1,5 +1,46 @@
 # NHL analysis: first implementation
 
+## November 15 usability and reliability repair
+
+The NHL route now loads the verified schedule first, then requests historical
+analysis through the authenticated `/api/nhl/slate` endpoint. Games and personal
+selections remain usable while player and goalie projections are loading. A live
+local check on November 15 returned all five scheduled games in 130 ms (one
+official request); the background collection returned five matchup forecasts and
+230 player projections in 39.75 seconds. Those are local timings, not a claim
+about production latency. The verification script is `web/scripts/nhl-live.mjs`.
+
+The board has Games, My picks, Research and Scores views. My picks lets each
+signed-in viewer choose winners, generate distinct-game parlay combinations, and
+save or share tickets, with account sync when the personal-parlay migration is
+installed and an explicit device-copy fallback when it is unavailable. See
+[personal parlay storage](PERSONAL-PARLAYS.md). They are personal selections;
+there is no sportsbook quote, automatic wager, or parlay pricing claim. Research
+disclosures and historical validation are separated from the main game list.
+
+Live and final scores are preserved from the official schedule rather than being
+discarded by normalization. Background refresh runs every three minutes while the
+page is visible, with a manual retry. A failed refresh retains the last verified
+game list and explains the failure. Model estimates still close two minutes
+before puck drop. History collection now works from newest to oldest across all
+teams, so one team's eight boxscores cannot exhaust the collection deadline
+before another team's first observation.
+The background collector has a 150-second budget inside a 180-second API
+duration, allowing a cold 16-game slate to finish at the existing provider pace.
+The visible schedule does not wait for that work.
+
+The board also reads the latest authenticated NHL bookmaker capture already stored
+in `quant_reports`. Exact two-sided moneylines are matched to the game, teams,
+scheduled start and bookmaker. Each retains its quote timestamp, with stale and
+pregame-closed labels; browsing never buys another odds update. No matching quote
+means no displayed price. Stored odds loading has a three-second timeout and
+cannot discard the official game list on failure.
+
+Regression coverage includes the immediate schedule path, history request order,
+real-score normalization, private authenticated API responses, background loading
+and failed refresh retention. Mobile browser coverage exercises matchup tabs,
+player and goalie scenarios, team selection, parlay creation and persistence.
+
 For the subsequent NHL-only scenario lab, assistant, evaluation tooling and live
 feed findings, see [NHL scenarios](NHL_SCENARIOS.md). The older connectivity and
 browser-testing observations below describe the original baseline implementation.

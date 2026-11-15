@@ -19,7 +19,7 @@ export function NhlAsk({ gameId }: { gameId: string }) {
     const text = question;
     try {
       const response = await fetch("/api/nhl/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, context: context.current }), signal: AbortSignal.timeout(65_000) });
+        body: JSON.stringify({ question: text, context: context.current }), signal: AbortSignal.timeout(185_000) });
       const data: NhlAgentReply & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "The NHL assistant is unavailable.");
       context.current = data.context;

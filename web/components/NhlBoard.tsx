@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { evaluateNhlLine } from "@/lib/nhl/model";
 import { likelyRegulationScores, predictionInterval } from "@/lib/nhl/scenarios";
 import { NhlScenarios } from "./NhlScenarios";
 import { NhlModelInsights } from "./NhlModelInsights";
 import { NhlAsk } from "./NhlAsk";
+import { NhlHistoricalPerformance } from "./NhlHistoricalPerformance";
+import PersonalPicks, { type PersonalPickGame } from "./PersonalPicks";
+import { nhlQuoteStatus } from "@/lib/nhl/odds";
 import type { NhlGame, NhlGameAnalysis, NhlMarketProjection, NhlPlayerProjection, NhlProjection, NhlSlate, NhlStat } from "@/lib/nhl/types";
 import styles from "./NhlBoard.module.css";
 
@@ -81,8 +84,66 @@ function Scoreboard({ game, projection }: { game: NhlGame; projection: NhlProjec
   </div>;
 }
 
-export default function NhlBoard({ slate }: { slate: NhlSlate }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+function RecordedOdds({ analysis, now }: { analysis: NhlGameAnalysis; now: number }) {
+  const quote = analysis.odds?.[0];
+  if (!quote) return null;
+  const price = (value: number) => value > 0 ? `+${value}` : String(value);
+  const status = nhlQuoteStatus(quote, analysis.game, now);
+  return <details className={styles.recordedOdds} aria-label="Recorded NHL moneylines">
+    <summary><span>{analysis.game.away.abbrev} {price(quote.away)} · {analysis.game.home.abbrev} {price(quote.home)}</span><small>{quote.book} · {status === "recent" ? "Recorded quote" : status === "stale" ? "Stale quote" : "Pregame closed"}</small></summary>
+    <p>Full-game winner, including OT/SO. Recorded prices may have changed; confirm the ticket at your book.</p>
+    <ul>{analysis.odds!.map(row => <li key={row.bookKey}><strong>{row.book}</strong> · {analysis.game.away.abbrev} {price(row.away)} / {analysis.game.home.abbrev} {price(row.home)}<br /><time dateTime={row.quotedAt}>Quoted {easternTime(row.quotedAt, true)}</time> · {nhlQuoteStatus(row, analysis.game, now) === "recent" ? "Within 20 minutes" : nhlQuoteStatus(row, analysis.game, now) === "stale" ? "Stale" : "Closed"}</li>)}</ul>
+    <p>Source: The Odds API, saved bookmaker capture. Opening this page does not request new odds.</p>
+  </details>;
+}
+
+const BOARD_VIEWS = [{ key: "games", label: "Games" }, { key: "picks", label: "My picks" }, { key: "research", label: "Research" }, { key: "results", label: "Scores" }] as const;
+type BoardView = typeof BOARD_VIEWS[number]["key"];
+function boardView(value?: string): BoardView { return BOARD_VIEWS.some(view => view.key === value) ? value as BoardView : "games"; }
+
+export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initialView, initialGame }: { slate: NhlSlate; viewerId?: string; initialView?: string; initialGame?: string }) {
+  const [slate, setSlate] = useState(initialSlate);
+  const [view, setView] = useState<BoardView>(boardView(initialView));
+  const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => { setSlate(initialSlate); }, [initialSlate]);
+  useEffect(() => { setView(boardView(initialView)); }, [initialView]);
+  const refresh = useCallback(async () => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 185_000);
+    setRefreshing(true); setRefreshError("");
+    try {
+      const response = await fetch("/api/nhl/slate", { cache: "no-store", signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok || data.sport !== "NHL" || !Array.isArray(data.games)) throw new Error(data.error || "NHL analysis could not be refreshed. Try again shortly.");
+      if (data.status === "unavailable" && data.games.length === 0) throw new Error("The NHL feed could not be refreshed. Showing the last verified schedule; try again shortly.");
+      setSlate(data);
+    } catch (error) {
+      if (!controller.signal.aborted) setRefreshError(error instanceof Error ? error.message : "NHL analysis is temporarily unavailable.");
+      else if (request.current === controller) setRefreshError("Analysis is taking longer than expected. Your game list and selections are still available; refresh to retry.");
+    } finally {
+      window.clearTimeout(timeout);
+      if (request.current === controller) { request.current = null; setRefreshing(false); }
+    }
+  }, []);
+  useEffect(() => {
+    if (initialSlate.source === "demo") return;
+    if (initialSlate.analysisPending) void refresh();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 180_000);
+    return () => { window.clearInterval(timer); const controller = request.current; request.current = null; controller?.abort(); };
+  }, [initialSlate.source, initialSlate.analysisPending, initialSlate.generatedAt, initialSlate.date, refresh]);
+  function chooseView(next: BoardView) {
+    setView(next);
+    const url = new URL(window.location.href);
+    if (next === "games") url.searchParams.delete("view"); else url.searchParams.set("view", next);
+    window.history.replaceState(null, "", url);
+  }
+  const [selectedId, setSelectedId] = useState<string | null>(initialGame ?? null);
+  useEffect(() => { setSelectedId(initialGame ?? null); }, [initialGame]);
   const [now, setNow] = useState(() => Date.parse(slate.generatedAt));
   useEffect(() => {
     const serverTime = Date.parse(slate.generatedAt);
@@ -96,6 +157,19 @@ export default function NhlBoard({ slate }: { slate: NhlSlate }) {
   const active = selected?.projection && isPregame(selected.game, now) ? selected : null;
   const readyCount = slate.games.filter(row => row.projection && isPregame(row.game, now)).length;
   const demo = slate.source === "demo";
+  const visibleGames = slate.games.filter(({ game }) => (view !== "results" || ["LIVE", "CRIT", "OFF", "FINAL"].includes(game.state))
+    && `${game.away.abbrev} ${game.away.name} ${game.home.abbrev} ${game.home.name}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const pickGames: PersonalPickGame[] = slate.games.map(({ game, projection, odds }) => ({
+    id: game.id, startTime: game.startTimeUTC,
+    status: ["FUT", "PRE"].includes(game.state) ? "scheduled" : ["LIVE", "CRIT"].includes(game.state) ? "live"
+      : ["OFF", "FINAL"].includes(game.state) ? "final" : game.state === "PPD" ? "postponed" : "unknown",
+    home: { ...game.home, abbr: game.home.abbrev }, away: { ...game.away, abbr: game.away.abbrev },
+    homeScore: game.score?.home, awayScore: game.score?.away,
+    homeProbability: projection && isPregame(game, now) ? projection.moneyline.homeWin : undefined,
+    quote: odds?.[0] ? { book: odds[0].book, home: odds[0].home, away: odds[0].away, quotedAt: odds[0].quotedAt } : null,
+    summary: projection ? "Research model estimate · Starting goalies unconfirmed" : undefined,
+    detailHref: projection && isPregame(game, now) ? `/nhl?game=${encodeURIComponent(game.id)}` : undefined,
+  }));
 
   return <div className={styles.board}>
     <header className={styles.intro}>
@@ -103,33 +177,41 @@ export default function NhlBoard({ slate }: { slate: NhlSlate }) {
         <div><span className={styles.eyebrow}>Hockey · {slateDate(slate.date)}</span><h1>NHL analysis</h1></div>
         <span className={`${styles.badge} ${styles.baseline}`}>Research model</span>
       </div>
-      <p className={styles.lead}>Explore each matchup, player production, and goalie scenarios. Open a game to test a total or player threshold.</p>
+      <p className={styles.lead}>Today’s games, your picks, and player stats — all in one place.</p>
       <div className={styles.sourceRow}>
         <span>{slate.status === "unavailable" ? "Schedule or model inputs unavailable" : `${slate.games.length} ${slate.games.length === 1 ? "game" : "games"} · ${readyCount} available for pregame analysis`}</span>
         <span>{demo ? "Demo snapshot" : "Generated"} <time dateTime={slate.generatedAt}>{easternTime(slate.generatedAt, true)}</time></span>
       </div>
       {demo && <div className={`${styles.notice} ${styles.demoNotice}`} role="status"><strong>Demo data</strong><p>These illustrative matchups and histories demonstrate the NHL model. They are not live NHL projections.</p></div>}
-      <p className={styles.notice}>Team forecasts use shrunk scoring rates; player ranges include fitted outcome variability. Real retrospective results are available in Model insights; prospective calibration remains unestablished. Starting goalies and lineups are unconfirmed.</p>
-      {slate.warnings.length > 0 && <div className={styles.notice} role="status"><ul className={styles.warnings}>{slate.warnings.map((warning, i) => <li key={`${i}-${warning}`}>{warning}</li>)}</ul></div>}
+      <nav className={styles.boardTabs} aria-label="NHL sections">{BOARD_VIEWS.map(item => <button type="button" key={item.key} aria-current={view === item.key ? "page" : undefined} onClick={() => chooseView(item.key)}>{item.label}</button>)}</nav>
+      {!demo && <div className={styles.refreshRow}><span role="status">{refreshing ? "Loading player stats and matchup analysis…" : refreshError || "Schedule and stats refresh automatically."}</span><button className={styles.secondaryButton} type="button" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh"}</button></div>}
     </header>
 
     {slate.status === "unavailable" && <section className={styles.unavailable} aria-label="NHL data unavailable">
       <h2>NHL data is unavailable</h2>
       <p className={styles.lead}>The current schedule or historical inputs could not be loaded. Projections will appear when the NHL source is available.</p>
-      <button type="button" className={styles.secondaryButton} onClick={() => window.location.reload()}>Reload NHL data</button>
+      <button type="button" className={styles.secondaryButton} disabled={refreshing} onClick={() => void refresh()}>Reload NHL data</button>
     </section>}
     {slate.status === "empty" && <section className={styles.unavailable} aria-label="No NHL games scheduled">
       <h2>No NHL games on this date</h2><p className={styles.lead}>The NHL schedule contains no supported games for {slateDate(slate.date)}.</p>
     </section>}
     {slate.status === "partial" && <p className={styles.notice} role="status">Some games have incomplete inputs. Open an available matchup to see its sample and source limitations.</p>}
 
+    {view === "picks" && <PersonalPicks sport="NHL" viewerId={viewerId} games={pickGames} scope={slate.date} serverNow={now} />}
+
+    {view === "research" && <section className={styles.researchPanel} aria-label="NHL research"><h2>Understand the model</h2><p className={styles.lead}>Open any matchup from Games to explore player stats, goalie scenarios and the model’s reasoning.</p><NhlHistoricalPerformance modelVersion={slate.modelVersion} /><p className={styles.notice}>Team forecasts use shrunk scoring rates. Player ranges include fitted outcome variability. Starting goalies and lineups are unconfirmed; prospective betting performance is unestablished.</p></section>}
+
+    {(view === "games" || view === "results") && <>
+    <label className={styles.field}>Find a team<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search teams…" /></label>
     <section className={styles.gameGrid} aria-label="NHL matchups">
-      {slate.games.map(row => {
+      {visibleGames.map(row => {
         const { game, projection } = row;
         const available = Boolean(projection && isPregame(game, now));
         return <article className={styles.card} key={game.id} aria-label={`${game.away.abbrev} at ${game.home.abbrev}`}>
           <div className={styles.cardTop}><h2>{game.away.abbrev} at {game.home.abbrev}</h2><span className={styles.badge}>{gameStatus(game, now)}</span></div>
           <div className={styles.cardMeta}><time dateTime={game.startTimeUTC}>{easternTime(game.startTimeUTC)}</time><span>{game.gameType === 3 ? "Playoffs" : "Regular season"}</span></div>
+          <RecordedOdds analysis={row} now={now} />
+          {game.score && <div className={styles.scoreboard} aria-label="Actual game score"><div className={styles.teamScore}><span className={styles.teamAbbrev}>{game.away.abbrev}</span><strong className={styles.scoreNumber}>{game.score.away}</strong><span className={styles.teamName}>{game.away.name}</span></div><span className={styles.scoreCaption}>{gameStatus(game, now)}</span><div className={styles.teamScore}><span className={styles.teamAbbrev}>{game.home.abbrev}</span><strong className={styles.scoreNumber}>{game.score.home}</strong><span className={styles.teamName}>{game.home.name}</span></div></div>}
           {available && projection ? <>
             <Scoreboard game={game} projection={projection} />
             <dl className={styles.facts}>
@@ -139,15 +221,18 @@ export default function NhlBoard({ slate }: { slate: NhlSlate }) {
             </dl>
             <p className={styles.goalieNote}><span className={styles.statusDot} aria-hidden="true" />Starting goalies unconfirmed · Full game includes OT/SO</p>
             <button type="button" className={styles.cardAction} onClick={() => setSelectedId(game.id)} aria-label={`Open ${game.away.abbrev} at ${game.home.abbrev} matchup`}>Explore matchup <span className={styles.arrow} aria-hidden="true">→</span></button>
-          </> : <p className={styles.emptyInline}>{row.unavailableReason || (projection ? "Pregame analysis closes two minutes before puck drop. This model does not provide live estimates." : "There is not enough verified input to show a projection for this game.")}</p>}
+          </> : !game.score && <p className={styles.emptyInline}>{row.unavailableReason || (projection ? "Pregame analysis closes two minutes before puck drop. This model does not provide live estimates." : "There is not enough verified input to show a projection for this game.")}</p>}
         </article>;
       })}
     </section>
+    {visibleGames.length === 0 && slate.games.length > 0 && <p className={styles.emptyInline}>{search ? "No teams match your search." : "No live or final scores yet. Today’s upcoming games are in Games."}</p>}
+    </>}
 
     <details className={styles.sources}>
       <summary>Sources and model details</summary>
       <div className={styles.sourcesContent}>
-        <p>Model version: {slate.modelVersion}. Dates and times are shown in Eastern time. No sportsbook quotes are attached to these estimates.</p>
+        {slate.warnings.length > 0 && <ul className={styles.warnings}>{slate.warnings.map((warning, i) => <li key={`${i}-${warning}`}>{warning}</li>)}</ul>}
+        <p>Model version: {slate.modelVersion}. Dates and times are shown in Eastern time. {slate.oddsStatus === "available" ? "Recorded moneylines preserve their original bookmaker timestamps. They are not live prices or full parlay quotes." : slate.oddsStatus === "unavailable" ? "Stored bookmaker captures could not be loaded. Games and model estimates remain available." : "No matching recorded sportsbook prices are available for these games."}</p>
         <p>Game totals include the deciding overtime or shootout goal. Player statistics exclude shootouts. Player and goalie distributions are separate marginal estimates; they do not price correlated parlays.</p>
         {slate.sources.length ? <ul className={styles.sourceList}>{slate.sources.map((source, i) => <li key={`${source.url}-${i}`}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><time dateTime={source.fetchedAt}>Retrieved {easternTime(source.fetchedAt, true)}</time></li>)}</ul> : <p>{demo ? "This demo uses synthetic inputs; no live source was consulted." : "No source response was available for this snapshot."}</p>}
       </div>

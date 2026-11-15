@@ -23,9 +23,12 @@ for (const width of [1440, 768, 390, 320]) {
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: /Today.s board/ })).toBeVisible();
-    await expect(page.getByText('Validated recommendations not yet enabled.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your game night.' })).toBeVisible();
+    await page.getByText('Data & model status', { exact: true }).click();
+    await expect(page.getByText('Estimates are research, not guaranteed outcomes.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'NBA personal picks' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Odds comparison' })).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'NBA workspace' }).getByRole('link', { name: 'Stats & research', exact: true }).click();
     await expect(page.getByRole('link', { name: /View analysis/ })).toHaveCount(2);
     await noOverflow(page);
     if ([1440, 390].includes(width)) await screenshot(page, `analysis-board-${width}`);

@@ -6,10 +6,21 @@ import { DEMO } from "./env";
 import { demo } from "./demo";
 import { easternDate } from "./slateDate";
 import type { ScheduleDay } from "./schedule";
+import { getLiveNbaSchedule } from './nbaLive';
+import { shiftDate } from './slateDate';
 export const getSchedule = cache(async (date: string, sport = "nba"): Promise<ScheduleDay> => {
   const empty: ScheduleDay = { sport: "nba", schedule_date: date, status: "not_synced", games: [], source: null, source_at: null, received_at: null, source_hash: null, coverage: "partial" };
   if (sport !== "nba") return empty;
   if (DEMO) return demo.schedule(date) ?? empty;
+  // A missed publisher run must not make today's games and actual stats disappear.
+  // Historical reads retain their recorded point-in-time schedule.
+  const today = easternDate();
+  if (date >= today && date <= shiftDate(today, 28)) {
+    try {
+      const live = await getLiveNbaSchedule(date);
+      if (Date.now() - Date.parse(live.received_at ?? '') < 180_000) return live;
+    } catch { /* Fall back to an explicitly saved schedule, never a fake empty day. */ }
+  }
   try {
     const db = await supabaseServer() as unknown as SupabaseClient;
     const { data, error } = await db.from("schedule_days").select("*").eq("sport", sport).eq("schedule_date", date).maybeSingle();

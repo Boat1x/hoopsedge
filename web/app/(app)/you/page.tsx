@@ -82,7 +82,8 @@ export default async function YouPage({ searchParams }: { searchParams: Promise<
 
       <section className="section" aria-labelledby="acct-h">
         <h2 id="acct-h">Your Slide account</h2>
-        <p className="note">One account for NBA, NHL and UFC. Your fight username appears on UFC cards.</p>
+        <p className="note">One account for NBA, NHL, NFL and UFC. Saved NBA, NHL and NFL parlays follow your account across devices.</p>
+        <div className="chip-row" style={{marginBlock:16}}><a className="btn secondary" href="/?view=picks">NBA parlays</a><a className="btn secondary" href="/nhl?view=picks">NHL parlays</a><a className="btn secondary" href="/nfl?view=picks">NFL parlays</a></div>
         <div className="chip-row" style={{marginBlock:16}}><a className="btn secondary" href="/ufc?panel=saves">Saved UFC picks</a><a className="btn secondary" href="/ufc?panel=record">UFC prediction record</a><a className="btn secondary" href="/ufc?panel=friends">Fight circle</a></div>
         <p className="note">Signed in as {viewer.email}.</p>
         <form action={signOut}>

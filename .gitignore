@@ -67,3 +67,6 @@ outputs/ufc-*.png
 
 # Supabase CLI local metadata
 supabase/.temp/
+
+# Local browser automation logs
+.playwright-mcp/

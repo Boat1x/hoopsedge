@@ -613,7 +613,7 @@ def run_slate(date: str, n_sims: int = 20000, seed: int = 7, policy: StakePolicy
                    "team": g.home_abbr if res.player_team[j] == 0 else g.away_abbr,
                    "min": round(float(res.minutes[:, j].mean()), 1)}
             for s in PROP_STATS_FAIR:
-                x = res.player_stat(s)[:, j]
+                x = res.player_stat(s, player_index=j)
                 base = float(np.floor(np.median(x)))  # a median can land on .5 with an even split
                 # the half-point line closest to a 50/50 split is the model's fair line
                 cands = [c for c in (base - 0.5, base + 0.5) if c > 0] or [0.5]

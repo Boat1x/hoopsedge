@@ -1,10 +1,16 @@
 # Slide Picks
 
-**One platform: NBA · NHL · UFC.** The web app serves the NBA board at `/`, NHL at `/nhl`,
-and the full UFC fight-card builder, research, parlays and prediction record at `/ufc`.
+**One platform: NBA · NHL · NFL · UFC.** The web app serves the NBA board at `/`, NHL at `/nhl`,
+NFL at `/nfl`, and the full UFC fight-card builder, research, parlays and prediction record at `/ufc`.
 All use Slide sign-in and sport navigation. See [the integration and data-import guide](docs/UFC-INTEGRATION.md).
 Alan's original repository and Git history, including its native iOS source, are preserved in
 `integrations/onlyfights/`.
+
+NBA, NHL, and NFL share a simpler games → personal picks → saved parlays flow.
+Saved tickets sync privately to the user's account, with a device copy when offline.
+The iPhone application is in `mobile/ios/Slide.xcodeproj`; see [mobile setup and distribution](docs/MOBILE.md).
+See [NFL coverage and limitations](docs/NFL.md), [personal ticket storage](docs/PERSONAL-PARLAYS.md),
+and [the NBA publisher repair](docs/NBA-RELIABILITY-2026-11-15.md).
 
 The app is **Slide Picks** ("Slide" for short); see [docs/BRAND.md](docs/BRAND.md) for the identity system.
 The repository, the Python package (`hoopsedge`), environment variables (`HOOPSEDGE_*`), storage keys
@@ -63,7 +69,7 @@ pytest
 
 | Page | What it does |
 |---|---|
-| Board | Tonight's games on an LED board: the model's projected score, total and win chance in amber, the book's line in white, who's out |
+| Board | Current games and scores, personal winner selections, saved parlays, and a separate stats/research view |
 | Game | Game lines, then every player and stat with DraftKings' line and prices where it posts one (the model's fair line where it doesn't), the blended over chance and the better side's edge; sort by edge |
 | Picks | Bets that clear the 2% edge floor, the model's parlays (one tap loads them into the slip), and the slate's best-priced lines |
 | UFC market watch | `/markets`: compares existing UFC bookmaker captures, shows price history and flags fresh market gaps. Adds zero odds requests; see [coverage and cadence](docs/MARKET-WATCH.md). |

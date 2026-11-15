@@ -11,6 +11,12 @@ async function noOverflow(page: Page) {
   if (await dialog.count()) expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
+test.beforeEach(async ({ page }) => {
+  // Personal selections use a conservative device/server clock. Keep the browser
+  // on the labeled synthetic NHL snapshot instead of today's real device date.
+  await page.clock.install({ time: new Date('2026-11-02T14:00:00Z') });
+});
+
 for (const width of [1440, 1024, 768, 390, 320]) {
   test(`${width}px NHL demo board, native matchup modal and sport navigation`, async ({ page }) => {
     page.setDefaultTimeout(12_000);
@@ -25,7 +31,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(page.getByText('Demo data', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Slide Picks home' })).toBeVisible();
     await expect(page.locator('.gslip')).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: 'NHL Hockey' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: /^NHL(?: Hockey)?$/ })).toHaveAttribute('aria-current', 'page');
     await noOverflow(page);
     await page.screenshot({ path: resolve(shots, `nhl-demo-board-${width}.png`), animations: 'disabled' });
 
@@ -80,8 +86,24 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(dialog).toHaveCount(0);
     await expect(open).toBeFocused();
 
-    await page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: 'NBA Basketball' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /Today.s board/ })).toBeVisible();
+    await page.getByRole('navigation', { name: 'NHL sections' }).getByRole('button', { name: 'My picks', exact: true }).click();
+    await page.getByRole('button', { name: 'Pick New York Rangers to win' }).click();
+    await page.getByRole('button', { name: 'Pick Boston Bruins to win' }).click();
+    await page.getByRole('button', { name: 'Create parlays', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Your parlay combinations' })).toContainText('New York Rangers');
+    await expect(page.getByRole('region', { name: 'Your parlay combinations' })).toContainText('Boston Bruins');
+    await page.getByRole('button', { name: 'Save parlay', exact: true }).click();
+    await expect(page.getByText('Parlay saved on this device.', { exact: true })).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: resolve(shots, `nhl-personal-picks-${width}.png`), animations: 'disabled' });
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'NHL personal picks' })).toBeVisible();
+    await page.locator('#saved-parlays summary').click();
+    await expect(page.locator('#saved-parlays')).toContainText('2-leg NHL parlay');
+    await expect(page.getByRole('button', { name: 'Pick New York Rangers to win' })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: /^NBA(?: Basketball)?$/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your game night.' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

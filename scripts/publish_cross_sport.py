@@ -1,4 +1,4 @@
-"""Capture NHL/UFC moneylines once per existing slot, inside the shared NBA caps.
+"""Capture NHL/UFC moneylines and NFL game lines within existing shared caps.
 
 No page-load paid requests. Original responses are archived before model capture.
 A failed/ambiguous request retains its claim; rerunning cannot fetch it again.
@@ -18,16 +18,20 @@ from hoopsedge.live.execution import authorize, Execution
 from hoopsedge.live.records import canonical
 from hoopsedge.live.forward import utcnow
 
-SPORTS={'NHL':'icehockey_nhl','UFC':'mma_mixed_martial_arts'}
+SPORTS={'NHL':'icehockey_nhl','UFC':'mma_mixed_martial_arts','NFL':'americanfootball_nfl'}
+MARKETS={'NHL':'h2h','UFC':'h2h','NFL':'h2h,spreads,totals'}
+EVALUATED_SPORTS=('NHL','UFC')
 
-def run(scheduled_for):
+def run(scheduled_for, *, sport=None):
+    if sport is not None and sport not in SPORTS:
+        raise ValueError('Unsupported sport')
     previous=os.environ.get('HOOPSEDGE_EXECUTION_SLOT')
-    try:return _run(scheduled_for)
+    try:return _run(scheduled_for, (sport,) if sport else tuple(SPORTS))
     finally:
         if previous is None:os.environ.pop('HOOPSEDGE_EXECUTION_SLOT',None)
         else:os.environ['HOOPSEDGE_EXECUTION_SLOT']=previous
 
-def _run(scheduled_for):
+def _run(scheduled_for, selected_sports):
     if os.environ.get('HOOPSEDGE_LEDGER') != 'supabase' or os.environ.get('HOOPSEDGE_ODDS_PROXY') != 'https://hoopsedge.vercel.app/api/publisher/odds':
         raise ValueError('Scoped Mac publisher transport required')
     config=json.loads((PATHS.root/'config/execution.json').read_text())
@@ -35,7 +39,8 @@ def _run(scheduled_for):
     ledger=durable_ledger('Boat1x/hoopsedge','data-odds-snapshots',0,scope='cross-sport-v1')
     os.environ['HOOPSEDGE_EXECUTION_SLOT']=scheduled_for
     results=[]
-    for sport,key in SPORTS.items():
+    for sport in selected_sports:
+        key=SPORTS[sport]
         ex=Execution(ledger,scheduled_for);ex.key+='/'+sport.lower()
         owner='mac-cross-sport-'+sport.lower()
         if not ex.claim(owner,utcnow(),utcnow()):
@@ -46,7 +51,7 @@ def _run(scheduled_for):
             if api.quota.last_cost != 0:
                 api.daily_budget.halt('Unexpected free endpoint charge',api.quota.__dict__)
                 raise RuntimeError('Unexpected free endpoint charge')
-            events=api._get(f'/sports/{key}/odds',{**api.odds_params(),'markets':'h2h'})
+            events=api._get(f'/sports/{key}/odds',{**api.odds_params(),'markets':MARKETS[sport]})
             packet={'sport':sport,'scheduledFor':scheduled_for,'events':events,'receivedAt':api.last_received_at}
             ledger.archive(ex.key+'/source.json',canonical(packet))
             response=httpx.post('https://hoopsedge.vercel.app/api/publisher/research',json=packet,
@@ -59,13 +64,22 @@ def _run(scheduled_for):
             # Continue to the other sport only when quota reconciliation permits it.
             results.append({'sport':sport,'status':'failed; no paid retry','error_type':type(error).__name__})
     # Evaluation is a separate free, replayable read; no provider odds request.
-    for sport in SPORTS:
-        response=httpx.post('https://hoopsedge.vercel.app/api/publisher/research',json={'action':'evaluate','sport':sport,'scheduledFor':scheduled_for},headers={'x-hoopsedge-token':os.environ['HOOPSEDGE_INGEST_TOKEN']},timeout=130)
-        results.append({'sport':sport,'evaluation':response.json() if response.is_success else {'status':'unavailable'}})
+    for sport in EVALUATED_SPORTS:
+        if sport not in selected_sports:continue
+        try:
+            response=httpx.post('https://hoopsedge.vercel.app/api/publisher/research',json={'action':'evaluate','sport':sport,'scheduledFor':scheduled_for},headers={'x-hoopsedge-token':os.environ['HOOPSEDGE_INGEST_TOKEN']},timeout=130)
+            evaluation=response.json() if response.is_success else {'status':'unavailable','http_status':response.status_code}
+        except (httpx.HTTPError, ValueError) as error:
+            # A free research replay cannot invalidate an independently captured
+            # sport or stop the NBA publisher that invokes this process.
+            evaluation={'status':'unavailable','error_type':type(error).__name__}
+        results.append({'sport':sport,'evaluation':evaluation})
     print(json.dumps(results));return results
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--scheduled-for',required=True);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--scheduled-for',required=True)
+    parser.add_argument('--sport',choices=tuple(SPORTS),help='Capture only this sport; the default retains all sports')
+    args=parser.parse_args()
     from run_decision_slot import verified_code_commit
     verified_code_commit(PATHS.root,'host')
-    run(args.scheduled_for)
+    run(args.scheduled_for,sport=args.sport)

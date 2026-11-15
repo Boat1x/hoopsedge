@@ -8,7 +8,7 @@ import { explainEvidence } from "@/lib/analysis/grounded";
 import { boundedAnalysis } from "@/lib/analysis/budget";
 import { nhlEvidence } from "@/lib/nhl/evidence";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({error:"Open this action from Slide."},{status:403});
   const viewer = DEMO ? {userId:"demo",groups:[{}]} : await getViewer();
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Supply a question and valid NHL context." }, { status: 400 });
   }
   try {
-    const slate = await getNhlSlate(), agent = new NhlAgent(async()=>slate);
+    const slate = await getNhlSlate(150_000), agent = new NhlAgent(async()=>slate);
     const answer = await agent.explainAnalysis(body.question, body.context ?? {});
     const row = answer.context.gameId ? await agent.analyzeGame(answer.context.gameId) : null;
     const evidence = row && nhlEvidence(row, slate.source === 'demo' ? 'Synthetic demo data' : 'Official NHL schedule, roster and earlier boxscores.', answer.context.playerId, body.question);

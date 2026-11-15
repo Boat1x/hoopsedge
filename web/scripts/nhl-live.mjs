@@ -10,6 +10,8 @@ const transport = createNhlTransport({ fetcher: async (url, init) => { requested
 const receipts = new Map();
 const read = async path => { if (!receipts.has(path)) receipts.set(path, await transport(path)); return receipts.get(path); };
 const start = Date.now(), now = new Date();
+const initial = await loadNhlSlate({ date: easternDate(now), asOf: now.toISOString(), read, scheduleOnly: true });
+const scheduleFirstElapsedMs = Date.now() - start, requestsBeforeBoard = requested.length;
 const slate = await loadNhlSlate({ date: easternDate(now), asOf: now.toISOString(), read, archive });
 const calls = requested.length;
 const elapsedMs = Date.now() - start, repeatStart = Date.now();
@@ -17,6 +19,7 @@ const second = await loadNhlSlate({ date: easternDate(new Date()), asOf: new Dat
 const report = { checkedAt: new Date().toISOString(), date: slate.date, status: slate.status, games: slate.games.length,
   mode: 'local-provider-integration', cacheUnderTest: 'in-memory receipt map; Next persistent cache and deployed hosting not exercised',
   forecasts: slate.games.filter(g => g.projection).length, playerProjections: slate.games.reduce((n, g) => n + (g.projection?.players.length ?? 0), 0),
+  initialGames: initial.games.length, scheduleFirstElapsedMs, requestsBeforeBoard,
   elapsedMs, repeatedElapsedMs: Date.now() - repeatStart, firstLoadNetworkRequests: calls, repeatedLoadNetworkRequests: requested.length - calls, httpStatuses: statuses,
   secondStatus: second.status, sourceReceipts: slate.sources.length, details: slate.games.map(g => ({ game: `${g.game.away.abbrev} at ${g.game.home.abbrev}`, projected: !!g.projection, reason: g.unavailableReason, warnings: g.warnings })) };
 await mkdir('test-results', { recursive: true });

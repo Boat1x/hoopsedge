@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {DEMO && <div className="demo-flag">{process.env.HOOPSEDGE_DATE_FIXTURE === "1" ? "DATE REGRESSION FIXTURE · Saved schedule and recorded analysis · Not current offers" : process.env.HOOPSEDGE_ANALYSIS_FIXTURE === "1"
           ? "SAVED LIVE SNAPSHOT · November 2, 2026 · Fixed test clock · Not current offers"
           : process.env.HOOPSEDGE_UI_FIXTURE === "1" ? "LOCAL UI FIXTURE · Synthetic offers · Fixed clock · No real wagers"
-          : "Demo data from web/fixtures. Nothing here is saved."}</div>}
+          : "Demo data · Local picks only · No real bets"}</div>}
         {children}
       </body>
     </html>

@@ -9,6 +9,8 @@ export interface NhlGame {
   away: NhlTeam;
   gameType: 2 | 3;
   state: string;
+  /** Actual provider scoreboard, never the model's expected score. */
+  score?: { home: number; away: number };
 }
 
 export interface NhlSkaterGame {
@@ -124,6 +126,12 @@ export interface NhlGameAnalysis {
   projection: NhlProjection | null;
   unavailableReason?: string;
   warnings: string[];
+  odds?: NhlMoneylineQuote[];
+}
+
+export interface NhlMoneylineQuote {
+  bookKey: string; book: string; home: number; away: number;
+  quotedAt: string; capturedAt: string; cutoffAt: string;
 }
 
 export interface NhlSource { url: string; fetchedAt: string; sha256: string }
@@ -138,4 +146,7 @@ export interface NhlSlate {
   sources: NhlSource[];
   warnings: string[];
   modelVersion: string;
+  /** Schedule is ready while the slower player/history analysis is loading. */
+  analysisPending?: boolean;
+  oddsStatus?: "available" | "empty" | "unavailable";
 }

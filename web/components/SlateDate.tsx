@@ -38,13 +38,14 @@ export function DateNavigation({ date, today }: { date: string; today: string })
     return path + (q.size ? `?${q}` : "");
   };
   return <nav className="date-navigation" aria-label="NBA schedule date">
-    <Link href={link()}>Today</Link><Link href={link(shiftDate(today, 1))}>Tomorrow</Link>
-    <Link href={link(shiftDate(date, -1))}>Previous day</Link>
-    <label>Date <input aria-label="NBA date" type="date" value={date} onChange={e => { if (e.target.value) router.push(link(e.target.value)); }}/></label>
-    <span>{date} · Eastern{date < today ? " · Historical analysis" : ""}</span>
+    <Link href={link()} className="date-today">Today</Link>
+    <Link href={link(shiftDate(date, -1))} aria-label="Previous day" className="date-arrow">←</Link>
+    <label><span className="visually-hidden">Date</span><input aria-label="NBA date" type="date" value={date} onChange={e => { if (e.target.value) router.push(link(e.target.value)); }}/></label>
+    <Link href={link(shiftDate(date, 1))} aria-label="Next day" className="date-arrow">→</Link>
+    {date < today && <span className="date-history">Historical analysis · Eastern</span>}
   </nav>;
 }
 export function DatedLink({ href, children, ...props }: React.ComponentProps<typeof Link>) {
   const date = useSlateDate();
-  return <Link {...props} href={typeof href === "string" && ["/", "/ask", "/picks"].includes(href) && date?.explicit ? dateLink(href, date.date) : href}>{children}</Link>;
+  return <Link {...props} href={typeof href === "string" && ["/", "/ask", "/picks"].includes(href.split('?')[0]) && date?.explicit ? dateLink(href, date.date) : href}>{children}</Link>;
 }

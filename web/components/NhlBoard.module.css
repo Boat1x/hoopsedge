@@ -128,6 +128,17 @@
 .skeletonLine { height: 1rem; width: 65%; border-radius: 3px; background: var(--sunk); }
 .skeletonScore { height: 7rem; background: var(--panel); border-radius: var(--r-sm); }
 .loadingText { color: var(--ink-2); font-size: .85rem; line-height: 1.6; }
+.boardTabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.boardTabs button { flex: 1; min-height: 48px; padding: .75rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.boardTabs button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--led); }
+.refreshRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--ink-2); font-size: .75rem; line-height: 1.5; }
+.refreshRow button { flex-shrink: 0; }
+.researchPanel { display: grid; gap: 1rem; min-width: 0; }
+.recordedOdds { padding: .75rem; background: var(--sunk); border-radius: var(--r-sm); font-size: .75rem; line-height: 1.6; color: var(--ink-2); }
+.recordedOdds summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .75rem; min-height: 32px; cursor: pointer; }
+.recordedOdds summary > span { color: var(--ink); font-weight: 650; }
+.recordedOdds p, .recordedOdds ul { margin: .5rem 0 0; }
+.recordedOdds ul { padding-left: 1rem; display: grid; gap: .4rem; }
 @media (max-width: 600px) {
   .card { padding: 1rem; }
   .dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); border-radius: 8px; }

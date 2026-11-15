@@ -13,12 +13,13 @@ import { gameTakeaway, predictionRun, quoteSnapshot } from "@/lib/analysis";
 import { getGame, getPicksForGames, getProjections, getSlate, requireViewer } from "@/lib/data";
 import { tipTime } from "@/lib/format";
 import { legFromPick } from "@/lib/slip";
+import NbaSourceStats from '@/components/NbaSourceStats';
 
 type Route = { params: Promise<{ id: string }>; searchParams: Promise<{ d?: string; add?: string }> };
 export async function generateMetadata({ params }: Route) {
   const { id } = await params;
   const { date } = await getDateContext();
-  const game = date ? await getGame(date, id) : null;
+  const game = date ? await getGame(date, id).catch(() => null) : null;
   return { title: game ? `${game.away_abbr} at ${game.home_abbr} analysis` : "Game analysis" };
 }
 export default async function GamePage({ params, searchParams }: Route) {
@@ -28,11 +29,11 @@ export default async function GamePage({ params, searchParams }: Route) {
   const context = await getDateContext();
   const date = context.date;
   if (!date) notFound();
-  const [slate, game] = await Promise.all([getSlate(date), getGame(date, id)]);
+  const [slate, game, schedule] = await Promise.all([getSlate(date).catch(() => null), getGame(date, id).catch(() => null), getSchedule(date)]);
+  const scheduled = schedule.games.find(g => g.game_id === id);
   if (!game || !slate) {
-    const scheduled = (await getSchedule(date)).games.find(g => g.game_id === id);
     if (!scheduled) notFound();
-    return <><DateNavigation {...context}/><Link href={`/?d=${date}`}>Board — {date}</Link><h1>{scheduled.away_abbr} at {scheduled.home_abbr}</h1><p>{tipTime(scheduled.start_utc)} ET</p><p>Analysis not published yet.</p><p>Current odds unavailable.</p></>;
+    return <><DateNavigation {...context}/><Link href={`/?d=${date}`}>← Back to games</Link><header className={styles.intro}><h1>{scheduled.away_abbr} at {scheduled.home_abbr}</h1><p>{tipTime(scheduled.start_utc)} ET · {scheduled.status}</p></header><NbaSourceStats game={scheduled}/><p className={styles.notice}>Model projections are updating. Reported statistics above remain available.</p><Link href={`/?view=picks&d=${date}`}>Choose your picks & build parlays →</Link></>;
   }
   const [projections, picks] = await Promise.all([getProjections(date, id), getPicksForGames(date, [id])]);
   const addId = Number(sp.add);
@@ -46,6 +47,7 @@ export default async function GamePage({ params, searchParams }: Route) {
       <h1>{game.away_abbr} at {game.home_abbr}</h1>
       <div className={styles.status}><span>{game.away_name} at {game.home_name}</span><time dateTime={game.start_utc ?? undefined}>{tipTime(game.start_utc)} ET</time><GameStatus start={game.start_utc} now={Date.now()}/></div>
     </header>
+    {scheduled && <details className="source-details"><summary>Team stats & season leaders</summary><NbaSourceStats game={scheduled}/></details>}
     <section className={styles.overview} aria-labelledby="overview-heading">
       <div className={styles.overviewMain}>
         <h2 id="overview-heading">Game overview</h2>

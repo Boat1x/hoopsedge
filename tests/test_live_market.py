@@ -13,6 +13,22 @@ from hoopsedge.pricing.bankroll import StakePolicy
 from hoopsedge.pricing.market import fresh_quote, price_quotes
 
 
+@pytest.mark.parametrize('stat', ['pts','reb','ast','fg3m','stl','blk','tov','oreb','dreb','ftm','fg2m','min','pra','pr','pa','ra','sb','dd','td'])
+def test_single_player_draws_match_full_roster_without_reading_other_players(stat):
+    result=simulation()
+    rng=np.random.default_rng(71)
+    result.pcounts=rng.integers(0,20,size=(1000,4,9))
+    result.minutes=rng.uniform(0,48,size=(1000,4))
+    expected=result.player_stat(stat)[:,2].copy()
+    # Poison the other columns: selecting one player must neither include nor
+    # materialize another player's statistics.
+    result.pcounts[:,[0,1,3],:]=-999
+    result.minutes[:,[0,1,3]]=-999
+    actual=result.player_stat(stat,player_index=2)
+    np.testing.assert_array_equal(actual,expected)
+    assert actual.shape==(1000,)
+
+
 def simulation():
     n = 1000
     pc = np.zeros((n, 1, 9), dtype=int)

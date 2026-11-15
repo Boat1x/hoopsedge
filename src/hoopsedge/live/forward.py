@@ -12,6 +12,7 @@ import subprocess
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -141,7 +142,10 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
     from ..data.props import looks_wrong
     policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
     now = now or utcnow()
-    at = stamp(now)
+    # Quote, receipt and input times recur across thousands of markets. Keep
+    # parsing local to this immutable capture; cached values never change time.
+    parse_stamp = lru_cache(maxsize=4096)(stamp)
+    at = parse_stamp(now)
     identity = code_identity()
     calibration_path = root / "calibration_configuration.json"
     calibration = read_record(calibration_path) if calibration_path.exists() else None
@@ -180,7 +184,7 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
     index, raw = source_index(root)
     by_key, calculations = defaultdict(list), {}
     for leg, pm in legs:
-        if pm is not None and np.isfinite(pm) and pd.notna(stamp(leg.quoted_at)) and 0 <= (at - stamp(leg.quoted_at)).total_seconds() < 1200:
+        if pm is not None and np.isfinite(pm) and pd.notna(parse_stamp(leg.quoted_at)) and 0 <= (at - parse_stamp(leg.quoted_at)).total_seconds() < 1200:
             by_key[leg.key()].append(pm)
     deployed = {p.leg.key(): p for p in picks}
     games = {str(g["game_id"]): g for g in context["games"]}
@@ -191,9 +195,9 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
         sources = index.get(leg_signature(leg), [])
         source = max(sources, key=lambda r: r["received_at"]) if sources else None
         accepted.add(leg_signature(leg))
-        quoted = stamp(leg.quoted_at)
-        received = stamp(source["received_at"] if source else None)
-        tip = stamp(games.get(leg.game_id, {}).get("start_utc"))
+        quoted = parse_stamp(leg.quoted_at)
+        received = parse_stamp(source["received_at"] if source else None)
+        tip = parse_stamp(games.get(leg.game_id, {}).get("start_utc"))
         horizon = (tip - at).total_seconds() if pd.notna(tip) else None
         if horizon is None or not 120 < horizon <= 86400:
             reasons.append("outside_primary_pregame_horizon")
@@ -207,17 +211,17 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
             reasons.append("invalid_book_or_price")
         if identity["dirty"]:
             reasons.append("uncommitted_code")
-        if stamp(policy["registered_at"]) > at:
+        if parse_stamp(policy["registered_at"]) > at:
             reasons.append("before_policy_registration")
         if not manifest["model_artifact"] or {r["kind"] for r in input_times} != {"scoreboard", "injuries"}:
             reasons.append("missing_frozen_model_or_live_inputs")
         if calibration is None:
             reasons.append("missing_frozen_calibration_configuration")
         material = context.get("material_by_game", {}).get(leg.game_id, {})
-        verified_until = stamp(material.get("valid_until"))
+        verified_until = parse_stamp(material.get("valid_until"))
         if material.get("status") != "verified_unchanged" or pd.isna(verified_until) or verified_until <= at:
             reasons.append("material_input_compatibility_unverified")
-        if any(stamp(r["received_at"]) > at or pd.isna(stamp(r["received_at"])) for r in input_times):
+        if any(parse_stamp(r["received_at"]) > at or pd.isna(parse_stamp(r["received_at"])) for r in input_times):
             reasons.append("input_not_received_by_prediction")
         probabilities, venue_pick = None, None
         try:
@@ -299,7 +303,7 @@ def capture(root: Path, legs, sims, picks, context: dict, now: str | None = None
         if source_signature(row) in accepted:
             continue
         reasons = sorted(parser_reasons[source_signature(row)]) or ["not_normalized_by_live_parser"]
-        age = (at - stamp(row["last_update"])).total_seconds()
+        age = (at - parse_stamp(row["last_update"])).total_seconds()
         if not np.isfinite(age) or not 0 <= age < 1200:
             reasons.append("stale_missing_or_future_source_timestamp")
         if row["market"] == "spreads":
