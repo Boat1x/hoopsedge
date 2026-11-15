@@ -8,12 +8,11 @@ import { parseAdvisorIntent } from '@/lib/advisor/intent';
 import { ADVISOR_SPORTS, advisorRequest, advisorSports } from '@/lib/advisor/request';
 import { advisorEventInScope, advisorEvidence } from '@/lib/advisor/evidence';
 import { explainAdvisor } from '@/lib/advisor/explain';
+import { privateJsonResponse as json } from '@/lib/advisor/response';
 import { easternDate, validDate } from '@/lib/slateDate';
 import type { AdvisorSearch } from '@/lib/advisor/types';
 
 export const maxDuration = 180;
-const headers = { 'Cache-Control': 'private, no-store' };
-const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
 async function viewer() { return DEMO ? { userId: 'demo', groups: [{}] } : getViewer(); }
 const failure = (error: unknown) => json({ error: error instanceof Error && /^Analysis is busy/.test(error.message)
   ? error.message : 'Slide could not load the research right now. Refresh and try again.' }, 503);

@@ -17,8 +17,9 @@ export const getSchedule = cache(async (date: string, sport = "nba"): Promise<Sc
   const today = easternDate();
   if (date >= today && date <= shiftDate(today, 28)) {
     try {
-      const live = await getLiveNbaSchedule(date);
-      if (Date.now() - Date.parse(live.received_at ?? '') < 180_000) return live;
+      // The live reader awaits recovery when Next returns an expired receipt.
+      // Only a failed recovery falls back; saved evidence keeps its original time.
+      return await getLiveNbaSchedule(date);
     } catch { /* Fall back to an explicitly saved schedule, never a fake empty day. */ }
   }
   try {
