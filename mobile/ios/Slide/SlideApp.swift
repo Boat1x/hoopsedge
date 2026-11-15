@@ -54,8 +54,6 @@ struct SlideRootView: View {
                         .disabled(!browser.canGoBack).accessibilityLabel("Back")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: browser.showPicks) { Image(systemName: "ticket") }
-                        .accessibilityLabel("My \(browser.selectedSport.rawValue) picks").accessibilityIdentifier("my-picks")
                     Menu {
                         Button("Refresh", systemImage: "arrow.clockwise", action: browser.refresh)
                         Button("Account", systemImage: "person.crop.circle") { browser.navigate(to: "/you") }
@@ -64,7 +62,7 @@ struct SlideRootView: View {
                     .accessibilityLabel("Page actions")
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sportNavigation }
+            .safeAreaInset(edge: .bottom, spacing: 0) { mainNavigation }
         }
         .tint(SlideTheme.accent)
         .preferredColorScheme(.dark)
@@ -76,22 +74,22 @@ struct SlideRootView: View {
         }
     }
 
-    private var sportNavigation: some View {
+    private var mainNavigation: some View {
         HStack(spacing: 0) {
-            ForEach(Sport.allCases) { sport in
-                Button { browser.select(sport) } label: {
+            ForEach(MainTab.allCases) { tab in
+                Button { browser.select(tab) } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: sport.symbol).font(.system(size: 20))
-                        Text(sport.rawValue).font(.caption2.weight(.semibold))
+                        Image(systemName: tab.symbol).font(.system(size: 20))
+                        Text(tab.title).font(.caption2.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity).frame(height: 56)
-                    .foregroundStyle(browser.selectedSport == sport ? SlideTheme.accent : Color.secondary)
+                    .foregroundStyle(browser.selectedTab == tab ? SlideTheme.accent : Color.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(sport.rawValue) board")
-                .accessibilityIdentifier("sport-\(sport.rawValue.lowercased())")
-                .accessibilityAddTraits(browser.selectedSport == sport ? .isSelected : [])
+                .accessibilityLabel(tab.title)
+                .accessibilityIdentifier("tab-\(tab.rawValue)")
+                .accessibilityAddTraits(browser.selectedTab == tab ? .isSelected : [])
             }
         }
         .background(SlideTheme.raised.ignoresSafeArea(edges: .bottom))

@@ -1,19 +1,26 @@
-export interface MainNavItem { href: string; label: string; icon: 'board' | 'picks' | 'research' | 'record' | 'you' }
-/** The selected sport owns all of its primary destinations. */
-export function mainNavigation(path: string): MainNavItem[] {
-  const base = path.startsWith('/nhl') ? '/nhl' : path.startsWith('/nfl') ? '/nfl' : '/';
+export interface MainNavItem { href: string; label: string; icon: 'home' | 'picks' | 'research' | 'you' }
+/** Home chooses the sport; the bottom bar remains focused on app destinations. */
+export function mainNavigation(path: string, quantSport?: string | null): MainNavItem[] {
+  const base = path.startsWith('/nhl') ? '/nhl' : path.startsWith('/nfl') ? '/nfl' : path.startsWith('/ufc') ? '/ufc'
+    // Match QuantPage's supported sports and its NBA fallback exactly.
+    : path === '/quant' ? quantSport === 'NHL' ? '/nhl' : quantSport === 'UFC' ? '/ufc' : '/nba'
+    : path === '/nba' || path.startsWith('/nba/') || path.startsWith('/game/') || ['/picks','/ask','/bets'].includes(path) ? '/nba' : '/';
   return [
-    { href: base, label: 'Board', icon: 'board' },
-    { href: `${base}?view=picks`, label: 'My parlays', icon: 'picks' },
-    { href: `${base}?view=research`, label: 'Research', icon: 'research' },
-    { href: base === '/' ? '/bets' : `${base}?view=results`, label: base === '/' ? 'Bets' : 'Results', icon: 'record' },
+    { href: '/', label: 'Home', icon: 'home' },
+    { href: base === '/ufc' ? '/ufc?view=results' : `${base}?view=picks`, label: 'My picks', icon: 'picks' },
+    { href: base === '/ufc' ? '/quant?sport=UFC' : `${base}?view=research`, label: 'Research', icon: 'research' },
     { href: '/you', label: 'You', icon: 'you' },
   ];
 }
 export function activeNavigation(path: string, view: string | null, href: string): boolean {
   const [target, query] = href.split('?');
-  if (query) return path === target && view === new URLSearchParams(query).get('view');
-  if (target === '/') return (path === '/' && !view) || path.startsWith('/game/');
+  if (query) {
+    const mode = new URLSearchParams(query).get('view');
+    if (path === '/quant' && target === '/quant') return true;
+    if (mode === 'research' && ['/picks','/ask','/quant'].includes(path)) return true;
+    return path === target && view === mode;
+  }
+  if (target === '/') return (!view && ['/', '/nba', '/nhl', '/nfl', '/ufc'].includes(path)) || path.startsWith('/game/');
   if (target === '/nhl' || target === '/nfl') return path === target && !view;
   return path === target || path.startsWith(`${target}/`);
 }

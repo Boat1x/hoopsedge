@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
-  testDir: './tests/browser', testMatch: ['analysis.spec.ts', 'nhl.spec.ts'], timeout: 90000,
+  testDir: './tests/browser', testMatch: ['analysis.spec.ts', 'nhl.spec.ts', 'home.spec.ts'], timeout: 90000,
   expect: { timeout: 12000 }, workers: 1, retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL: 'http://127.0.0.1:3037', headless: true, colorScheme: 'light', timezoneId: 'America/New_York', screenshot: 'only-on-failure', trace: 'retain-on-failure' },

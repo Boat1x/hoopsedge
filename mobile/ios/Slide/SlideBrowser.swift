@@ -7,7 +7,8 @@ import WebKit
 final class SlideBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
     let origin: AppOrigin
     let webView: WKWebView
-    private(set) var selectedSport: Sport = .nba
+    private(set) var selectedSport: Sport?
+    private(set) var selectedTab: MainTab? = .home
     private(set) var loading = false
     private(set) var canGoBack = false
     private(set) var failure: String?
@@ -56,46 +57,51 @@ final class SlideBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
         #if DEBUG
         if let path = ProcessInfo.processInfo.environment["SLIDE_PATH"], path.hasPrefix("/"), !path.hasPrefix("//"),
            let url = URL(string: path, relativeTo: origin.url)?.absoluteURL, origin.contains(url) {
-            if let sport = Sport.matching(url.path) { selectedSport = sport }
             navigate(to: path)
             return
         }
         #endif
-        navigate(to: selectedSport.path)
+        navigate(to: "/")
     }
 
-    func select(_ sport: Sport) {
-        selectedSport = sport
-        navigate(to: sport.path)
+    func select(_ tab: MainTab) {
+        navigate(to: tab.destination(sport: selectedSport, preserving: webView.url ?? currentURL))
     }
 
     func navigate(to path: String) {
         failure = nil
         loading = true
-        webView.load(URLRequest(url: origin.destination(path), timeoutInterval: 30))
+        let destination = origin.destination(path)
+        updateRouteContext(destination)
+        webView.load(URLRequest(url: destination, timeoutInterval: 30))
     }
 
     @objc func refresh() {
         failure = nil
         loading = true
-        if webView.url == nil { navigate(to: selectedSport.path) }
+        if webView.url == nil { navigate(to: currentURL.path + (currentURL.query.map { "?" + $0 } ?? "")) }
         else { webView.reload() }
     }
 
     func goBack() { if webView.canGoBack { webView.goBack() } }
-    func showPicks() { navigate(to: selectedSport.picksPath(preserving: webView.url ?? currentURL)) }
-
     private func syncNavigation() {
         canGoBack = webView.canGoBack
-        currentURL = webView.url ?? origin.url
-        if let sport = Sport.matching(currentURL.path) { selectedSport = sport }
+        if let url = webView.url { updateRouteContext(url) }
+    }
+
+    private func updateRouteContext(_ url: URL) {
+        currentURL = url
+        selectedTab = MainTab.active(for: url)
+        selectedSport = Sport.context(for: url)
     }
 
     /// Share public routes, never login tokens, invitation codes, or a local host.
     var shareURL: URL {
         var components = URLComponents(url: AppOrigin.production, resolvingAgainstBaseURL: false)!
-        components.path = ["/login", "/join"].contains(currentURL.path) ? selectedSport.path : currentURL.path
-        components.queryItems = URLComponents(url: currentURL, resolvingAgainstBaseURL: false)?.queryItems?.filter { ["d", "date", "view"].contains($0.name) }
+        components.path = ["/login", "/join"].contains(currentURL.path) ? "/" : currentURL.path
+        components.queryItems = URLComponents(url: currentURL, resolvingAgainstBaseURL: false)?.queryItems?.filter {
+            ["d", "date", "view"].contains($0.name) || ($0.name == "sport" && Sport(rawValue: $0.value ?? "") != nil)
+        }
         return components.url ?? AppOrigin.production
     }
 
@@ -188,7 +194,6 @@ final class SlideBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
     (() => {
       const install = () => {
         if (!document.documentElement) return;
-        document.documentElement.dataset.native = 'ios';
         if (document.getElementById('slide-native-style')) return;
         const style = document.createElement('style');
         style.id = 'slide-native-style';

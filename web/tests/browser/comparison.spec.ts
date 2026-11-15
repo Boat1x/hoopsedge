@@ -83,7 +83,7 @@ for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const theme of ["lig
       await page.clock.install({ time: new Date(Date.parse(NOW) - 3_600_000) });
       await page.clock.pauseAt(new Date(NOW));
       await page.route(/^https?:\/\//, route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
-      await page.goto('/');
+      await page.goto('/nba');
       await expect(page.getByText(/SAVED LIVE SNAPSHOT/)).toBeVisible();
       await nativeZoom(page, zoom, width);
       await expect(page.getByRole('heading', { level: 1, name: 'Your game night.' })).toBeVisible();

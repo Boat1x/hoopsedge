@@ -21,7 +21,7 @@ for (const width of [1440, 390]) test(`${width}px Today, verified empty, pending
   await page.addInitScript(() => {
     if (!localStorage.getItem('hoopsedge:slip:v2')) localStorage.setItem('hoopsedge:slip:v2', JSON.stringify({date:'2026-11-02',legs:[{game_id:'401909910',market:'player',athlete_id:'3934672',stat:'pts',selection:'over',line:27.5,price:null,priceText:'',pickId:null,researchOnly:true,source_run:'original-recorded-run',teams:{away:'BKN',home:'NY'}}]}));
   });
-  await page.goto('/');
+  await page.goto('/nba');
   await expect(page.getByRole('heading',{name:'Your game night.'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'No games on this date'})).toBeVisible();
   await expect(await sourceDetails(page)).toContainText('No NBA games scheduled for 2026-11-03');
@@ -48,7 +48,7 @@ for (const width of [1440, 390]) test(`${width}px Today, verified empty, pending
   // This fixture has a complete three-game schedule, with analysis for only two games.
   await expect(await sourceDetails(page)).toContainText('Saved NBA schedule');
   await page.screenshot({path:`${shots}/history-partial-${width}.png`,fullPage:true});
-  await page.goto('/?d=2026-11-05');
+  await page.goto('/nba?d=2026-11-05');
   await expect(page.getByText('Schedule unavailable. Refresh to try again; recorded analysis remains available below.',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'No games on this date'})).toHaveCount(0);
   await expect(page.getByText(/No NBA games scheduled/)).toHaveCount(0);
@@ -75,19 +75,26 @@ for (const width of [1440, 390]) test(`${width}px Today, verified empty, pending
 });
 
 test('overnight Today rollover and visibility return keep history fixed', async ({page}) => {
-  await page.goto('/');
+  await page.goto('/nba');
   setServerTime('2026-11-04T05:01:00Z');
   await page.clock.setSystemTime(new Date('2026-11-04T05:01:00Z'));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByLabel('NBA date')).toHaveValue('2026-11-04');
   await expect(page.getByRole('region',{name:'NBA personal picks'}).getByRole('article')).toHaveCount(14);
   await expect(page.getByRole('heading',{name:'Your game night.'})).toBeVisible();
-  await page.goto('/?d=2026-11-02');
+  await page.goto('/nba?d=2026-11-02');
   setServerTime('2026-11-05T05:01:00Z');
   await page.clock.setSystemTime(new Date('2026-11-05T05:01:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByLabel('NBA date')).toHaveValue('2026-11-02');
   await expect(page.getByRole('heading',{name:'Your game night.'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Next day',exact:true})).toHaveAttribute('href','/?d=2026-11-03');
-  await expect(page.getByRole('link',{name:'Today',exact:true})).toHaveAttribute('href','/');
+  await expect(page.getByRole('link',{name:'Next day',exact:true})).toHaveAttribute('href','/nba?d=2026-11-03');
+  await expect(page.getByRole('link',{name:'Today',exact:true})).toHaveAttribute('href','/nba');
+});
+
+test('saved root date links redirect to the NBA board without losing their research view', async ({page}) => {
+  await page.goto('/?d=2026-11-02&view=research');
+  await expect(page).toHaveURL(url => url.pathname === '/nba' && url.searchParams.get('d') === '2026-11-02' && url.searchParams.get('view') === 'research');
+  await expect(page.getByRole('heading', {name:'Find your angle.'})).toBeVisible();
+  await expect(page.getByLabel('NBA date')).toHaveValue('2026-11-02');
 });
