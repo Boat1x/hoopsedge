@@ -12,6 +12,14 @@ from hoopsedge.live.execution import Execution, authorize, due_slots, execution_
 DUE='2026-11-04T15:41:00+00:00'
 
 
+def test_authorized_repair_has_a_distinct_once_only_slot_and_does_not_recur():
+    repair='2026-11-15T20:00:00+00:00'
+    assert repair in due_slots('2026-11-15')
+    assert all('T20:00:' not in s for s in due_slots('2026-11-16'))
+    assert execution_id(repair) != execution_id('2026-11-15T15:41:00+00:00')
+    with pytest.raises(ValueError): execution_id('2026-11-16T20:00:00+00:00')
+
+
 def test_slots_follow_eastern_dst_not_host_timezone():
     assert due_slots('2026-03-07')[0] == '2026-03-07T15:41:00+00:00'
     assert due_slots('2026-03-08')[0] == '2026-03-08T14:41:00+00:00'

@@ -23,15 +23,16 @@ export function validateRequest(body: unknown, now=Date.now()) {
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at);
  const part=(k:string)=>parts.find(p=>p.type===k)?.value;
  const slot=`${part('hour')}:${part('minute')}`, day=`${part('year')}-${part('month')}-${part('day')}`;
- if(!['10:41','17:17','18:41'].includes(slot)||at<Date.parse('2026-11-07T05:00:00Z')||now>=Date.parse('2026-12-07T05:00:00Z'))throw Error('Unapproved slot');
+ if((!['10:41','17:17','18:41'].includes(slot)&&at!==Date.parse('2026-11-15T20:00:00Z'))||at<Date.parse('2026-11-07T05:00:00Z')||now>=Date.parse('2026-12-07T05:00:00Z'))throw Error('Unapproved slot');
  const canonical=JSON.stringify([new Date(at).toISOString(),path,/icehockey_nhl|mma_mixed_martial_arts/.test(path)?'h2h':path.includes('americanfootball_nfl')?'h2h,spreads,totals':Object.fromEntries(Object.entries(params).sort())]);
- return {path,params,scheduled_for:new Date(at).toISOString(),day,cost:markets.length,key:createHash('sha256').update(canonical).digest('hex'),headroom:slot==='10:41'?200:slot==='17:17'?100:0};
+ return {path,params,scheduled_for:new Date(at).toISOString(),day,cost:markets.length,key:createHash('sha256').update(canonical).digest('hex'),headroom:slot==='10:41'?200:slot==='15:00'?200:slot==='17:17'?100:0};
 }
 export type ProxyState={attempts:Record<string,{day:string;slot:string;cost:number;purpose?:string}>;halted?:string};
 export function reserveProxy(state:ProxyState, request:{key:string;day:string;scheduled_for:string;cost:number;purpose?:string}) {
  if(state.halted)throw Error('Provider accounting halted');
  if(state.attempts[request.key])throw Error('Paid attempt already recorded');
  const attempts=Object.values(state.attempts);
+ if(request.purpose==='game-markets-v1'&&attempts.filter(a=>a.day===request.day&&a.purpose===request.purpose).reduce((s,a)=>s+a.cost,0)+request.cost>96)throw Error('Market refresh daily credit cap reached');
  if(request.purpose==='ufc-forward-v1'&&attempts.filter(a=>a.day===request.day&&a.purpose===request.purpose).reduce((s,a)=>s+a.cost,0)+request.cost>48)throw Error('UFC daily credit cap reached');
  if(attempts.filter(a=>a.day===request.day).reduce((s,a)=>s+a.cost,0)+request.cost>300||attempts.filter(a=>a.slot===request.scheduled_for).reduce((s,a)=>s+a.cost,0)+request.cost>100)throw Error('Credit cap reached');
  state.attempts[request.key]={day:request.day,slot:request.scheduled_for,cost:request.cost,...(request.purpose?{purpose:request.purpose}:{})};

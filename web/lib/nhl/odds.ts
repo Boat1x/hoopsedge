@@ -40,6 +40,6 @@ export function nhlRecordedOdds(capture: unknown, game: NhlGame, now = Date.now(
 }
 
 export function nhlQuoteStatus(quote: NhlMoneylineQuote, game: NhlGame, now: number): "closed" | "stale" | "recent" {
-  if (!["FUT", "PRE"].includes(game.state) || now >= Date.parse(quote.cutoffAt)) return "closed";
-  return now - Date.parse(quote.quotedAt) > 20 * 60_000 ? "stale" : "recent";
+  if (!["FUT", "PRE", "SCHEDULED"].includes(game.state.toUpperCase()) || now >= Date.parse(quote.cutoffAt)) return "closed";
+  return now - Date.parse(quote.quotedAt) >= 20 * 60_000 ? "stale" : "recent";
 }

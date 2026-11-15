@@ -16,6 +16,9 @@ import { legFromPick } from "@/lib/slip";
 import NbaSourceStats from '@/components/NbaSourceStats';
 import { nbaAnalysisMatchesSchedule } from '@/lib/nbaPersonalPicks';
 import controls from '@/components/NbaControls.module.css';
+import { getGameMarketCaptures } from '@/lib/markets/game-data';
+import { nbaIndependentMarkets } from '@/lib/markets/nba';
+import NbaCurrentMarkets from '@/components/NbaCurrentMarkets';
 
 type Route = { params: Promise<{ id: string }>; searchParams: Promise<{ d?: string; add?: string }> };
 export async function generateMetadata({ params }: Route) {
@@ -31,8 +34,10 @@ export default async function GamePage({ params, searchParams }: Route) {
   const context = await getDateContext();
   const date = context.date;
   if (!date) notFound();
-  const [slate, game, schedule] = await Promise.all([getSlate(date).catch(() => null), getGame(date, id).catch(() => null), getSchedule(date)]);
+  const [slate, game, schedule, currentMarkets] = await Promise.all([getSlate(date).catch(() => null), getGame(date, id).catch(() => null), getSchedule(date), getGameMarketCaptures("NBA", context.serverNow)]);
   const scheduled = schedule.games.find(g => g.game_id === id);
+  const recordedMarkets = scheduled && schedule.status === "verified" ? nbaIndependentMarkets(scheduled, currentMarkets.captures, context.serverNow) : [];
+  const currentPrices = <NbaCurrentMarkets markets={recordedMarkets} date={date} serverNow={context.serverNow} warnings={currentMarkets.warnings}/>;
   const identityMatches = scheduled ? nbaAnalysisMatchesSchedule(scheduled, game)
     : !(schedule.status === 'verified' && schedule.coverage === 'complete');
   if (!game || !slate || !identityMatches) {
@@ -41,8 +46,9 @@ export default async function GamePage({ params, searchParams }: Route) {
     return <div className="game-page"><DateNavigation {...context}/><Link href={`/nba?d=${date}`}>← Back to games</Link>
       <header className={styles.intro}><span className={styles.eyebrow}>NBA · Game research</span><h1>{event.away_abbr} at {event.home_abbr}</h1><p>{tipTime(event.start_utc)} ET{scheduled ? ` · ${scheduled.status}` : ' · Recorded event'}</p></header>
       {scheduled && <NbaSourceStats game={scheduled}/>}
+      {currentPrices}
       <section className={controls.empty}><h2>{game && !identityMatches ? 'The game details have changed' : 'Model research is not published yet'}</h2>
-        <p>{game && !identityMatches ? 'The recorded forecast does not match the current schedule. Its projections and quotes are withheld for this matchup.' : 'There is no published model for this game and date. You can still explore the available statistics and make your own picks.'}</p>
+        <p>{game && !identityMatches ? 'The recorded forecast does not match the current schedule. Its projections and old quotes are withheld for this matchup. Separately verified game prices may still be available above.' : 'There is no published model for this game and date. You can still explore the available statistics and make your own picks.'}</p>
         <div className={controls.actions}><Link className="btn" href={`/nba?view=picks&d=${date}`}>Choose your picks</Link><Link href={`/advisor?sport=NBA&date=${date}`}>Explore NBA with Slide</Link></div>
       </section></div>;
   }
@@ -61,6 +67,7 @@ export default async function GamePage({ params, searchParams }: Route) {
       <div className={styles.status}><span>{game.away_name} at {game.home_name}</span><time dateTime={game.start_utc ?? undefined}>{tipTime(game.start_utc)} ET</time><GameStatus start={game.start_utc} now={Date.now()}/></div>
     </header>
     {scheduled && <details className="source-details"><summary>Team stats & season leaders</summary><NbaSourceStats game={scheduled}/></details>}
+    {currentPrices}
     <section className={styles.overview} aria-labelledby="overview-heading">
       <div className={styles.overviewMain}>
         <h2 id="overview-heading">Game overview</h2>

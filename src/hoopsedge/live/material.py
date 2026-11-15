@@ -233,12 +233,71 @@ def assess(base: dict, current: dict, now, max_age: int = MAX_AGE) -> dict:
     return results
 
 
+def scheduled_postcompute_recheck(base, initial, processed, root, execution_config, *, clock=utcnow, collector=collect):
+    """One free source batch inside an already authorized full-model execution.
+
+    This is not the continuous-monitor pilot or a paid quote refresh. The
+    isolated execution directory owns a create-only claim before either request;
+    a failed or repeated invocation cannot silently poll the sources again.
+    """
+    import os
+    import platform
+    from .execution import authorize, timestamp
+    from .slate import pregame_games
+    approval = execution_config.get("scheduled_material_recheck") or {}
+    if not approval.get("enabled"):
+        return initial
+    if approval.get("max_batches_per_run") != 1 or not approval.get("reference"):
+        raise ValueError("Scheduled material recheck requires one explicitly approved source batch")
+    activation = execution_config.get("activation") or {}
+    scheduled = os.environ.get("HOOPSEDGE_EXECUTION_SLOT")
+    if not scheduled or not activation.get("source_permission_reference"):
+        raise ValueError("Scheduled material recheck requires the authorized execution identity")
+
+    def guard():
+        now = clock()
+        if not activation.get("start") or not activation.get("end") or not timestamp(activation["start"]) <= timestamp(now) < timestamp(activation["end"]):
+            raise ValueError("Scheduled material recheck is outside the approved activation period")
+        origin = "github-schedule" if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else "host"
+        identity = authorize(execution_config, scheduled, origin, platform.node(), now)
+        if not base.get("games") or any(str(pd.Timestamp(g["date"]).date()) != identity["slate"] for g in base["games"]):
+            raise ValueError("Material recheck date differs from the authorized execution")
+        if pregame_games(pd.DataFrame(base["games"]), pd.Timestamp(now)).empty:
+            raise ValueError("All games crossed the pre-tip cutoff; no material source requests")
+        return now
+
+    requested = guard()
+    try:
+        with (root / "material_recheck_claim.json").open("x") as claim:
+            claim.write(json.dumps({"scheduled_for": scheduled, "requested_at": requested,
+                "reference": approval["reference"], "sources": ["scoreboard", "injuries"], "max_batches": 1}))
+    except FileExistsError:
+        raise ValueError("The scheduled material batch was already attempted; no automatic retry") from None
+    current = collector(base, processed, clock=clock, before_request=guard)
+    from .forward import write_record, digest
+    write_record(root / "material_recheck_observation.json", current)
+    for source in current["sources"]:
+        write_record(root / "raw_inputs" / f"recheck-{source['kind']}-{digest(source)}.json", source)
+    checks = assess(base, current, clock())
+    if (current.get("inputs", {}).get("model_inputs") != base.get("model_inputs") or
+            base.get("material_recipe") != recipe()):
+        return {gid: {**check, "status": "material_changed", "reason": "shared model inputs or recipe changed; recomputation required"}
+                for gid, check in checks.items()}
+    # A later missing or unchanged response cannot erase an already observed change.
+    for gid, prior in initial.items():
+        if prior["status"] == "material_changed":
+            checks[gid] = prior
+    return checks
+
+
 def postcompute_recheck(base, initial, processed, root, execution_config, monitor_config, ledger_factory, *, clock=utcnow, collector=collect_shared):
     """Optional new observations, using the existing scoped permission/cache path.
 
     Off means no new network and no timestamp rewrite. Initial and recheck raw
     evidence both enter the original manifest before capture, never a new ledger.
     """
+    if (execution_config.get("scheduled_material_recheck") or {}).get("enabled"):
+        return scheduled_postcompute_recheck(base, initial, processed, root, execution_config, clock=clock)
     if not execution_config.get("postcompute_recheck"):
         return initial
     now = pd.Timestamp(clock())

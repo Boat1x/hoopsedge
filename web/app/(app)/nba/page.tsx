@@ -12,6 +12,8 @@ import { changedGames } from '@/lib/material';
 import { nbaAnalysisMatchesSchedule, nbaPersonalQuote } from '@/lib/nbaPersonalPicks';
 import BoardRefresh from '@/components/BoardRefresh';
 import controls from '@/components/NbaControls.module.css';
+import { getGameMarketCaptures } from '@/lib/markets/game-data';
+import { nbaIndependentMarkets, nbaIndependentWinnerQuote } from '@/lib/markets/nba';
 
 export const metadata = { title: 'NBA board' };
 export default async function BoardPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -19,9 +21,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name}/>;
   const context = await getDateContext(), { date, today } = context;
   const view = (await searchParams).view;
-  const [schedule, slateResult, latestResult, next] = await Promise.all([
+  const [schedule, slateResult, latestResult, next, currentMarkets] = await Promise.all([
     getSchedule(date), getSlate(date).then(value => ({ value, failed: false })).catch(() => ({ value: null, failed: true })),
-    getLatestSlate().catch(() => null), getNextGameDay(date),
+    getLatestSlate().catch(() => null), getNextGameDay(date), getGameMarketCaptures("NBA", context.serverNow),
   ]);
   const slate = slateResult.value;
   const games = slate ? await getGames(date).catch(() => []) : [];
@@ -41,7 +43,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       summary: game.home_stats?.record && game.away_stats?.record ? `${game.away_abbr} ${game.away_stats.record} · ${game.home_abbr} ${game.home_stats.record}`
         : compatible ? 'Recorded model research available' : 'Choose your winners or explore reported stats',
       detailHref: `/game/${game.game_id}?d=${date}`,
-      quote: compatible ? nbaPersonalQuote(slate, game.game_id) : null,
+      quote: nbaIndependentWinnerQuote(schedule.status === "verified" && schedule.games.some(row => row.game_id === game.game_id) ? nbaIndependentMarkets(game, currentMarkets.captures, context.serverNow) : [], compatible ? nbaPersonalQuote(slate, game.game_id) : null),
     };
   });
   const link = (path: string) => context.explicit ? `${path}${path.includes('?') ? '&' : '?'}d=${date}` : path;
@@ -68,6 +70,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       </section>
     </> : <PersonalPicks sport="NBA" viewerId={viewer.userId} games={picks} scope={date} serverNow={context.serverNow}/>}
     <details className="source-details"><summary>Data & model status</summary>
+      {currentMarkets.warnings.map(warning => <p key={warning}>{warning}</p>)}
       <p>{schedule.live ? 'Current schedule and reported season statistics' : scheduleMessage(schedule)} · {schedule.source ?? 'Source unavailable'} · {schedule.received_at ? `Checked ${new Date(schedule.received_at).toLocaleTimeString('en-US', {timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})} ET` : 'Awaiting refresh'}</p>
       {slate ? <p>Analysis published {slate.run_at}. Model {slate.model_version}. Estimates are research, not guaranteed outcomes.</p> : <p>New model analysis has not been published for this date. Personal picks do not require a model recommendation.</p>}
       {latestResult && latestResult.slate_date !== date && <Link href={`/nba?view=research&d=${latestResult.slate_date}`}>View previous analysis — {latestResult.slate_date}</Link>}
