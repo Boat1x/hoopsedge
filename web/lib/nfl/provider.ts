@@ -4,6 +4,11 @@ import type { NflGame, NflSlate, NflSource } from "./types";
 
 export const NFL_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 export type NflReader = (year: number) => Promise<{ games: NflGame[]; rejected: number; source: NflSource }>;
+export function isCurrentNflSource(year: number, source: NflSource, now: number): boolean {
+  const age = now - Date.parse(source.fetchedAt);
+  return source.url === `${NFL_SCOREBOARD_URL}?dates=${year}&limit=1000`
+    && Number.isFinite(age) && age <= 600_000 && age >= -30_000;
+}
 export async function loadNflSlate(date: string, read: NflReader, now = new Date()): Promise<NflSlate> {
   const { start, end } = nflWeek(date);
   const slate: NflSlate = { sport: "NFL", source: "espn", date, weekStart: start, weekEnd: end, generatedAt: now.toISOString(),
@@ -15,9 +20,7 @@ export async function loadNflSlate(date: string, read: NflReader, now = new Date
   const years = [...new Set([historyYear, startYear, endYear])];
   const replies = await Promise.allSettled(years.map(async year => {
     const response = await read(year);
-    if (response.source.url !== `${NFL_SCOREBOARD_URL}?dates=${year}&limit=1000`) throw new Error("Invalid NFL source");
-    const age = now.getTime() - Date.parse(response.source.fetchedAt);
-    if (!Number.isFinite(age) || age > 600_000 || age < -30_000) throw new Error("NFL source expired");
+    if (!isCurrentNflSource(year, response.source, now.getTime())) throw new Error("NFL source expired or invalid");
     return { ...response, year };
   }));
   const all = new Map<string, NflGame>();

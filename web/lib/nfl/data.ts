@@ -3,20 +3,15 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { DEMO } from "@/lib/env";
 import { selectedDate } from "./dates";
-import { loadNflSlate, NFL_SCOREBOARD_URL } from "./provider";
+import { loadNflSlate } from "./provider";
 import { createDemoNflSlate } from "./demo";
-import { parseNflScoreboard } from "./normalize";
+import { createNflTransport, currentNflReceipt } from "./transport";
 import { getNflMarketCaptures } from "./market-data";
 import { nflMarketsForGame } from "./markets";
 
-const readYear = unstable_cache(async (year: number) => {
-  const url = `${NFL_SCOREBOARD_URL}?dates=${year}&limit=1000`;
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12_000), headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`NFL scoreboard returned ${response.status}`);
-  // Only normalized schedules and results enter the persistent cache. The
-  // scoreboard's unrelated bookmaker payload is discarded at this boundary.
-  return { ...parseNflScoreboard(await response.json()), source: { url, fetchedAt: new Date().toISOString() } };
-}, ["nfl-scoreboard-v1"], { revalidate: 120 });
+const readFreshYear = createNflTransport();
+const readCachedYear = unstable_cache(readFreshYear, ["nfl-scoreboard-v2"], { revalidate: 120 });
+const readYear = (year: number) => currentNflReceipt(year, readCachedYear, readFreshYear);
 
 export const getNflSlate = cache(async (date?: string) => {
   const now = new Date(), selected = selectedDate(date, now);
