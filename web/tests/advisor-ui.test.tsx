@@ -212,4 +212,48 @@ describe('ParlayAdvisor workspace',()=>{
     expect((screen.getByRole('combobox',{name:'Market'}) as HTMLSelectElement).value).toBe('all');
     expect(screen.getByRole('heading',{name:'Home b to win'})).toBeTruthy();
   });
+
+  it('shows selected event statistics and source times even when no selections were published',()=>{
+    mockApi();const data=fixture();
+    data.events[0]={...data.events[0],selections:[],lean:null,facts:[
+      {id:'home-stats',label:'Home a recent scoring',value:'111.2 points per game across 10 completed games.',source:'NBA official game summaries',asOf:iso(-3600_000)},
+      {id:'away-stats',label:'Away a recent scoring',value:'108.6 points per game across 10 completed games.',source:'NBA official game summaries',asOf:iso(-3600_000)},
+    ]};
+    render(<ParlayAdvisor {...props()} initialData={data}/>);fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
+    fireEvent.change(screen.getByRole('combobox',{name:'Event'}),{target:{value:'a'}});
+    const overview=screen.getByRole('region',{name:'Event overview: Away a at Home a'});
+    expect(within(overview).getByText('Scheduled')).toBeTruthy();
+    const stat=within(overview).getByText('111.2 points per game across 10 completed games.');
+    expect(stat.closest('details')).toBeNull();
+    expect(within(overview).getByText('108.6 points per game across 10 completed games.')).toBeTruthy();
+    expect(within(overview).getByText('No current model or priced selections are published for this event. Available event facts are shown below.')).toBeTruthy();
+    expect(overview.querySelector(`time[datetime="${iso(24*3600_000)}"]`)).toBeTruthy();
+    expect(overview.querySelector(`time[datetime="${iso()}"]`)).toBeTruthy();
+    expect(overview.querySelector(`time[datetime="${iso(-3600_000)}"]`)).toBeTruthy();
+    expect(within(overview).getAllByText(/Source: NBA official game summaries/)).toHaveLength(2);
+    fireEvent.change(screen.getByRole('combobox',{name:'Market'}),{target:{value:'player'}});
+    expect(screen.getByRole('region',{name:'Event overview: Away a at Home a'})).toBeTruthy();
+  });
+
+  it('keeps the all-events overview compact until an event is chosen',()=>{
+    mockApi();const data=fixture();data.events=data.events.map(event=>({...event,selections:[],lean:null}));
+    render(<ParlayAdvisor {...props()} initialData={data}/>);fireEvent.click(screen.getByRole('tab',{name:'Explore data'}));
+    expect(screen.queryByRole('region',{name:/Event overview:/})).toBeNull();
+    expect(screen.getByText(/2 events available. Choose an event above/)).toBeTruthy();
+    expect(screen.queryByText('Fixture form supports further research.')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox',{name:'Event'}),{target:{value:'b'}});
+    expect(screen.getByRole('region',{name:'Event overview: Away b at Home b'})).toBeTruthy();
+    expect(screen.getByText('Fixture form supports further research.')).toBeTruthy();
+  });
+
+  it('explains stale-only prices without suggesting that changing the target will refresh them',async()=>{
+    const data=fixture();data.events=data.events.map(event=>({...event,selections:event.selections.map(selection=>({...selection,quotes:selection.quotes.map(quote=>({...quote,quotedAt:iso(-3600_000),capturedAt:iso(-3540_000)}))}))}));
+    mockApi((url,init)=>url==='/api/advisor'&&init?.method==='POST'?Promise.resolve(response(evaluated(data,JSON.parse(String(init.body)).constraints))):undefined);
+    render(<ParlayAdvisor {...props()} initialData={data}/>);fireEvent.click(screen.getByRole('button',{name:'Find my combinations'}));
+    await screen.findByRole('heading',{name:'Current prices are unavailable.'});
+    expect(screen.getByText(/New recorded prices are needed when the existing quotes have expired/)).toBeTruthy();
+    expect(screen.getByText(/Refresh data reloads published captures; it does not collect new sportsbook prices/)).toBeTruthy();
+    expect(screen.getByText('Old quotes remain visible for research but cannot price a new target ticket. (4)')).toBeTruthy();
+    expect(screen.queryByText(/Try another book, a broader event selection or a nearby target/)).toBeNull();
+  });
 });

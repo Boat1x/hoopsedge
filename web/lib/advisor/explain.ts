@@ -17,6 +17,7 @@ export async function explainAdvisor(question: string, evidence: AnalysisEvidenc
   const claims = [...generated.summary.map((c, i) => ({ id: `s${i}`, text: c.text, evidence: evidence.facts.filter(f => c.evidenceIds.includes(f.id)) })),
     ...generated.counterpoints.map((c, i) => ({ id: `c${i}`, text: c.text, evidence: evidence.facts.filter(f => c.evidenceIds.includes(f.id)) }))];
   const fallback = (): GroundedAnalysis => ({ ...computedAdvisorExplanation(evidence, 'rejected'), review: { status: 'unavailable', omitted: claims.length } });
+  const started = performance.now();
   try {
     const model = process.env.ANTHROPIC_MODEL || ANALYSIS_MODEL;
     const client = new Anthropic({ timeout: 25_000, maxRetries: 0 });
@@ -24,11 +25,17 @@ export async function explainAdvisor(question: string, evidence: AnalysisEvidenc
       output_config: { format: { type: 'json_schema', schema }, ...(model === ANALYSIS_MODEL ? { effort: 'medium' as const } : {}) },
       ...(model === ANALYSIS_MODEL ? { thinking: { type: 'adaptive' as const, display: 'omitted' as const } } : {}),
       messages: [{ role: 'user', content: JSON.stringify({ claims }) }] }, { signal });
-    if (response.stop_reason !== 'end_turn') return fallback();
+    if (response.stop_reason !== 'end_turn') {
+      console.warn('advisor.explanation.review', { status: 'unavailable', reason: 'incomplete-output', stopReason: response.stop_reason, ms: Math.round(performance.now() - started) });
+      return fallback();
+    }
     const raw = JSON.parse(response.content.filter(c => c.type === 'text').map(c => c.text).join(''));
-    return reviewedExplanation(generated, raw) ?? fallback();
-  } catch {
+    const reviewed = reviewedExplanation(generated, raw);
+    console.info('advisor.explanation.review', { status: reviewed?.review?.status ?? 'rejected', omitted: reviewed?.review?.omitted ?? claims.length, ms: Math.round(performance.now() - started) });
+    return reviewed ?? fallback();
+  } catch (error) {
     signal?.throwIfAborted();
+    console.warn('advisor.explanation.review', { status: 'unavailable', reason: error instanceof SyntaxError ? 'invalid-json' : 'provider-error', providerStatus: typeof error === 'object' && error && 'status' in error ? Number(error.status) : null, ms: Math.round(performance.now() - started) });
     return fallback();
   }
 }

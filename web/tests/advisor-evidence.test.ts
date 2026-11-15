@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advisorEventInScope, advisorEvidence, computedAdvisorExplanation } from "@/lib/advisor/evidence";
-import { advisorFixture, emptyAdvisorResult } from "./advisor-api-fixtures";
+import { searchAdvisor } from "@/lib/advisor/engine";
+import { advisorFixture, advisorNow, emptyAdvisorResult } from "./advisor-api-fixtures";
 
 describe("advisor evidence scope and bounds", () => {
   it("uses only interpreted sports and does not retain a previously focused pick", () => {
@@ -30,6 +31,39 @@ describe("advisor evidence scope and bounds", () => {
     expect(model.value).toContain("60.0%"); expect(model.value).toContain("NBA-source");
     expect(quote.value).toContain("NBA-capture"); expect(quote.value).toContain("+150");
     expect(packet.limitations.join(" ")).toContain("No joint ticket win probability or expected value");
+  });
+  it("uses the latest requested-book quote instead of the first or a newer unrelated book", () => {
+    const data = advisorFixture(), result = emptyAdvisorResult(), selection = data.events[0].selections[0], original = selection.quotes[0];
+    selection.quotes.push(
+      { ...original, id: "fanduel-old", bookKey: "fanduel", book: "FanDuel", american: 200, quotedAt: "2026-11-15T15:58:30Z" },
+      { ...original, id: "fanduel-new", bookKey: "fanduel", book: "FanDuel", american: 220, quotedAt: "2026-11-15T15:59:30Z", capturedAt: "2026-11-15T15:59:31Z" },
+      { ...original, id: "other-newer", bookKey: "other", book: "Other Book", american: 900, quotedAt: "2026-11-15T15:59:45Z", capturedAt: "2026-11-15T15:59:46Z" });
+    result.constraints.bookKey = "fanduel";
+    const before = JSON.stringify(selection.quotes), packet = advisorEvidence(data, result, selection.id);
+    const fact = packet.facts.find(f => f.id === "event1_quote0")!;
+    expect(fact.value).toContain("FanDuel: +220"); expect(fact.value).toContain("15:59:30Z");
+    expect(fact.value).not.toContain("Other Book"); expect(fact.value).not.toContain("+200");
+    expect(JSON.stringify(selection.quotes)).toBe(before);
+    delete result.constraints.bookKey;
+    expect(advisorEvidence(data, result, selection.id).facts.find(f => f.id === "event1_quote0")!.value).toContain("Other Book: +900");
+  });
+  it("states a missing requested bookmaker explicitly without substituting a price", () => {
+    const data = advisorFixture(), result = emptyAdvisorResult(); result.constraints.bookKey = "fanduel";
+    const packet = advisorEvidence(data, result, "NBA:1:home"), fact = packet.facts.find(f => f.id === "event1_quote0")!;
+    expect(fact.label).toContain("unavailable"); expect(fact.value).toContain("requested bookmaker fanduel");
+    expect(fact.value).toContain("No other bookmaker was substituted");
+    expect(fact.value).not.toContain("+150"); expect(fact.value).not.toContain("Recorded Book");
+    expect(packet.facts.find(f => f.id === "event1_selection0")!.value).toContain("60.0%");
+  });
+  it("retains the exact ticket quote even when a newer same-book observation exists", () => {
+    const data = advisorFixture(), constraints = emptyAdvisorResult().constraints, result = searchAdvisor(data.events, constraints, advisorNow);
+    const selection = data.events[0].selections[0], original = selection.quotes[0];
+    expect(result.tickets[0].legs.some(leg => leg.selectionId === selection.id)).toBe(true);
+    selection.quotes.push({ ...original, id: "newer", american: 999, quotedAt: "2026-11-15T15:59:30Z", capturedAt: "2026-11-15T15:59:31Z" });
+    const fact = advisorEvidence(data, result, selection.id).facts.find(f => f.id === "event1_quote0")!;
+    expect(fact.value).toContain("Recorded Book: +150"); expect(fact.value).not.toContain("+999");
+    selection.quotes = selection.quotes.filter(quote => quote.id !== original.id);
+    expect(advisorEvidence(data, result, selection.id).facts.find(f => f.id === "event1_quote0")!.value).toContain("exact quote used by this ticket is unavailable");
   });
   it("bounds oversized source fields while retaining citable deterministic fallback facts", () => {
     const data = advisorFixture(), result = emptyAdvisorResult();

@@ -50,8 +50,20 @@ export function advisorEvidence(data: AdvisorData, result: AdvisorSearch, select
       const model = selection.model;
       add(`${prefix}_selection${i}`, selection.label, `Market ${selection.market}; side ${selection.side}; line ${selection.line ?? 'none'}; ${selection.warnings.join(' ')}. ${model ? `Model ${model.version}, status ${model.status}, conditional win estimate ${pct(model.probability)}, unconditional push/void ${pct(model.pushProbability)}. Forecast recorded ${model.asOf}; source ${model.sourceId}. Validation: ${model.validation}. Limits: ${model.limitations.join(' ')}` : 'No supported independent model probability is attached. Market prices or descriptive scoring means must not be promoted into a model probability.'}`);
       const ticketQuote = ticket?.legs.find(l => l.selectionId === selection.id && l.sport === event.sport)?.quoteId;
-      const quote = ticketQuote ? selection.quotes.find(q => q.id === ticketQuote) : selection.quotes[0];
+      const requestedBook = result.constraints.bookKey;
+      const offers = selection.quotes.filter(q => (!requestedBook || q.bookKey === requestedBook)
+        && Number.isFinite(Date.parse(q.quotedAt)) && Number.isFinite(Date.parse(q.capturedAt)));
+      // A ticket keeps its exact source observation. Standalone research uses
+      // the latest recorded quote within the requested book, never array order
+      // or a substitute venue with a more attractive price.
+      const quote = ticketQuote ? offers.find(q => q.id === ticketQuote) : [...offers].sort((a, b) =>
+        Date.parse(b.quotedAt) - Date.parse(a.quotedAt) || Date.parse(b.capturedAt) - Date.parse(a.capturedAt)
+        || a.id.localeCompare(b.id))[0];
       if (quote) add(`${prefix}_quote${i}`, `Recorded price: ${selection.label}`, `${quote.book}: ${odds(quote.american)}. Bookmaker timestamp ${quote.quotedAt}; capture timestamp ${quote.capturedAt}; original source ${quote.sourceId}. Model and quote timestamps may differ. No arithmetic comparison with a forecast from another capture is provided; this is not a verified available ticket price.`);
+      else add(`${prefix}_quote${i}`, `Recorded price unavailable: ${selection.label}`, ticketQuote
+        ? 'The exact quote used by this ticket is unavailable within the requested bookmaker scope. No other quote was substituted.'
+        : requestedBook ? `No recorded quote is available for this selection at the requested bookmaker ${requestedBook}. No other bookmaker was substituted.`
+          : 'No recorded quote is available for this selection. Its model research remains separate from sportsbook pricing.');
     }
   }
   // Hard bounds keep evidence interpretable and within the existing explanation budget.
