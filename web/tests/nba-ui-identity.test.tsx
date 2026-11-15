@@ -1,10 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-const fx = vi.hoisted(() => ({ game: vi.fn(), slate: vi.fn(), schedule: vi.fn(), projections: vi.fn(), picks: vi.fn(), card: vi.fn(), workbench: vi.fn(), personal: vi.fn() }));
-vi.mock('@/lib/dateContext', () => ({ getDateContext: async () => ({ date: '2026-11-15', today: '2026-11-15', explicit: true, serverNow: 0 }) }));
+const fx = vi.hoisted(() => ({ game: vi.fn(), slate: vi.fn(), schedule: vi.fn(), projections: vi.fn(), picks: vi.fn(), card: vi.fn(), workbench: vi.fn(), personal: vi.fn(), markets: vi.fn(), pricePanel: vi.fn() }));
+vi.mock('@/lib/dateContext', () => ({ getDateContext: async () => ({ date: '2026-11-15', today: '2026-11-15', explicit: true, serverNow: Date.parse("2026-11-15T15:00:00Z") }) }));
 vi.mock('@/lib/data', () => ({ requireViewer: async () => ({ userId: 'owner', profile: {}, groups: ['g'] }), getSlate: fx.slate, getLatestSlate: async () => null, getGame: fx.game, getGames: async () => [await fx.game()], getProjections: fx.projections, getPicksForGames: fx.picks }));
 vi.mock('@/lib/scheduleData', () => ({ getSchedule: fx.schedule, getNextGameDay: async () => null }));
+vi.mock('@/lib/markets/game-data', () => ({ getGameMarketCaptures: fx.markets }));
+vi.mock('@/components/NbaCurrentMarkets', () => ({ default: (props: unknown) => { fx.pricePanel(props); return createElement('div', null, 'Recorded sportsbook prices'); } }));
 vi.mock('@/components/SlateDate', () => ({ DateNavigation: () => null }));
 vi.mock('@/components/BoardRefresh', () => ({ default: () => null }));
 vi.mock('@/components/MaterialStatus', () => ({ MaterialStatus: () => null }));
@@ -19,7 +21,7 @@ const recorded = { game_id: '10', slate_date: '2026-11-15', home_abbr: 'BOS', aw
 const scheduled = { ...recorded, status: 'scheduled' };
 const gamePage = () => GamePage({ params: Promise.resolve({ id: '10' }), searchParams: Promise.resolve({}) });
 beforeEach(() => {
-  vi.clearAllMocks(); fx.game.mockResolvedValue(recorded); fx.slate.mockResolvedValue({ slate_date: '2026-11-15', run_at: '2026-11-15T12:00:00Z', model_version: 'research', meta: {}, injury_notes: [] });
+  vi.clearAllMocks(); fx.markets.mockResolvedValue({ captures: [], warnings: [] }); fx.game.mockResolvedValue(recorded); fx.slate.mockResolvedValue({ slate_date: '2026-11-15', run_at: '2026-11-15T12:00:00Z', model_version: 'research', meta: {}, injury_notes: [] });
   fx.schedule.mockResolvedValue({ sport: 'nba', schedule_date: '2026-11-15', status: 'verified', coverage: 'complete', games: [scheduled] });
   fx.projections.mockResolvedValue([]); fx.picks.mockResolvedValue([]);
 });
@@ -54,4 +56,16 @@ it('uses the same schedule identity guard on research cards as on personal picks
 });
 it('keeps compatible research cards available', async () => {
   renderToStaticMarkup(await BoardPage({ searchParams: Promise.resolve({ view: 'research' }) })); expect(fx.card).toHaveBeenCalledOnce();
+});
+
+it('shows independently verified NBA prices without claiming a missing forecast', async () => {
+  const { buildGameMarketCapture } = await import('@/lib/markets/capture');
+  const now=Date.parse('2026-11-15T15:00:00Z'), received='2026-11-15T14:59:59Z';
+  const game={...scheduled,home_name:'Boston Celtics',away_name:'Dallas Mavericks'};
+  fx.slate.mockResolvedValue(null);fx.schedule.mockResolvedValue({status:'verified',coverage:'complete',games:[game]});
+  const report=buildGameMarketCapture('NBA',[{id:'provider',sport_key:'basketball_nba',home_team:game.home_name,away_team:game.away_name,commence_time:game.start_utc,bookmakers:[{key:'draftkings',title:'DraftKings',markets:[{key:'h2h',last_update:received,outcomes:[{name:game.home_name,price:-120},{name:game.away_name,price:110}]}]}]}],received,received,now);
+  fx.markets.mockResolvedValue({captures:[{id:'a'.repeat(64),created_at:new Date(now).toISOString(),report}],warnings:[]});
+  renderToStaticMarkup(await BoardPage({searchParams:Promise.resolve({})}));
+  expect(fx.personal.mock.calls[0][0].games[0]).toMatchObject({homeProbability:null,quote:{book:'DraftKings',home:-120,away:110}});
+  renderToStaticMarkup(await gamePage());expect(fx.pricePanel.mock.calls[0][0].markets).toHaveLength(1);expect(fx.workbench).not.toHaveBeenCalled();
 });

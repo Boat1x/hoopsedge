@@ -32,3 +32,15 @@ it('accepts well-formed cross-sport captures but rejects missing or mismatched p
  await expect(insert({})).rejects.toThrow('quant_capture_shape');await expect(insert({...report,sport:'UFC'})).rejects.toThrow('quant_capture_shape');await insert(report);
  await db.exec('set role authenticated');expect((await db.query('select id from public.quant_reports')).rows).toHaveLength(1);await expect(db.exec('delete from public.quant_reports')).rejects.toThrow('permission denied');await db.close();
 });
+
+it('stores price-only NBA evidence without inventing estimates and keeps client writes denied',async()=>{
+ const db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role bypassrls;create schema private;grant usage on schema private to service_role;');
+ for(const name of ['20261111005023_quant_publisher_store.sql','20261111015000_cross_sport_captures.sql','20261115161757_nfl_market_captures.sql','20261115195001_current_game_market_captures.sql'])await db.exec(readFileSync('../supabase/migrations/'+name,'utf8'));
+ const report={schema:'slide-game-market-capture-v1',sport:'NBA',source:'the-odds-api',sourceSha256:'b'.repeat(64),sourceEvents:[],offers:[],exclusions:{},scheduledFor:'2026-11-15T20:00:00Z',receivedAt:'2026-11-15T20:01:00Z',computedAt:'2026-11-15T20:01:00Z'};
+ const insert=(r:unknown)=>db.query("insert into public.quant_reports(id,kind,sport,report) values(repeat('c',64),'capture','nba',$1)",[JSON.stringify(r)]);
+ await expect(insert({...report,sport:'NFL'})).rejects.toThrow('quant_capture_shape');
+ await expect(insert({...report,sourceEvents:null})).rejects.toThrow('quant_capture_shape');
+ await insert(report);await db.exec('set role authenticated');
+ expect((await db.query('select report from public.quant_reports')).rows).toHaveLength(1);
+ await expect(insert(report)).rejects.toThrow('permission denied');await db.close();
+});

@@ -10,6 +10,7 @@ import { changedGames, materialVerified } from "../material";
 import { marketKey } from "../market";
 import { nbaAnalysisMatchesSchedule } from "../nbaPersonalPicks";
 import { evaluateNhlLine } from "../nhl/model";
+import { gameMarketsForEvent, type GameMarketEvent, type StoredGameMarketCapture } from "../markets/capture";
 
 export const ADVISOR_VALIDATION = "Research estimate; prospective betting profitability has not been established.";
 const stamp = (v: unknown) => typeof v === "string" ? Date.parse(v) : NaN;
@@ -95,6 +96,68 @@ export function nbaAdvisorEvents(slate: Slate | null, games: Game[], picks: Pick
       for (const s of stats?.stats ?? []) event.facts.push(fact(id, `${side}:${s.label}`, `${game[`${side}_abbr`]} ${s.label}`, s.value, schedule.source ?? "Recorded schedule", schedule.source_at));
     }
     return addResearchLean(event);
+  });
+}
+
+/** Standalone game quotes are source evidence, never a new forecast. Exact
+ * contracts may retain their separately dated frozen model; new lines stay unmodeled. */
+function attachGameMarketPrices(event: AdvisorEvent, identity: GameMarketEvent, captures: StoredGameMarketCapture[], now: number): AdvisorEvent {
+  if (stamp(event.startsAt) !== stamp(identity.startsAt)) return event;
+  const offers = gameMarketsForEvent(identity, captures, now);
+  if (!offers.length) return event;
+  const output = { ...event, selections: event.selections.map(selection => ({ ...selection, quotes: [...selection.quotes], warnings: [...selection.warnings] })), warnings: [...event.warnings] };
+  for (const offer of offers) {
+    const market = offer.market === "h2h" ? "moneyline" : offer.market === "spreads" ? "spread" : "total";
+    const known = output.selections.filter(selection => selection.market === market).flatMap(selection => selection.quotes.filter(quote => quote.bookKey === offer.bookKey).map(quote => ({ selection, quote })));
+    // A later publication wins over an older independent capture. Conflicting
+    // contracts at one provider time are withheld, never resolved by receipt age.
+    if (known.some(({ quote }) => stamp(quote.quotedAt) > stamp(offer.quotedAt))) continue;
+    const conflict = known.some(({ selection, quote }) => stamp(quote.quotedAt) === stamp(offer.quotedAt)
+      && !offer.sides.some(side => side.selection === selection.side && side.line === selection.line && side.price === quote.american));
+    for (const selection of output.selections) if (selection.market === market) {
+      selection.quotes = selection.quotes.filter(quote => quote.bookKey !== offer.bookKey);
+      if (!selection.quotes.length) selection.basis = "research-only";
+    }
+    if (conflict) { output.warnings.push(`${offer.book}: conflicting ${market} contracts at the same source time were withheld.`); continue; }
+    for (const side of offer.sides) {
+      const matches = output.selections.filter(selection => selection.market === market && selection.side === side.selection && selection.line === side.line);
+      if (matches.length > 1) { output.warnings.push(`Ambiguous ${market} selection identity; independent quotes were withheld.`); continue; }
+      let selection = matches[0];
+      if (!selection) {
+        const participant = side.selection === "home" ? identity.home : side.selection === "away" ? identity.away : "Game total";
+        const label = market === "moneyline" ? `${participant} to win` : market === "spread" ? `${participant} ${side.line! > 0 ? "+" : ""}${side.line}` : `${participant} ${side.selection} ${side.line}`;
+        selection = { id: `${event.id}:current:${market}:${side.selection}:${side.line ?? ""}`, eventId: event.id, label, market, side: side.selection, line: side.line,
+          model: null, quotes: [], basis: "observed-market", warnings: [] };
+        output.selections.push(selection);
+      }
+      const opposite = offer.sides.find(other => other.selection !== side.selection)!;
+      selection.basis = "observed-market";
+      selection.quotes.push({ id: `${selection.id}:${offer.captureId}:${offer.bookKey}`, bookKey: offer.bookKey, book: offer.book,
+        american: side.price, quotedAt: offer.quotedAt, capturedAt: offer.capturedAt, sourceId: offer.captureId, source: "the-odds-api",
+        oppositeAmerican: opposite.price, oppositeQuotedAt: offer.quotedAt });
+      if (selection.model) selection.warnings.push("This quote was captured independently of the recorded model. Its price timestamp does not refresh the model or verify current input compatibility.");
+    }
+  }
+  output.warnings.push("Game-market prices are independent recorded sportsbook captures. Frozen model times and source identities remain unchanged.");
+  return addResearchLean(output);
+}
+
+export function attachNbaGameMarkets(events: AdvisorEvent[], schedule: ScheduleDay, captures: StoredGameMarketCapture[], now: number): AdvisorEvent[] {
+  if (schedule.status !== "verified") return events;
+  return events.map(event => {
+    const matches = schedule.games.filter(game => event.sport === "NBA" && event.id === `NBA:${game.game_id}`);
+    if (matches.length !== 1) return event;
+    const game = matches[0];
+    return attachGameMarketPrices(event, { sport: "NBA", home: game.home_name || game.home_abbr, away: game.away_name || game.away_abbr, startsAt: game.start_utc, status: event.status }, captures, now);
+  });
+}
+
+export function attachNhlGameMarkets(events: AdvisorEvent[], slate: NhlSlate, captures: StoredGameMarketCapture[], now: number): AdvisorEvent[] {
+  return events.map(event => {
+    const matches = slate.games.filter(row => event.sport === "NHL" && event.id === `NHL:${row.game.id}`);
+    if (matches.length !== 1) return event;
+    const { game } = matches[0];
+    return attachGameMarketPrices(event, { sport: "NHL", home: game.home.name, away: game.away.name, startsAt: game.startTimeUTC, status: event.status }, captures, now);
   });
 }
 

@@ -11,13 +11,15 @@ import type { CrossSport } from "../quant/capture";
 import type { AdvisorData, AdvisorEvent, AdvisorSport } from "./types";
 import { advisorDate, attachCrossCaptures, nbaAdvisorEvents, nflAdvisorEvents, nhlAdvisorEvents, ufcAdvisorEvents, validAdvisorDate, verifiedCrossCapture } from "./adapters";
 import { createAdvisorDemo } from "./demo";
+import { getGameMarketCaptures } from "../markets/game-data";
+import { attachNbaGameMarkets, attachNhlGameMarkets } from "./adapters";
 
 export interface AdvisorDataRequest { sports: AdvisorSport[]; date?: string }
 const supported: AdvisorSport[] = ["NBA", "NHL", "NFL", "UFC"];
 
 async function storedCaptures(sport: CrossSport, now: number, date?: string) {
   const db = await supabaseServer();
-  let query = db.from("quant_reports").select("id,created_at,report").eq("sport", sport.toLowerCase()).eq("kind", "capture");
+  let query = db.from("quant_reports").select("id,created_at,report").eq("sport", sport.toLowerCase()).eq("kind", "capture").eq("report->>schema", "slide-market-capture-v1");
   // Selected historical dates must not silently return the most recent slate.
   if (date && date < advisorDate(now)) query = query.gte("created_at", new Date(Date.parse(`${date}T00:00:00Z`) - 3 * 86_400_000).toISOString()).lte("created_at", new Date(Date.parse(`${date}T00:00:00Z`) + 2 * 86_400_000).toISOString());
   else query = query.gte("created_at", new Date(now - 7 * 86_400_000).toISOString());
@@ -47,7 +49,7 @@ export async function getAdvisorData({ sports, date }: AdvisorDataRequest): Prom
   const warnings: string[] = ["Research estimates are not validated betting recommendations. Recorded single prices do not establish an available full-ticket quote."], events: AdvisorEvent[] = [];
   const results = await Promise.allSettled(unique.map(async sport => {
     if (sport === "NBA") {
-      const schedule = await getSchedule(selected);
+      const [schedule, currentMarkets] = await Promise.all([getSchedule(selected), getGameMarketCaptures("NBA", now)]);
       const loaded = await Promise.allSettled([getSlate(selected), getGames(selected), getPicks(selected)]);
       const slate = loaded[0].status === "fulfilled" ? loaded[0].value : null;
       const games = loaded[1].status === "fulfilled" ? loaded[1].value : [];
@@ -57,7 +59,7 @@ export async function getAdvisorData({ sports, date }: AdvisorDataRequest): Prom
       const messages = loaded.some(r => r.status === "rejected") || !coherent ? ["NBA: saved analysis could not be read as one coherent snapshot. Schedule facts remain available."] : [];
       if (!slate) messages.push(`NBA: no model publication exists for ${selected}.`);
       if (schedule.status !== "verified") messages.push("NBA: current schedule verification is unavailable; any recorded games are exploration only.");
-      return { events: nbaAdvisorEvents(coherent ? slate : null, games, coherent ? picks : [], schedule, now), warnings: messages };
+      return { events: attachNbaGameMarkets(nbaAdvisorEvents(coherent ? slate : null, games, coherent ? picks : [], schedule, now), schedule, currentMarkets.captures, now), warnings: [...messages, ...currentMarkets.warnings] };
     }
     if (sport === "NFL") {
       const slate = await getNflSlate(selected);
@@ -65,8 +67,8 @@ export async function getAdvisorData({ sports, date }: AdvisorDataRequest): Prom
     }
     const captures = await storedCaptures(sport, now, selected).catch(() => ({ captures: [], warnings: [`${sport}: recorded sportsbook captures could not be loaded.`] }));
     if (sport === "NHL") {
-      const slate = await getNhlSlateForDate(selected, 8_000);
-      return { events: attachCrossCaptures(nhlAdvisorEvents(slate, now), captures.captures, "NHL", now, selected), warnings: [...captures.warnings, ...slate.warnings.map(w => `NHL: ${w}`)] };
+      const [slate, currentMarkets] = await Promise.all([getNhlSlateForDate(selected, 8_000), getGameMarketCaptures("NHL", now)]);
+      return { events: attachNhlGameMarkets(attachCrossCaptures(nhlAdvisorEvents(slate, now), captures.captures, "NHL", now, selected), slate, currentMarkets.captures, now), warnings: [...captures.warnings, ...currentMarkets.warnings, ...slate.warnings.map(w => `NHL: ${w}`)] };
     }
     // UFC has cards, not a daily game slate. Today's default explicitly shows the next announced card.
     const exactDate = selected === advisorDate(now) ? undefined : selected;

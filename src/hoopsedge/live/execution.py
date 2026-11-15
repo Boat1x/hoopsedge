@@ -12,6 +12,8 @@ from .records import canonical, digest
 UTC = timezone.utc
 NY = ZoneInfo('America/New_York')
 SLOTS = ('10:41', '17:17', '18:41')
+# New identity for the user's Nov 15 repair request, never a retry of the morning run.
+REPAIR_SLOT = '2026-11-15T20:00:00+00:00'
 
 
 def timestamp(value):
@@ -23,7 +25,7 @@ def timestamp(value):
 def slot(value):
     at = timestamp(value)
     local = at.astimezone(NY)
-    if local.strftime('%H:%M') not in SLOTS or at.second or at.microsecond:
+    if (local.strftime('%H:%M') not in SLOTS and at.isoformat() != REPAIR_SLOT) or at.second or at.microsecond:
         raise ValueError('Only existing Eastern daily slots are authorized')
     return {'slate': local.date().isoformat(), 'operation': 'daily-analysis', 'scheduled_for': at.isoformat()}
 
@@ -33,7 +35,9 @@ def execution_id(value):
 
 
 def due_slots(day):
-    return [datetime.fromisoformat(f'{day}T{hhmm}').replace(tzinfo=NY).astimezone(UTC).isoformat() for hhmm in SLOTS]
+    values=[datetime.fromisoformat(f'{day}T{hhmm}').replace(tzinfo=NY).astimezone(UTC).isoformat() for hhmm in SLOTS]
+    if day=='2026-11-15':values.append(REPAIR_SLOT)
+    return sorted(values)
 
 
 def authorize(config, scheduled_for, origin, host, now):
@@ -53,8 +57,8 @@ def authorize(config, scheduled_for, origin, host, now):
         raise ValueError('Replacement execution disabled: exact host, slots and source permission approval required')
     # Either an exact list of approved slots (the Nov 4 pilot form), or every
     # existing Eastern slot whose due time falls inside the dated approval.
-    # slot() above already refused anything that is not 10:41/17:17/18:41 ET.
-    recurring = a.get('slot_policy') == 'daily-existing-slots' and timestamp(a['start']) <= due < timestamp(a['end'])
+    # The dated repair identity additionally requires explicit config registration.
+    recurring = due.isoformat()!=REPAIR_SLOT and a.get('slot_policy') == 'daily-existing-slots' and timestamp(a['start']) <= due < timestamp(a['end'])
     if scheduled_for not in a.get('scheduled_slots', []) and not recurring:
         raise ValueError('Replacement execution disabled: slot outside the approved schedule')
     limit = a.get('max_start_delay_seconds')
