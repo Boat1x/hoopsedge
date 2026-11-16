@@ -28,13 +28,12 @@ for (const width of [320, 1440]) test(`${width}px Home sport chooser and functio
 
   await nav.getByRole('link', {name:'My picks',exact:true}).click();
   await expect(page.getByRole('heading', {level:1,name:'Your picks start here.'})).toBeVisible();
-  for (const [sport, href] of [['NBA','/nba?view=picks'],['NHL','/nhl?view=picks'],['NFL','/nfl?view=picks'],['UFC','/ufc?view=results']])
+  for (const [sport, href] of [['NBA','/nba?view=picks'],['NHL','/nhl?view=picks'],['NFL','/nfl?view=picks'],['UFC','/ufc?panel=saves']])
     await expect(sports.getByRole('link', {name:new RegExp(`^${sport} `)})).toHaveAttribute('href',href);
 
   await nav.getByRole('link', {name:'Research',exact:true}).click();
-  await expect(page.getByRole('heading', {level:1,name:'Find your next angle.'})).toBeVisible();
-  for (const [sport, href] of [['NBA','/nba?view=research'],['NHL','/nhl?view=research'],['NFL','/nfl?view=research'],['UFC','/quant?sport=UFC']])
-    await expect(sports.getByRole('link', {name:new RegExp(`^${sport} `)})).toHaveAttribute('href',href);
+  await expect(page.getByRole('heading', {level:1,name:'Research',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation', {name:'Research sport'}).getByRole('button')).toHaveCount(4);
 
   await nav.getByRole('link', {name:'Home',exact:true}).click();
   await sports.getByRole('link', {name:'NBA Basketball',exact:true}).click();

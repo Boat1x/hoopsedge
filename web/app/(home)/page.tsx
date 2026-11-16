@@ -20,7 +20,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (!viewer.groups.length) return <NoGroup name={viewer.profile.display_name}/>;
   const mode = query.view === 'picks' ? 'picks' : query.view === 'research' ? 'research' : 'games';
   const destination = (sport: typeof SPORTS[number]) => mode === 'games' ? sport.href
-    : sport.id === 'UFC' ? mode === 'picks' ? '/ufc?view=results' : '/quant?sport=UFC'
+    : sport.id === 'UFC' ? mode === 'picks' ? '/ufc?panel=saves' : '/quant?sport=UFC'
     : `${sport.href}?view=${mode}`;
   return <div className={styles.home}>
     <header className={styles.intro}><span className={styles.eyebrow}>{mode === 'games' ? 'WELCOME TO SLIDE' : mode === 'picks' ? 'MY PICKS' : 'RESEARCH'}</span>

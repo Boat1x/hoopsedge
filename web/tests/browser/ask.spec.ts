@@ -3,8 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const evidence = "../outputs/ask-compat";
 mkdirSync(evidence, { recursive: true });
 test.beforeEach(async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-11-02T22:59:00Z") });
-  await page.clock.pauseAt(new Date("2026-11-02T23:00:00Z"));
+  await page.clock.install({ time: new Date("2026-11-02T23:00:00Z") });
   await page.route(/^https?:\/\//, (r) =>
     new URL(r.request().url()).hostname === "127.0.0.1"
       ? r.continue()

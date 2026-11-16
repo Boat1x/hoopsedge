@@ -12,7 +12,7 @@ const age=(value:string,now:number)=>{const seconds=Math.max(0,Math.floor((now-D
 const marketName=(market:string)=>market==='h2h'?'Moneyline':market==='spreads'?'Spread':'Total';
 const label=(row:MarketRow)=>`${row.selection}${row.line===null?'':` ${row.market==='spreads'&&row.line>0?'+':''}${row.line}`}`;
 export default function MarketWatch({initial}:{initial:MarketBoard}){
-  const [data,setData]=useState(initial),[query,setQuery]=useState(''),[signals,setSignals]=useState(false),[selected,setSelected]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.parse(initial.asOf));
+  const [data,setData]=useState(initial),[query,setQuery]=useState(''),[signals,setSignals]=useState(false),[selected,setSelected]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.parse(initial.asOf)),[checked,setChecked]=useState<string|null>(null);
   const refresh=useRef<()=>void>(()=>{});
   useEffect(()=>{
     const start=performance.now(),serverTime=Date.parse(data.asOf);
@@ -24,7 +24,7 @@ export default function MarketWatch({initial}:{initial:MarketBoard}){
     const load=async()=>{
       if(controller||document.hidden)return;
       controller=new AbortController();const timeout=setTimeout(()=>controller?.abort(),15000);setBusy(true);
-      try{const r=await fetch('/api/markets',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const next=await r.json();if(!stopped){setData(next);setError('')}}
+      try{const r=await fetch('/api/markets',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const next=await r.json();if(!stopped){setData(next);setError('');setChecked(new Date().toISOString())}}
       catch{if(!stopped)setError('Refresh failed. Quotes expire automatically; retry to reconnect.')}
       finally{clearTimeout(timeout);controller=null;if(!stopped)setBusy(false)}
     };
@@ -42,9 +42,9 @@ export default function MarketWatch({initial}:{initial:MarketBoard}){
   }
   const books=new Set(recorded.flatMap(r=>r.offers.map(o=>o.bookKey))),freshBooks=new Set(recorded.flatMap(r=>r.offers.filter(o=>o.fresh).map(o=>o.bookKey)));
   return <div className={styles.watch}>
-    <header className={styles.header}><div><h1>UFC market watch</h1><p>Follow your fights. Compare recorded odds. Spot fresh price gaps.</p></div><Link href="/quant?sport=UFC">Open UFC research</Link></header>
+    <header className={styles.header}><div><h1>UFC market watch</h1><p>Follow your fights. Compare recorded odds. Spot fresh price gaps.</p></div><Link href="/research?sport=UFC">Open UFC research</Link></header>
     {data.demo&&<p className={styles.notice}>Demo data — synthetic prices and movement. No live opportunities are shown.</p>}
-    <div className={styles.feed} role="status"><strong>{data.demo?'Demo feed':now>=Date.parse(data.collection.activeUntil)?'Capture window ended':'Existing UFC captures'}</strong><span>{recorded.length} selections · {fresh.length} fresh · {books.size} books observed</span><span>Last capture {data.latest.UFC?time(data.latest.UFC):'unavailable'}</span><button onClick={()=>refresh.current()} disabled={busy}>{busy?'Checking…':'Refresh'}</button></div>
+    <div className={styles.feed} role="status"><strong>{data.demo?'Demo feed':now>=Date.parse(data.collection.activeUntil)?'Capture window ended':'Existing UFC captures'}</strong><span>{recorded.length} selections · {fresh.length} fresh · {books.size} books observed</span><span>Last capture {data.latest.UFC?time(data.latest.UFC):'unavailable'}</span><button onClick={()=>refresh.current()} disabled={busy}>{busy?'Checking…':'Refresh'}</button>{checked&&<span>Saved captures checked {time(checked)}</span>}</div>
     {(error||data.warnings.length>0)&&<p className={styles.notice} role="alert">{[error,...data.warnings].filter(Boolean).join(' ')}</p>}
     <p className={styles.explainer}>Reuses prices already collected by Slide. Every {data.collection.baselineHours} hours normally, every {data.collection.intervalMinutes} minutes within {data.collection.nearStartMinutes} minutes of a scheduled fight start, subject to the existing cap. No additional odds requests.</p>
     <div className={styles.filters}><label>Find a fight or fighter<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Fighter name"/></label><label className={styles.toggle}><input type="checkbox" checked={signals} onChange={e=>setSignals(e.target.checked)}/> Fresh signals only</label>{(query||signals)&&<button type="button" onClick={()=>{setQuery('');setSignals(false)}}>Clear filters</button>}</div>
