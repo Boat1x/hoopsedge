@@ -20,7 +20,7 @@ it('uses ordinary document navigation for both UFC picks links and keeps Researc
     expect(link.hasAttribute('data-client-navigation')).toBe(false);
   }
   for (const link of screen.getAllByRole('link',{name:'Research'})) {
-    expect(link.getAttribute('href')).toBe('/quant?sport=UFC');
+    expect(link.getAttribute('href')).toBe('/research?sport=UFC');
     expect(link.getAttribute('aria-current')).toBe('page');
   }
 });
@@ -36,7 +36,7 @@ it('keeps ordinary NBA and NHL destinations on client navigation', () => {
 it('preserves an NFL week when moving between app destinations', () => {
   route.path='/nfl';route.query='date=2026-11-22&view=picks';render(<TabBar/>);
   expect(screen.getByRole('link',{name:'My picks'}).getAttribute('href')).toBe('/nfl?view=picks&date=2026-11-22');
-  expect(screen.getByRole('link',{name:'Research'}).getAttribute('href')).toBe('/nfl?view=research&date=2026-11-22');
+  expect(screen.getByRole('link',{name:'Research'}).getAttribute('href')).toBe('/research?sport=NFL&date=2026-11-22');
   expect(screen.getByRole('link',{name:'Home'}).getAttribute('href')).toBe('/');
 });
 
@@ -51,8 +51,8 @@ it('keeps the user in My picks when changing sports and retains the current NFL 
 
 it('keeps sport research and results switches on their real destinations', () => {
   route.path='/nhl';route.query='view=research';const {rerender}=render(<SportNav sport="NHL"/>);
-  expect(screen.getByRole('link',{name:'UFC MMA'}).getAttribute('href')).toBe('/quant?sport=UFC');
-  expect(screen.getByRole('link',{name:'NBA Basketball'}).getAttribute('href')).toBe('/nba?view=research');
+  expect(screen.getByRole('link',{name:'UFC MMA'}).getAttribute('href')).toBe('/research?sport=UFC');
+  expect(screen.getByRole('link',{name:'NBA Basketball'}).getAttribute('href')).toBe('/research?sport=NBA');
   route.query='view=results';rerender(<SportNav sport="NHL"/>);
   expect(screen.getByRole('link',{name:'UFC MMA'}).getAttribute('href')).toBe('/ufc?panel=record');
 });

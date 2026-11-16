@@ -7,7 +7,7 @@ it('gives UFC the same functional navigation while preserving sport and market d
   root.innerHTML = ufcShell('<!--SLIDE_HEADER--><!--SLIDE_SPORTS-->', 'viewer', true);
   const main = [...root.querySelectorAll('nav[aria-label="Main"] a')];
   expect(main.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
-    ['Home', '/'], ['My picks', '/ufc?view=results'], ['Research', '/quant?sport=UFC'], ['You', '/you'],
+    ['Home', '/'], ['My picks', '/ufc?view=results'], ['Research', '/research?sport=UFC'], ['You', '/you'],
   ]);
   expect(root.querySelector('a[aria-label="Slide Picks home"]')?.getAttribute('href')).toBe('/');
   expect([...root.querySelectorAll('nav[aria-label="Sport"] a')].map(link => link.getAttribute('href')))

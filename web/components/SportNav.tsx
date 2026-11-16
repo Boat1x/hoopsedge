@@ -15,7 +15,8 @@ function CurrentSportLinks({ sport }: { sport: Sport }) {
 }
 function SportLinks({ sport, view, date }: { sport: Sport; view?: string | null; date?: string | null }) {
   const href = (item: typeof SPORTS[number]) => {
-    if (item.id === 'UFC') return view === 'picks' ? '/ufc?view=results' : view === 'research' ? '/quant?sport=UFC' : view === 'results' ? '/ufc?panel=record' : item.href;
+    if (view === 'research') return `/research?sport=${item.id}${item.id === sport && date ? `&date=${date}` : ''}`;
+    if (item.id === 'UFC') return view === 'picks' ? '/ufc?view=results' : view === 'results' ? '/ufc?panel=record' : item.href;
     const params = new URLSearchParams();
     if (view && ['picks', 'research', 'results'].includes(view)) params.set('view', view);
     if (item.id === sport && date && /^\d{4}-\d{2}-\d{2}$/.test(date) && ['NBA', 'NFL'].includes(sport)) params.set(sport === 'NBA' ? 'd' : 'date', date);

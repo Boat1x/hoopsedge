@@ -58,11 +58,11 @@ describe('sport navigation', () => {
     for(const sport of ['nba','nhl','nfl']) {
       const nav = mainNavigation(`/${sport}`);
       expect(nav.map(item=>item.label)).toEqual(['Home','My picks','Research','You']);
-      expect(nav.map(item=>item.href)).toEqual(['/',`/${sport}?view=picks`,`/${sport}?view=research`,'/you']);
+      expect(nav.map(item=>item.href)).toEqual(['/',`/${sport}?view=picks`,`/research?sport=${sport.toUpperCase()}`,'/you']);
     }
     expect(mainNavigation('/game/123')[1].href).toBe('/nba?view=picks');
     expect(mainNavigation('/')[1].href).toBe('/?view=picks');
-    expect(mainNavigation('/you')[2].href).toBe('/?view=research');
+    expect(mainNavigation('/you')[2].href).toBe('/research');
   });
   it('only marks one destination active for a query view', () => {
     const matches=mainNavigation('/nhl').filter(item=>activeNavigation('/nhl','picks',item.href));
@@ -74,6 +74,6 @@ describe('sport navigation', () => {
     expect(mainNavigation('/quant')[1].href).toBe('/nba?view=picks');
     expect(mainNavigation('/you','UFC')[1].href).toBe('/?view=picks');
     const matches = mainNavigation('/quant','UFC').filter(item=>activeNavigation('/quant','patterns',item.href));
-    expect(matches.map(item=>item.href)).toEqual(['/quant?sport=UFC']);
+    expect(matches.map(item=>item.href)).toEqual(['/research?sport=UFC']);
   });
 });
