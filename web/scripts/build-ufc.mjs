@@ -54,9 +54,11 @@ for(const name of await readdir(path.join(source,'public'))){
   s=s.replaceAll('Make this a lock','Mark as favorite').replaceAll('This is a lock','Personal favorite');
   s=replaceRequired(s,'let currentCard=',"if(!window.SLIDE_UFC.demo)roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));\nlet currentCard=");
   s=s.replace('let liveMode=false','let liveMode=!window.SLIDE_UFC.demo');
+  s=replaceRequired(s,'roster.forEach((r,i)=>{r[0][2]=bookLines[i][0]',"if(!window.SLIDE_UFC.demo)bookLines=roster.map(()=>[null,null,null,null,null]);\nroster.forEach((r,i)=>{r[0][2]=bookLines[i][0]");
   s=replaceRequired(s,"if(currentCard.id!=='600061420')return null;","if(!window.SLIDE_UFC.demo||currentCard.id!=='600061420')return null;");
  }
  if(name==='poster.js')s=s.replaceAll('#c6f268','#4c8dff').replaceAll('Green picks','Blue picks').replaceAll('Green means','Blue means').replaceAll('LOCK = MY STRONGEST CALL','STAR = PERSONAL FAVORITE').replaceAll('locks','favorites').replaceAll('Locks','Favorites').replaceAll('LOCK:','FAVORITE:');
+ if(name==='social.js')s=replaceRequired(s,"socialSession.profile?'@'+socialSession.profile.username:'Sign in'","socialSession.profile?'@'+socialSession.profile.username:socialSession.authenticated?'My account':'Sign in'");
  if(name==='beta.js'){
   s=s.replace(/let betaSession;try\{[^\n]+/,"let betaSession={user:{id:SLIDE_VIEWER_ID}};");
   s=s.replaceAll('betaRevisions.set(', 'slideSetRevision(');
@@ -68,9 +70,9 @@ function slideSetRevision(id,revision){betaRevisions.set(id,revision);try{localS
 `);
   s=s.replace(/async function betaToken\(\)[^\n]+/,"async function betaToken(){return null}");
   s=s.replace(/async function betaOAuthReturn\(\)[^\n]+/,"async function betaOAuthReturn(){}");
-  s=s.replace(/ if\(!betaSession\)\{box.innerHTML=[^\n]+/,` if(!betaSession){box.innerHTML='<h3>Sign in to Slide</h3><p>Your session ended. Sign in again to save and share picks across all three sports. Your picks on this device are preserved.</p><a class="primary" href="/login?next=%2Fufc">Sign in to Slide</a>';return}`);
+  s=s.replace(/ if\(!betaSession\)\{box.innerHTML=[^\n]+/,` if(!betaSession){box.innerHTML='<h3>Sign in to Slide</h3><p>Your session ended. Sign in again to save and share picks across all four sports. Your picks on this device are preserved.</p><a class="primary" href="/login?next=%2Fufc">Sign in to Slide</a>';return}`);
   s=replaceRequired(s,"<button class=\"secondary\" onclick=\"betaAction(betaLinkLegacy)\">Link my existing ChatGPT picks</button><button class=\"secondary\" onclick=\"betaSignOut()\">Sign out</button><button class=\"quiet\" onclick=\"betaAction(betaDeleteAccount)\">Delete account</button>",'<a class="secondary" href="/you">Manage Slide account</a>');
-  s=s.replace('Saving stays private. Publishing creates a public snapshot. Linking requires signing into both accounts and never merges by email alone.','One Slide sign-in for all three sports. Saving stays private. Publishing shares a snapshot with signed-in Slide members.');
+  s=s.replace('Saving stays private. Publishing creates a public snapshot. Linking requires signing into both accounts and never merges by email alone.','One Slide sign-in across all four sports. Saving stays private. Publishing shares a snapshot with signed-in Slide members.');
   s=s.replace('FRIENDS BETA','UFC').replace('🔒 LOCK','★ Favorite');
  }
  if(name==='live.js'){
@@ -81,6 +83,13 @@ function slideSetRevision(id,revision){betaRevisions.set(id,revision);try{localS
   // Never present the upstream October snapshot as current prices when the live feed fails.
   s=replaceRequired(s,"$('price-source').textContent=liveMode?'Last loaded prices':'Oct 27 snapshot';","$('price-source').textContent='Prices unavailable';liveQuotes=[];bookLines=roster.map(()=>[null,null,null,null,null]);roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));liveMode=true;render();");
   s=s.replace("async function getJSON(url){", "async function getJSON(url){if(/^https:\\/\\//.test(url))url=(window.SLIDE_UFC.demo?'/api/ufc/demo-feed':'/api/ufc/v1/source')+'?url='+encodeURIComponent(url);");
+  s=replaceRequired(s,'function applyEvent(e,records){',"function applyEvent(e,records){$('event-select').disabled=false;");
+  s=replaceRequired(s,"picks=mapPicks(readDraft(currentCard.id));render();startSocialCards();",`picks=mapPicks(readDraft(currentCard.id));
+// Preserve migrated drafts, but never display the bundled October card as live data.
+if(!window.SLIDE_UFC.demo){roster=[];currentFights=[];picks={};bookLines=[];currentCard={id:'',name:'Loading UFC card',date:''};$('event-name').textContent='Loading UFC card';$('event-date').textContent='';$('event-select').innerHTML='<option value="">Loading announced cards…</option>';$('event-select').disabled=true;$('price-source').textContent='Checking feed';}
+render();if(!window.SLIDE_UFC.demo)$('fights').innerHTML='<div class="results-empty" role="status">Loading the announced fight card…</div>';startSocialCards();`);
+  s=replaceRequired(s,"'Live feed unavailable. '+(liveMode?'Showing the last loaded card; try Refresh.':'Showing the Oct 27 saved snapshot. Try Refresh for current cards.')","'Live feed unavailable. '+(currentFights.length?'Showing the last loaded card; try Refresh.':'Try Refresh to load announced fights.')");
+  s=replaceRequired(s,"catch(error){$('feed-status')","catch(error){liveLoading=false;$('feed-status')");
  }
  await writeFile(path.join(output,name),s);
 }

@@ -69,7 +69,7 @@ describe('sport navigation', () => {
     expect(matches.map(item=>item.href)).toEqual(['/nhl?view=picks']);
   });
   it('keeps quant links with the actual rendered sport, including default NBA and UFC patterns', () => {
-    for (const [sport, expected] of [['NBA','/nba?view=picks'],['NHL','/nhl?view=picks'],['UFC','/ufc?view=results'],['NFL','/nba?view=picks'],['invalid','/nba?view=picks']] as const)
+    for (const [sport, expected] of [['NBA','/nba?view=picks'],['NHL','/nhl?view=picks'],['UFC','/ufc?panel=saves'],['NFL','/nba?view=picks'],['invalid','/nba?view=picks']] as const)
       expect(mainNavigation('/quant',sport)[1].href).toBe(expected);
     expect(mainNavigation('/quant')[1].href).toBe('/nba?view=picks');
     expect(mainNavigation('/you','UFC')[1].href).toBe('/?view=picks');

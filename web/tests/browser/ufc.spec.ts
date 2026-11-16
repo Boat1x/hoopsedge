@@ -1,4 +1,25 @@
 import {test,expect} from '@playwright/test';
+test('signed-in UFC accounts without a fight profile remain signed in and My picks opens saved tickets',async({page})=>{
+ await page.route('**/api/ufc/session?**',route=>route.fulfill({json:{authenticated:true,profile:null}}));
+ await page.goto('/ufc');await expect(page.locator('#feed-status')).toContainText('4 announced fights');
+ await expect(page.locator('#account-button')).toHaveText('My account');
+ await page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'My picks',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Saved tickets',exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/panel=saves/);
+});
+test('production mode never flashes the bundled historical card while the feed is unavailable',async({page})=>{
+ await page.route('**/ufc',async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,body:(await response.text()).replace('"demo":true','"demo":false')});
+ });
+ await page.route('**/api/ufc/v1/source?**',route=>route.fulfill({status:503,json:{error:'Feed temporarily unavailable'}}));
+ await page.goto('/ufc');
+ await expect(page.locator('#price-source')).toHaveText('Prices unavailable');
+ await expect(page.locator('.fight')).toHaveCount(0);
+ await expect(page.locator('#event-name')).not.toContainText('Moicano');
+ await expect(page.locator('#feed-status')).toContainText('Try Refresh to load announced fights');
+ await expect(page.locator('#slide-ai-fight option')).toHaveCount(0);
+});
 for(const viewport of [{width:1440,height:1000},{width:390,height:844}])for(const colorScheme of ['light','dark'] as const){
  test(`UFC picks, record and navigation ${viewport.width} ${colorScheme}`,async({page})=>{
   await page.setViewportSize(viewport);await page.emulateMedia({colorScheme});
@@ -6,7 +27,7 @@ for(const viewport of [{width:1440,height:1000},{width:390,height:844}])for(cons
   await page.goto('/ufc');
   await expect(page.getByRole('link',{name:'Slide Picks home'})).toBeVisible();
   await expect(page.locator('#feed-status')).toContainText('4 announced fights');
-  await expect(page.locator('.slide-sports a')).toHaveCount(5);
+  await expect(page.locator('.slide-sports a')).toHaveCount(6);
   await expect(page.locator('.slide-sports a[href="/nfl"]')).toBeVisible();
   await expect(page.locator('.slide-sports a[href="/markets"]')).toBeVisible();
   await page.locator('.fight').nth(0).locator('button.fighter').first().click();

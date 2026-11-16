@@ -3,13 +3,13 @@ export interface MainNavItem { href: string; label: string; icon: 'home' | 'pick
 export function mainNavigation(path: string, quantSport?: string | null): MainNavItem[] {
   if (path === '/advisor') return [{ href: '/', label: 'Home', icon: 'home' }, { href: '/?view=picks', label: 'My picks', icon: 'picks' },
     { href: '/research', label: 'Research', icon: 'research' }, { href: '/you', label: 'You', icon: 'you' }];
-  const base = path.startsWith('/nhl') ? '/nhl' : path.startsWith('/nfl') ? '/nfl' : path.startsWith('/ufc') ? '/ufc'
+  const base = path.startsWith('/nhl') ? '/nhl' : path.startsWith('/nfl') ? '/nfl' : path.startsWith('/ufc') || path === '/markets' ? '/ufc'
     // Match QuantPage's supported sports and its NBA fallback exactly.
     : path === '/quant' || path === '/research' ? quantSport === 'NHL' ? '/nhl' : quantSport === 'UFC' ? '/ufc' : path === '/research' && quantSport === 'NFL' ? '/nfl' : '/nba'
     : path === '/nba' || path.startsWith('/nba/') || path.startsWith('/game/') || ['/picks','/ask','/bets'].includes(path) ? '/nba' : '/';
   return [
     { href: '/', label: 'Home', icon: 'home' },
-    { href: base === '/ufc' ? '/ufc?view=results' : `${base}?view=picks`, label: 'My picks', icon: 'picks' },
+    { href: base === '/ufc' ? '/ufc?panel=saves' : `${base}?view=picks`, label: 'My picks', icon: 'picks' },
     { href: base === '/' ? '/research' : `/research?sport=${base.slice(1).toUpperCase()}`, label: 'Research', icon: 'research' },
     { href: '/you', label: 'You', icon: 'you' },
   ];

@@ -104,7 +104,8 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(page.getByRole('button', { name: 'Pick New York Rangers to win' })).toHaveAttribute('aria-pressed', 'true');
 
     await page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: /^NBA(?: Basketball)?$/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Your game night.' })).toBeVisible();
+    await expect(page).toHaveURL(/\/nba\?view=picks$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your picks. Your parlays.' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
