@@ -33,6 +33,6 @@ function renderResults(){renderLab();const list=filteredParlays();list.sort((a,b
 function savePicks(){saveCurrentCard()}
 function restorePicks(){restoreCurrentCard()}
 
-function trackerMarkup(entries){if(!entries.length)return '<span class="tracker-empty">Choose your fighters to start building.</span>';const legs=entries.map(([i,p])=>markets(i,p,p.round?'round':p.method?'method':'ml'));const d=legs.every(l=>l.d!=null)?legs.reduce((a,l)=>a*l.d,1):null;return `<div class="tracker-main"><span>${entries.length} picked outcomes</span><strong>${prettyOdds(d)}</strong><small>Combined odds</small></div><div class="tracker-payout"><span>$10 would return</span><strong title="${d!=null?'$'+(10*d).toFixed(2):''}">${d!=null?compactMoney(10*d):'Unpriced'}</strong></div>`}
+function trackerMarkup(entries){if(!entries.length)return '<span class="tracker-empty">Choose your fighters to start building.</span>';const legs=entries.map(([i,p])=>markets(i,p,p.round?'round':p.method?'method':'ml'));const d=legs.every(l=>l.d!=null)?legs.reduce((a,l)=>a*l.d,1):null;return `<div class="tracker-main"><span>${entries.length} picked outcomes</span><strong>${d==null&&liveLoading?'Loading prices…':prettyOdds(d)}</strong><small>Combined odds</small></div><div class="tracker-payout"><span>$10 would return</span><strong title="${d!=null?'$'+(10*d).toFixed(2):''}">${d!=null?compactMoney(10*d):liveLoading?'Loading prices…':'Unpriced'}</strong></div>`}
 
 function togglePickLock(i){if(!picks[i])return;if(sharedMode)useSharedPicks();picks[i].lock=!picks[i].lock;render()}

@@ -52,6 +52,8 @@ for(const name of await readdir(path.join(source,'public'))){
  if(name==='record.js')s=s.replace("recTile('Locks'","recTile('Favorites'");
  if(name==='app.js'){
   s=s.replaceAll('Make this a lock','Mark as favorite').replaceAll('This is a lock','Personal favorite');
+  // Restored picks render before live method prices arrive. Say prices are loading instead of flashing "Unpriced".
+  s=replaceRequired(s,"<strong>${prettyOdds(d)}</strong><small>Combined odds</small></div><div class=\"tracker-payout\"><span>$10 would return</span><strong title=\"${d!=null?'$'+(10*d).toFixed(2):''}\">${d!=null?compactMoney(10*d):'Unpriced'}</strong>","<strong>${d==null&&liveLoading?'Loading prices…':prettyOdds(d)}</strong><small>Combined odds</small></div><div class=\"tracker-payout\"><span>$10 would return</span><strong title=\"${d!=null?'$$'+(10*d).toFixed(2):''}\">${d!=null?compactMoney(10*d):liveLoading?'Loading prices…':'Unpriced'}</strong>");
   s=replaceRequired(s,'let currentCard=',"if(!window.SLIDE_UFC.demo)roster.forEach(r=>r.slice(0,2).forEach(a=>a[2]=null));\nlet currentCard=");
   s=s.replace('let liveMode=false','let liveMode=!window.SLIDE_UFC.demo');
   s=replaceRequired(s,"if(currentCard.id!=='600061420')return null;","if(!window.SLIDE_UFC.demo||currentCard.id!=='600061420')return null;");
