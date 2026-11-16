@@ -255,7 +255,7 @@ export function ufcAdvisorEvents(candidates: Candidate[], now: number): AdvisorE
     if (!event) { event = { id, sport: "UFC", label: c.event, startsAt: c.startsAt, status: stamp(c.startsAt) > now ? "scheduled" : "unknown", evidenceAt: c.asOf, facts: [], selections: [], lean: null, warnings: [], aliases: [] }; events.set(id, event); }
     event.aliases!.push(c.participant);
     const m = candidateModel(c);
-    if (c.ufcQuality) event.facts.push(fact(id, `${c.selection}:sample`, `${c.participant} forecast sample`, `${c.ufcQuality.minimumPriorBouts} minimum prior bouts across this matchup · ${c.ufcQuality.unusualInputs} unusual inputs`, m.sourceId, c.asOf));
+    if (c.ufcQuality) event.facts.push(fact(id, `${c.selection}:sample`, `${c.participant} forecast sample`, `${c.ufcQuality.minimumPriorBouts} minimum prior bouts across this matchup · ${c.ufcQuality.unusualInputs === 999 ? 'model diagnostics unavailable' : `${c.ufcQuality.unusualInputs} unusual inputs`}`, m.sourceId, c.asOf));
     if (c.modelContext) try { const context = JSON.parse(c.modelContext); if (Array.isArray(context.facts)) for (const [i, value] of context.facts.entries()) event.facts.push(fact(id, `${c.selection}:evidence:${i}`, "Recorded fighter evidence", typeof value === "string" ? value : JSON.stringify(value), m.sourceId, c.asOf)); if (Array.isArray(context.limitations)) m.limitations.push(...context.limitations.filter((v: unknown) => typeof v === "string")); } catch { /* Optional descriptive packet; never a probability input. */ }
     event.selections.push({ id: c.id, eventId: id, label: c.label, market: "moneyline", side: c.selection, line: null, participantId: c.participantId, basis: "research-only", model: m, quotes: [], warnings: [] });
   }

@@ -30,6 +30,13 @@ function capture(sport: "NHL" | "UFC" = "UFC"): StoredCapture {
 }
 
 describe("advisor source adapters", () => {
+  it('labels unavailable UFC diagnostics instead of displaying the internal sentinel as a count', () => {
+    const row = capture();
+    row.report.estimates[0].ufcQuality = { minimumPriorBouts:0, unusualInputs:999 };
+    const [event] = ufcAdvisorEvents(row.report.estimates, at);
+    expect(event.facts[0].value).toContain('model diagnostics unavailable');
+    expect(event.facts[0].value).not.toContain('999');
+  });
   it("isolates the selected date and distinguishes raw NBA model probabilities from blended values", () => {
     const f = nba(), [event] = nbaAdvisorEvents(f.slate, [f.game], f.picks, f.schedule, at);
     expect(event.selections[0].model?.probability).toBe(.62);
