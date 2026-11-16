@@ -56,7 +56,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       <p>{research ? 'Team stats, player projections and the reasoning behind the numbers.' : 'See the matchups. Choose your winners. Build your ticket.'}</p>
     </header>
     <DateNavigation {...context}/>
-    <nav className="workspace-tabs" aria-label="NBA workspace"><Link href={link('/nba')} aria-current={!view ? 'page' : undefined}>Games</Link><Link href={link('/nba?view=picks')} aria-current={view === 'picks' ? 'page' : undefined}>My picks</Link><Link href={link('/nba?view=research')} aria-current={research ? 'page' : undefined}>Stats & research</Link></nav>
+    <nav className="workspace-tabs" aria-label="NBA workspace"><Link href={link('/nba')} aria-current={!view ? 'page' : undefined}>Games</Link><Link href={link('/nba?view=picks')} aria-current={view === 'picks' ? 'page' : undefined}>My picks</Link><Link href={`/research?sport=NBA&date=${date}`} aria-current={research ? 'page' : undefined}>Stats & research</Link></nav>
     {schedule.status !== 'verified' && <p className={styles.notice}>{scheduleMessage(schedule)}. Refresh to try again; recorded analysis remains available below.</p>}
     {slateResult.failed && <p role="status" className={styles.notice}>Model analysis is temporarily unavailable. You can still view the schedule and choose your own picks.</p>}
     {!rows.length && <section className="board-empty"><h2>{schedule.status === 'verified' && schedule.coverage === 'complete' ? 'No games on this date' : 'The schedule is still loading'}</h2><p>Try another date or check back shortly.</p>{next && <Link href={`/nba?d=${next}`}>Next game day — {next}</Link>}</section>}

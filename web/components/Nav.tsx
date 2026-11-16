@@ -16,7 +16,7 @@ function TopNavContent() {
     <nav className={`nav ${styles.desktop}`} aria-label="Main">
       {mainNavigation(path, params.get('sport')).map((it) => {
         const Destination = it.href.split('?')[0] === '/ufc' ? 'a' : Link;
-        return <Destination key={it.href} href={navigationHref(it.href, params.get('date'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
+        return <Destination key={it.href} href={navigationHref(it.href, params.get('date') ?? params.get('d'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
           {it.label}
         </Destination>;
       })}
@@ -33,7 +33,7 @@ function TabBarContent() {
       {mainNavigation(path, params.get('sport')).map((it) => { const Icon = ICONS[it.icon];
         const Destination = it.href.split('?')[0] === '/ufc' ? 'a' : Link;
         return (
-        <Destination key={it.href} href={navigationHref(it.href, params.get('date'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
+        <Destination key={it.href} href={navigationHref(it.href, params.get('date') ?? params.get('d'))} aria-current={activeNavigation(path, view, it.href) ? "page" : undefined}>
           <Icon />
           {it.label}
         </Destination>

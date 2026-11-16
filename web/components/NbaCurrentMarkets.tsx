@@ -9,6 +9,10 @@ const price = (value: number) => (value > 0 ? '+' : '') + value;
 const stamp = (value: string) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
 export default function NbaCurrentMarkets({ markets, date, serverNow, warnings = [] }: { markets: RecordedGameMarket[]; date: string; serverNow: number; warnings?: string[] }) {
   const [now, setNow] = useState(serverNow);
+  const [selectedBook, setSelectedBook] = useState('');
+  const books = [...new Map(markets.map(m => [m.bookKey, m.book])).entries()];
+  const book = selectedBook === 'all' || books.some(([key]) => key === selectedBook) ? selectedBook : books.find(([key]) => key === 'draftkings')?.[0] ?? books[0]?.[0] ?? '';
+  const visible = markets.filter(m => book === 'all' || m.bookKey === book);
   useEffect(() => {
     const began = performance.now();
     const tick = () => setNow(Math.max(Date.now(), serverNow + performance.now() - began));
@@ -16,7 +20,7 @@ export default function NbaCurrentMarkets({ markets, date, serverNow, warnings =
   }, [serverNow]);
   return <section className={styles.panel} aria-label="Recorded NBA game prices">
     <div className={styles.heading}><div><h2>Sportsbook game prices</h2><p>Winner and game totals from recorded sportsbook quotes.</p></div><RefreshQuotes/></div>
-    {markets.length ? <><div className={styles.markets}>{markets.map(market => {
+    {markets.length ? <><label className={styles.bookPicker}>Sportsbook<select aria-label="Compare sportsbook prices" value={book} onChange={e => setSelectedBook(e.target.value)}>{books.map(([key, name]) => <option key={key} value={key}>{name}</option>)}<option value="all">Compare all {books.length} books</option></select></label><div className={styles.markets}>{visible.map(market => {
       const state = market.state === 'closed' || now >= Date.parse(market.startsAt) - 120_000 ? 'Pregame closed' : now - Date.parse(market.quotedAt) >= 1_200_000 ? 'Older snapshot' : 'Current recorded price';
       return <article className={styles.market} key={market.bookKey + ':' + market.market}><div><strong>{market.book} · {market.market === 'h2h' ? 'Winner' : market.market === 'totals' ? 'Game total' : 'Spread'}</strong><small>{state} · quoted <time dateTime={market.quotedAt}>{stamp(market.quotedAt)}</time></small></div>
         <div className={styles.sides}>{market.sides.map(side => <span key={side.selection}>{side.selection === 'home' ? market.home : side.selection === 'away' ? market.away : side.selection === 'over' ? 'Over' : 'Under'}{side.line != null ? ' ' + (side.line > 0 && market.market === 'spreads' ? '+' : '') + side.line : ''}<b>{price(side.price)}</b></span>)}</div>

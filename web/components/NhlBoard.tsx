@@ -118,7 +118,7 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     const timeout = window.setTimeout(() => controller.abort(), 185_000);
     setRefreshing(true); setRefreshError("");
     try {
-      const response = await fetch("/api/nhl/slate", { cache: "no-store", signal: controller.signal });
+      const response = await fetch(`/api/nhl/slate?date=${initialSlate.date}`, { cache: "no-store", signal: controller.signal });
       const data = await response.json();
       if (request.current !== controller || controller.signal.aborted) return;
       if (!response.ok || data.sport !== "NHL" || !Array.isArray(data.games)) throw new Error(data.error || "NHL analysis could not be refreshed. Try again shortly.");
@@ -132,7 +132,7 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
       window.clearTimeout(timeout);
       if (request.current === controller) { request.current = null; setRefreshing(false); }
     }
-  }, []);
+  }, [initialSlate.date]);
   useEffect(() => {
     if (initialSlate.source === "demo") return;
     if (initialSlate.analysisPending) void refresh();
@@ -140,6 +140,7 @@ export default function NhlBoard({ slate: initialSlate, viewerId = "demo", initi
     return () => { window.clearInterval(timer); const controller = request.current; request.current = null; controller?.abort(); };
   }, [initialSlate.source, initialSlate.analysisPending, initialSlate.generatedAt, initialSlate.date, refresh]);
   function chooseView(next: BoardView) {
+    if (next === 'research') { window.location.assign(`/research?sport=NHL&date=${slate.date}`); return; }
     setView(next);
     const url = new URL(window.location.href);
     if (next === "games") url.searchParams.delete("view"); else url.searchParams.set("view", next);

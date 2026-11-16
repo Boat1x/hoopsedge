@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoNhlSlate } from "@/lib/nhl/demo";
-const mocks = vi.hoisted(() => ({ viewer: vi.fn(), slate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ viewer: vi.fn(), slate: vi.fn(), datedSlate: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/data", () => ({ getViewer: mocks.viewer }));
 vi.mock("@/lib/env", () => ({ DEMO: false }));
-vi.mock("@/lib/nhl/data", () => ({ getNhlSlate: mocks.slate }));
+vi.mock("@/lib/nhl/data", () => ({ getNhlSlate: mocks.slate, getNhlSlateForDate: mocks.datedSlate }));
 import { POST } from "@/app/api/nhl/ask/route";
 import { GET } from "@/app/api/nhl/slate/route";
 const request = (body: unknown) => new Request("http://localhost/api/nhl/ask", { method: "POST", headers: {origin:"http://localhost"}, body: JSON.stringify(body) });
 beforeEach(() => { vi.clearAllMocks(); mocks.viewer.mockResolvedValue({ userId: "test-viewer", groups: [{}] }); mocks.slate.mockResolvedValue(createDemoNhlSlate(new Date("2026-11-03T14:00:00Z"))); });
 describe("NHL assistant API boundaries", () => {
+  it('keeps a selected historical date when the board refreshes', async () => {
+    mocks.datedSlate.mockResolvedValue({ sport:'NHL',date:'2026-10-01',games:[] });
+    const response = await GET(new Request('http://localhost/api/nhl/slate?date=2026-10-01'));
+    expect((await response.json()).date).toBe('2026-10-01');
+    expect(mocks.datedSlate).toHaveBeenCalledWith('2026-10-01');
+    expect(mocks.slate).not.toHaveBeenCalled();
+    expect((await GET(new Request('http://localhost/api/nhl/slate?date=invalid'))).status).toBe(400);
+  });
   it("protects the background analysis endpoint and never caches private responses publicly", async () => {
     mocks.viewer.mockResolvedValue(null);
     const denied = await GET();
