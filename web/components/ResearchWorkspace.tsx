@@ -8,7 +8,7 @@ import { addDays } from '@/lib/nfl/dates';
 import { easternDate, validDate } from '@/lib/slateDate';
 import type { AdvisorEvent } from '@/lib/advisor/types';
 import type { ResearchData } from '@/lib/researchData';
-import { researchGameHref, researchMatches, researchModelAvailable } from '@/lib/research';
+import { researchEventOrder, researchGameHref, researchMatches, researchModelAvailable } from '@/lib/research';
 import { advisorQuoteStatus } from '@/lib/advisor/engine';
 import styles from './ResearchWorkspace.module.css';
 
@@ -59,7 +59,7 @@ export default function ResearchWorkspace({ initialSport, initialDate }: { initi
     tick(); const timer = window.setInterval(tick, 30_000); return () => window.clearInterval(timer);
   }, [data?.asOf]);
   const events = activeData?.events.filter(e => e.sport === sport) ?? [];
-  const visible = useMemo(() => events.filter(e => researchMatches(e, search) && (filter === 'all' || e.status === filter)), [events, search, filter]);
+  const visible = useMemo(() => events.filter(e => researchMatches(e, search) && (filter === 'all' || e.status === filter)).sort(researchEventOrder), [events, search, filter]);
   const modelCount = events.filter(e => e.selections.some(s => researchModelAvailable(s.model, now))).length;
   const unavailable = activeData?.warnings.some(w => /source data is temporarily unavailable|schedule is temporarily unavailable|schedule verification is unavailable/i.test(w));
   return <div className={styles.workspace}>

@@ -14,7 +14,7 @@ export const getUfcResearchCard = cache(async (date: string, now: number): Promi
   const body = await response.json();
   if (!Array.isArray(body.events)) throw Error('UFC schedule incomplete.');
   const cards = body.events.filter((e: any) => /^\d+$/.test(String(e.id)) && typeof e.name === 'string' && !/(Contender|Road to)/i.test(e.name)
-    && Number.isFinite(Date.parse(e.date)) && (next ? Date.parse(e.date) > now : easternDate(Date.parse(e.date)) === date))
+    && Number.isFinite(Date.parse(e.date)) && (next ? Date.parse(e.date) > now || (Date.parse(e.date) > now - 36 * 60 * 60_000 && e.status?.type?.state === 'in' && !e.status?.type?.completed) : easternDate(Date.parse(e.date)) === date))
     .sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date));
   const card = cards[0];
   if (!card) return [];

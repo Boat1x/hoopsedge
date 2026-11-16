@@ -20,5 +20,8 @@ export function selectedDate(value?: unknown, now = Date.now()) {
   return { date: validDate(value) ? value : today, today, explicit: validDate(value), serverNow: now };
 }
 export function dateLink(path: string, date?: string | null) {
-  return validDate(date) ? `${path}${path.includes("?") ? "&" : "?"}d=${date}` : path;
+  if (!validDate(date)) return path;
+  const [base, fragment] = path.split('#', 2), [pathname, query] = base.split('?', 2);
+  const params = new URLSearchParams(query); params.set('d', date);
+  return `${pathname}?${params}${fragment === undefined ? '' : `#${fragment}`}`;
 }
