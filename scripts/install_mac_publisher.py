@@ -16,8 +16,11 @@ agent=Path.home()/'Library/LaunchAgents/com.slide.publisher.plist';agent.parent.
 # Only explicit non-secret OS settings and the scoped credential loaded by the worker survive.
 arguments=['/usr/bin/env','-i',f'HOME={Path.home()}',f'USER={getpass.getuser()}',f'LOGNAME={getpass.getuser()}',
  'PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin','PYTHONUNBUFFERED=1',str(py),str(worker)]
+# This scheduled publisher has a five-minute publication target. Background
+# priority can heavily throttle Python imports, cached data reads and computation.
+# Standard keeps normal system limits without requesting interactive priority.
 value={'Label':'com.slide.publisher','ProgramArguments':arguments,'WorkingDirectory':str(root),
- 'StartInterval':60,'RunAtLoad':True,'ProcessType':'Background','StandardOutPath':str(state/'publisher.log'),
+ 'StartInterval':60,'RunAtLoad':True,'ProcessType':'Standard','StandardOutPath':str(state/'publisher.log'),
  'StandardErrorPath':str(state/'publisher-error.log'),'EnvironmentVariables':{'PATH':'/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin','PYTHONUNBUFFERED':'1'}}
 agent.write_bytes(plistlib.dumps(value));os.chmod(agent,0o600)
 subprocess.run(['launchctl','bootout',f'gui/{os.getuid()}',str(agent)],capture_output=True)
