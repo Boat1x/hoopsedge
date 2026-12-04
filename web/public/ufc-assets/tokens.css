@@ -1,59 +1,27 @@
-/* Slide Picks: a navy canvas, slate panels and blue estimates.
- * The lighter option uses mist blue rather than white.
- * Shared with UFC through npm run ufc:build.
+/* Slide Picks
+ * One idea carries the identity: a slider set to an estimate. Blue is always
+ * the model (estimates and projections), ink is always the book
+ * (offered prices), amber is an estimated edge, green and red are only ever
+ * settled results and errors. A selected item is shown inverted in ink, never
+ * in a semantic color. Archivo throughout, wide for display, tabular figures
+ * for every number. Dark is the default look; light follows the system or the
+ * data-theme override.
  */
 
 :root {
-  --page: #122238;
-  --raised: #1b304b;
-  --sunk: #0e1c2f;
-  --line: #30445e;
-  --line-strong: #4b6480;
-  --ink: #eef4fc;
-  --ink-2: #b8c9df;
-  --ink-3: #9aafc9;
-  --accent: #7aa8ff;
-  --accent-fill: #4c8dff;
-  --accent-ink: #122238;
-  --accent-wash: rgba(76, 141, 255, 0.13);
-  --track: #3b5270;
-  --edge: #f5b83d;
-  --edge-fill: #f5b83d;
-  --edge-wash: rgba(245, 184, 61, 0.12);
-  --win: #3ccb7f;
-  --win-wash: rgba(60, 203, 127, 0.12);
-  --loss: #ff7088;
-  --loss-wash: rgba(255, 112, 136, 0.1);
-  --focus: #7aa8ff;
-  --scrim: rgba(0, 0, 0, 0.6);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
-  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.5);
-  color-scheme: dark;
-  --font-ui: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
-
-  --r-sm: 8px;
-  --r-md: 14px;
-  --r-pill: 999px;
-  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
-  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
-  --tabbar-h: 62px;
-  --mark-bg: var(--page);
-}
-
-:root[data-theme="light"] {
-  --page: #dce7f4;
-  --raised: #edf3fb;
-  --sunk: #cfdeef;
-  --line: #b9cde4;
-  --line-strong: #8faac9;
-  --ink: #142d49;
-  --ink-2: #354f6c;
-  --ink-3: #496583;
+  --page: #f5f6f8;
+  --raised: #ffffff;
+  --sunk: #eceef2;
+  --line: #e0e3e8;
+  --line-strong: #c6ccd5;
+  --ink: #0e1116;
+  --ink-2: #474e59;
+  --ink-3: #636b77;
 
   /* the model */
   --accent: #1f5fe0;
   --accent-fill: #2862f0;
-  --accent-ink: #edf3fb;
+  --accent-ink: #ffffff;
   --accent-wash: rgba(47, 107, 255, 0.09);
   --track: #d9dde4;
 
@@ -73,5 +41,122 @@
   --shadow: 0 1px 2px rgba(14, 17, 22, 0.05), 0 8px 24px rgba(14, 17, 22, 0.06);
   --shadow-lg: 0 18px 48px rgba(14, 17, 22, 0.18);
 
+  --font-ui: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-pill: 999px;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --tabbar-h: 62px;
+  --mark-bg: var(--page);
   color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0b0d12;
+    --raised: #151922;
+    --sunk: #10131a;
+    --line: #232937;
+    --line-strong: #343b4a;
+    --ink: #f2f3f5;
+    --ink-2: #aeb5c0;
+    --ink-3: #8a92a0;
+    --accent: #7aa8ff;
+    --accent-fill: #4c8dff;
+    --accent-ink: #0b0d12;
+    --accent-wash: rgba(76, 141, 255, 0.13);
+    --track: #2c3342;
+    --edge: #f5b83d;
+    --edge-fill: #f5b83d;
+    --edge-wash: rgba(245, 184, 61, 0.12);
+    --win: #3ccb7f;
+    --win-wash: rgba(60, 203, 127, 0.12);
+    --loss: #ff7088;
+    --loss-wash: rgba(255, 112, 136, 0.1);
+    --focus: #7aa8ff;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0b0d12;
+  --raised: #151922;
+  --sunk: #10131a;
+  --line: #232937;
+  --line-strong: #343b4a;
+  --ink: #f2f3f5;
+  --ink-2: #aeb5c0;
+  --ink-3: #8a92a0;
+  --accent: #7aa8ff;
+  --accent-fill: #4c8dff;
+  --accent-ink: #0b0d12;
+  --accent-wash: rgba(76, 141, 255, 0.13);
+  --track: #2c3342;
+  --edge: #f5b83d;
+  --edge-fill: #f5b83d;
+  --edge-wash: rgba(245, 184, 61, 0.12);
+  --win: #3ccb7f;
+  --win-wash: rgba(60, 203, 127, 0.12);
+  --loss: #ff7088;
+  --loss-wash: rgba(255, 112, 136, 0.1);
+  --focus: #7aa8ff;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* Sport-colored light mode. Dark-mode tokens above remain unchanged. */
+:root:has(nav[aria-label="Sport"] a[href="/"][aria-current="page"], [data-sport="NBA"]:not(a)) {
+  --sport-light-ink: #913500;
+  --sport-light-secondary: #8a4524;
+  --sport-light-muted: #7f573e;
+  --sport-light-accent: #b63b00;
+  --sport-light-fill: #ff6a00;
+  --sport-light-button-ink: #301400;
+  --sport-light-wash: rgba(255, 106, 0, 0.09);
+}
+:root:has(nav[aria-label="Sport"] a[href="/nhl"][aria-current="page"], [data-sport="NHL"]:not(a)) {
+  --sport-light-ink: #064d91;
+  --sport-light-secondary: #285e8a;
+  --sport-light-muted: #496780;
+  --sport-light-accent: #0058d8;
+  --sport-light-fill: #0058d8;
+  --sport-light-button-ink: #ffffff;
+  --sport-light-wash: rgba(0, 88, 216, 0.08);
+}
+:root:has(nav[aria-label="Sport"] a[href="/ufc"][aria-current="page"], [data-sport="UFC"]:not(a)) {
+  --sport-light-ink: #3d5c00;
+  --sport-light-secondary: #4b621f;
+  --sport-light-muted: #5e6c42;
+  --sport-light-accent: #4c6900;
+  --sport-light-fill: #c5ff00;
+  --sport-light-button-ink: #243300;
+  --sport-light-wash: rgba(140, 180, 0, 0.1);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):has([aria-current="page"], [data-sport]) {
+    --ink: var(--sport-light-ink, #0e1116);
+    --ink-2: var(--sport-light-secondary, #474e59);
+    --ink-3: var(--sport-light-muted, #636b77);
+    --green: var(--sport-light-accent, #1f5fe0);
+    --accent: var(--sport-light-accent, #1f5fe0);
+    --accent-fill: var(--sport-light-fill, #2862f0);
+    --accent-ink: var(--sport-light-button-ink, #ffffff);
+    --accent-wash: var(--sport-light-wash, rgba(47, 107, 255, 0.09));
+  }
+}
+:root[data-theme="light"]:has([aria-current="page"], [data-sport]) {
+  --ink: var(--sport-light-ink, #0e1116);
+  --ink-2: var(--sport-light-secondary, #474e59);
+  --ink-3: var(--sport-light-muted, #636b77);
+  --green: var(--sport-light-accent, #1f5fe0);
+  --accent: var(--sport-light-accent, #1f5fe0);
+  --accent-fill: var(--sport-light-fill, #2862f0);
+  --accent-ink: var(--sport-light-button-ink, #ffffff);
+  --accent-wash: var(--sport-light-wash, rgba(47, 107, 255, 0.09));
 }
